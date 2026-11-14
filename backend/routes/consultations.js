@@ -199,7 +199,7 @@ router.put('/:id', requireRole('admin', 'doctor'), async (req, res) => {
     // The type (normal / prenatal / postnatal) is fixed once the consultation is saved.
     value.consultation_type = oldConsultation.consultation_type || 'normal';
     // Fields the form didn't send keep their saved values (visit date, doctor, notes, …).
-    for (const key of ['visit_date', 'doctor_id', 'raw_notes', 'structured_notes', 'chief_complaint', 'diagnosis', 'prescription', 'subjective', 'objective', 'assessment', 'plan', 'delivery_location', 'prenatal_data', 'postnatal_data', 'ai_summary_used']) {
+    for (const key of ['visit_date', 'doctor_id', 'raw_notes', 'structured_notes', 'chief_complaint', 'diagnosis', 'prescription', 'subjective', 'objective', 'assessment', 'plan', 'delivery_location', 'prenatal_data', 'postnatal_data', 'next_visit', 'ai_summary_used']) {
       if (value[key] === undefined) value[key] = oldConsultation[key];
     }
     const updated = await Consultation.update(req.params.id, value);

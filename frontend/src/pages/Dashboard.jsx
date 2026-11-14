@@ -14,6 +14,7 @@ import { admissionService } from '../services/admissionService';
 import { StatusChip } from '../components/admission/StatusChip';
 import { followupState, formatDay, timeAgo, useWard } from '../lib/admission';
 import { reportService } from '../services/reportService';
+import { monitoringService } from '../services/monitoringService';
 import { consultationTransactionService } from '../services/consultationTransactionService';
 import { queueService } from '../services/queueService';
 import { apiError } from '../services/api';
@@ -77,7 +78,7 @@ export function Dashboard() {
     reports: 0
   });
   const [todayConsults, setTodayConsults] = useState([]);
-  const [activePatients, setActivePatients] = useState([]);
+  const [returnVisits, setReturnVisits] = useState([]);
   const [recentConsultations, setRecentConsultations] = useState([]);
   const [queue, setQueue] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -97,7 +98,7 @@ export function Dashboard() {
       const [patientsRes, reports, active, todayRes, recent, transactions, queueRes, admittedRes, followupRes] = await Promise.all([
         patientService.list('', { page: 1, limit: 50 }),
         reportService.list(),
-        patientService.active().catch(() => []),
+        monitoringService.returnVisits().then((r) => r.rows).catch(() => []),
         consultationService.today().catch(() => ({ count: 0 })),
         consultationService.recent(8).catch(() => []),
         consultationTransactionService.listAll().catch(() => []),
@@ -115,7 +116,7 @@ export function Dashboard() {
         transactions: transactions.length,
         reports: reports.length
       });
-      setActivePatients(active);
+      setReturnVisits(active);
       setTodayConsults([]);
       setRecentConsultations(recent);
       setQueue(queueRes || []);
@@ -368,40 +369,57 @@ export function Dashboard() {
               </div>
             </div>
 
-            {/* Today's schedule — active patients grid */}
+            {/* Today's schedule — returning patients and their next expected visit */}
             <div className="bg-white rounded-lg border border-ink-200 p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h2 className="text-sm font-semibold text-ink-800">Today's schedule</h2>
-                  <p className="text-xs text-ink-500">Patients currently active under care</p>
+                  <p className="text-xs text-ink-500">Returning patients — next expected visit</p>
                 </div>
                 <Link to="/patients" className="text-xs font-medium text-primary-700 hover:text-primary-800">
                   View all
                 </Link>
               </div>
-              {activePatients.length === 0 ? (
+              {returnVisits.length === 0 ? (
                 <div className="text-sm text-ink-500 py-6 text-center">
-                  No active patients right now.
+                  No returning patients scheduled right now.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {activePatients.slice(0, 6).map((p, i) => (
-                    <Link
-                      key={p.id}
-                      to={`/patients/${p.id}`}
-                      className="rounded-lg border border-ink-200 overflow-hidden hover:border-primary-300 transition-colors"
-                    >
-                      <div className={BANNER_TONES[(i + 1) % BANNER_TONES.length]} />
-                      <div className="p-3">
-                        <p className="font-medium text-ink-900 text-sm truncate">
-                          {p.first_name} {p.last_name}
-                        </p>
-                        <p className="text-xs text-ink-500 truncate mt-0.5">
-                          {p.trimester || '—'} · {p.weeks ? `${p.weeks} wks` : '—'}
-                        </p>
-                      </div>
-                    </Link>
-                  ))}
+                  {returnVisits.slice(0, 6).map((p, i) => {
+                    const overdue = p.days_until != null && p.days_until < 0;
+                    const dueToday = p.days_until === 0;
+                    const typeLabel =
+                      p.due_kind === 'postnatal' || p.latest_type === 'postnatal' ? 'Postnatal'
+                      : p.due_kind === 'prenatal' || p.latest_type === 'prenatal' ? 'Prenatal'
+                      : 'Normal';
+                    return (
+                      <Link
+                        key={p.patient_id}
+                        to={`/patients/${p.patient_id}`}
+                        className="rounded-lg border border-ink-200 overflow-hidden hover:border-primary-300 transition-colors"
+                      >
+                        <div className={BANNER_TONES[(i + 1) % BANNER_TONES.length]} />
+                        <div className="p-3">
+                          <p className="font-medium text-ink-900 text-sm truncate">
+                            {p.first_name} {p.last_name}
+                          </p>
+                          <p className="text-xs text-ink-500 truncate mt-0.5">
+                            {typeLabel}{p.trimester ? ` · ${p.trimester}${p.weeks != null && p.weeks !== '' ? ` ${p.weeks}wks` : ''}` : ''}
+                          </p>
+                          <p className={`text-xs mt-1 font-medium ${overdue ? 'text-red-600' : 'text-primary-700'}`}>
+                            {p.due_date
+                              ? overdue
+                                ? `${-p.days_until}d overdue · was due ${formatDate(p.due_date)}`
+                                : dueToday
+                                  ? `Due today · ${formatDate(p.due_date)}`
+                                  : `Due ${formatDate(p.due_date)} · in ${p.days_until}d`
+                              : `Last visit ${formatDate(p.last_visit)}`}
+                          </p>
+                        </div>
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
             </div>

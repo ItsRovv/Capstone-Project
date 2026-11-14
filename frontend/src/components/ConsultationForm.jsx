@@ -95,7 +95,7 @@ export function ConsultationForm({
     plan: initial?.plan || '',
     diagnosis: initial?.diagnosis || '',
     prescription: initial?.prescription || '',
-    followUp: initial?.followUp || '',
+    followUp: initial?.next_visit || '',
     deliveryLocation: initial?.delivery_location || ''
   });
 
@@ -172,6 +172,7 @@ export function ConsultationForm({
       diagnosis: structured.diagnosis || null,
       prescription: structured.prescription || null,
       delivery_location: structured.deliveryLocation || null,
+      next_visit: structured.followUp || null,
       ai_summary_used: false
     };
     onSubmit(payload);

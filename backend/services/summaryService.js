@@ -238,11 +238,13 @@ function generateReport(analytics) {
     topDiagnoses,
     peakHour: busiest,
     trend,
-    followUpAlerts
+    followUpAlerts,
+    reportTitle,
+    periodWord
   } = analytics;
 
-  const period = weekly ? 'week' : 'day';
-  const header = weekly ? `Clinic Weekly Report` : `Clinic Daily Report`;
+  const period = periodWord || (weekly ? 'week' : 'day');
+  const header = reportTitle || (weekly ? `Clinic Weekly Report` : `Clinic Daily Report`);
 
   let report = `${header}\n`;
   report += `Period: ${date}\n`;

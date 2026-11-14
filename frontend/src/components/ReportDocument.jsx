@@ -113,9 +113,19 @@ export function ReportDocument({ metrics, date, type }) {
   } = metrics || {};
 
   const isMonthly = monthly || type === 'monthly';
+  const trimesterLabel = ['1st', '2nd', '3rd'][Number(metrics?.trimester) - 1];
+  const typeLabel = isMonthly
+    ? 'Monthly Census'
+    : type === 'custom'
+      ? 'Custom Period'
+      : type === 'trimester'
+        ? `${trimesterLabel || ''} Trimester`.trim()
+        : `${String(type || 'daily').charAt(0).toUpperCase()}${String(type || 'daily').slice(1)}`;
   const headerDate = isMonthly && monthYear
     ? new Date(monthYear + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    : formatDate(date);
+    : range && (type === 'custom' || type === 'trimester' || type === 'weekly')
+      ? `${formatDate(range.start)} – ${formatDate(range.end)}`
+      : formatDate(date);
 
   return (
     <div className="space-y-4">
@@ -150,7 +160,7 @@ export function ReportDocument({ metrics, date, type }) {
               <p className="text-primary-100 text-sm mt-1">Tughan, Juban, Sorsogon</p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-primary-200 uppercase tracking-wider font-semibold">{isMonthly ? 'Monthly Census' : `${type} Report`}</p>
+              <p className="text-xs text-primary-200 uppercase tracking-wider font-semibold">{typeLabel} Report</p>
               <p className="text-lg font-bold mt-1">{headerDate}</p>
             </div>
           </div>

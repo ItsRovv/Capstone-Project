@@ -48,7 +48,6 @@ In the DigitalOcean App Dashboard → Settings → Components → `api` → Envi
 - `DATABASE_URL` — Supabase connection pooler URI
 - `JWT_SECRET` — long random string (`openssl rand -hex 32`)
 - `AUTOMATION_TOKEN` — long random string for n8n
-- `GEMINI_API_KEY` — Google AI key (optional; falls back to local AI)
 
 ### Update CORS
 Set `CORS_ORIGIN` to your Vercel frontend URL, e.g. `https://lying-in-clinic.vercel.app`.

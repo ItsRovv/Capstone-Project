@@ -148,7 +148,13 @@ async function buildAnalytics(consultations, dateLabel, dateISO, prevDateISO, pr
     );
     const firstVisitMap = Object.fromEntries(firstVisits.map((r) => [r.patient_id, r.first_visit]));
     for (const pid of patientIds) {
-      if (firstVisitMap[pid] === dateISO) newPatients++;
+      const fv = firstVisitMap[pid];
+      // For ranged reports a "new" patient is one whose first-ever visit falls
+      // inside the report window; for daily reports it must be the report date.
+      const isNew = reportRange
+        ? fv && fv >= reportRange.start && fv <= reportRange.end
+        : fv === dateISO;
+      if (isNew) newPatients++;
       else returningPatients++;
     }
   }
@@ -205,7 +211,7 @@ async function buildAnalytics(consultations, dateLabel, dateISO, prevDateISO, pr
 }
 
 /**
- * Generate (via AI) and persist a daily clinic report for the given date.
+ * Generate and persist a daily clinic report for the given date.
  * @param {string} date - 'YYYY-MM-DD'
  */
 async function generateDailyReport(date) {
@@ -230,7 +236,7 @@ async function generateDailyReport(date) {
 }
 
 /**
- * Generate (via AI) and persist a weekly clinic report for the 7-day window
+ * Generate and persist a weekly clinic report for the 7-day window
  * ending on `endDate` (inclusive).
  * @param {string} endDate - 'YYYY-MM-DD'
  */
@@ -356,7 +362,9 @@ async function generateMonthlyCensusReport(monthYear) {
       byStatus: statusCounts
     },
     admissions: await admissionStats(startISO, endISO),
-    monthly: true
+    monthly: true,
+    reportTitle: 'Clinic Monthly Census Report',
+    periodWord: 'month'
   };
 
   const reportText = await summaryService.generateReport(analytics);
@@ -381,4 +389,172 @@ async function generateMonthlyCensusReport(monthYear) {
   };
 }
 
-module.exports = { generateDailyReport, generateWeeklyReport, generateMonthlyCensusReport };
+// Validate an inclusive 'YYYY-MM-DD' range; returns normalized ISO strings.
+function parseDateRange(startDate, endDate) {
+  const iso = (d) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) {
+      throw new Error('Dates must be in YYYY-MM-DD format.');
+    }
+    const dt = new Date(`${d}T00:00:00Z`);
+    if (Number.isNaN(dt.getTime())) throw new Error('Invalid date.');
+    return dt.toISOString().split('T')[0];
+  };
+  const start = iso(startDate);
+  const end = iso(endDate);
+  if (start > end) throw new Error('Start date must be on or before the end date.');
+  return { start, end };
+}
+
+// Equal-length window immediately before `start` — used for trend comparison.
+function previousRange({ start, end }) {
+  const dayMs = 24 * 3600 * 1000;
+  const lenDays = Math.round((new Date(`${end}T00:00:00Z`) - new Date(`${start}T00:00:00Z`)) / dayMs) + 1;
+  const prevEnd = new Date(new Date(`${start}T00:00:00Z`).getTime() - dayMs);
+  const prevStart = new Date(prevEnd.getTime() - (lenDays - 1) * dayMs);
+  const iso = (d) => d.toISOString().split('T')[0];
+  return { start: iso(prevStart), end: iso(prevEnd) };
+}
+
+const ORDINALS = { 1: '1st', 2: '2nd', 3: '3rd' };
+
+/**
+ * Upcoming EDDs (within next 30 days) for a set of active pregnancies.
+ */
+function upcomingEDDsFor(pregnancies) {
+  const now = new Date();
+  const thirtyDaysLater = new Date();
+  thirtyDaysLater.setDate(thirtyDaysLater.getDate() + 30);
+  return pregnancies
+    .filter((p) => {
+      if (!p.edd) return false;
+      const edd = new Date(p.edd);
+      return edd >= now && edd <= thirtyDaysLater;
+    })
+    .map((p) => ({ patient_id: p.patient_id, edd: p.edd, weeks: p.weeks, trimester: p.trimester }))
+    .sort((a, b) => new Date(a.edd) - new Date(b.edd));
+}
+
+/**
+ * Generate and persist a report for an arbitrary date range.
+ * @param {string} startDate - 'YYYY-MM-DD'
+ * @param {string} endDate - 'YYYY-MM-DD'
+ */
+async function generateCustomReport(startDate, endDate) {
+  const { start, end } = parseDateRange(startDate, endDate);
+
+  const consultations = await Consultation.findByDateRange(start, end);
+  const prevRange = previousRange({ start, end });
+
+  const analytics = await buildAnalytics(
+    consultations, `${start} to ${end}`, end, null, prevRange, { start, end }
+  );
+  analytics.custom = true;
+  analytics.range = { start, end };
+  analytics.reportTitle = 'Clinic Custom Period Report';
+  analytics.periodWord = 'period';
+
+  const reportText = await summaryService.generateReport(analytics);
+
+  const id = await Report.save({
+    date: end,
+    report_type: 'custom',
+    summary_text: reportText,
+    total_patients: consultations.length,
+    metrics: analytics
+  });
+
+  return {
+    id,
+    report: reportText,
+    metrics: analytics,
+    total_patients: consultations.length,
+    report_type: 'custom',
+    date: end,
+    range: { start, end }
+  };
+}
+
+/**
+ * Generate and persist a report scoped to patients whose active pregnancy is
+ * in the selected trimester, over an arbitrary date range.
+ * @param {number|string} trimester - 1, 2, or 3
+ * @param {string} startDate - 'YYYY-MM-DD'
+ * @param {string} endDate - 'YYYY-MM-DD'
+ */
+async function generateTrimesterReport(trimester, startDate, endDate) {
+  const t = Number(trimester);
+  if (![1, 2, 3].includes(t)) {
+    throw new Error('Trimester must be 1, 2, or 3.');
+  }
+  const { start, end } = parseDateRange(startDate, endDate);
+
+  // Cohort: patients whose current active pregnancy is in this trimester.
+  const cohort = (await Pregnancy.findActive()).filter((p) => Number(p.trimester) === t);
+  const patientIds = [...new Set(cohort.map((p) => p.patient_id))];
+
+  const consultations = patientIds.length
+    ? await Consultation.findByPatientsInDateRange(patientIds, start, end)
+    : [];
+  const rangePregnancies = (await Pregnancy.findByDateRange(start, end))
+    .filter((p) => Number(p.trimester) === t);
+
+  const prevRange = previousRange({ start, end });
+  const analytics = await buildAnalytics(
+    consultations, `${ORDINALS[t]} Trimester — ${start} to ${end}`, end, null, prevRange, { start, end }
+  );
+
+  // Override the pregnancy section so every figure is scoped to the trimester.
+  const statusCounts = {};
+  for (const p of cohort) {
+    const s = p.status || 'unknown';
+    statusCounts[s] = (statusCounts[s] || 0) + 1;
+  }
+  const byTrimester = { 1: 0, 2: 0, 3: 0 };
+  byTrimester[t] = cohort.length;
+  const deliveries = rangePregnancies.filter((p) =>
+    ['completed', 'delivered'].includes(String(p.status || '').toLowerCase())
+  );
+
+  analytics.pregnancy = {
+    newRecords: rangePregnancies.length,
+    activeTotal: cohort.length,
+    deliveries: deliveries.length,
+    byTrimester,
+    byStatus: statusCounts,
+    upcomingEDDs: upcomingEDDsFor(cohort)
+  };
+  analytics.trimester = t;
+  analytics.custom = true;
+  analytics.range = { start, end };
+  analytics.reportTitle = `Clinic ${ORDINALS[t]} Trimester Report`;
+  analytics.periodWord = 'period';
+
+  const reportText = await summaryService.generateReport(analytics);
+
+  const id = await Report.save({
+    date: end,
+    report_type: 'trimester',
+    summary_text: reportText,
+    total_patients: consultations.length,
+    metrics: analytics
+  });
+
+  return {
+    id,
+    report: reportText,
+    metrics: analytics,
+    total_patients: consultations.length,
+    report_type: 'trimester',
+    trimester: t,
+    date: end,
+    range: { start, end }
+  };
+}
+
+module.exports = {
+  generateDailyReport,
+  generateWeeklyReport,
+  generateMonthlyCensusReport,
+  generateCustomReport,
+  generateTrimesterReport
+};

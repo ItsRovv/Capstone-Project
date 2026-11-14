@@ -57,14 +57,6 @@ services:
         scope: RUN_TIME
         type: SECRET
         value: "${AUTOMATION_TOKEN}"
-      # --- AI providers (optional; falls back to local rule-based AI) ---
-      - key: GEMINI_API_KEY
-        scope: RUN_TIME
-        type: SECRET
-        value: "${GEMINI_API_KEY}"
-      - key: GEMINI_MODEL
-        scope: RUN_TIME
-        value: gemini-2.0-flash
       # --- Automatic daily report scheduler ---
       - key: REPORT_CRON
         scope: RUN_TIME

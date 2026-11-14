@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const summaryService = require('../services/summaryService');
-const { generateDailyReport, generateWeeklyReport, generateMonthlyCensusReport } = require('../services/reportService');
+const { generateDailyReport, generateWeeklyReport, generateMonthlyCensusReport, generateCustomReport, generateTrimesterReport } = require('../services/reportService');
 const { runDailyReportJob } = require('../utils/scheduler');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
@@ -39,20 +39,30 @@ router.post('/summarize-note', auth, summaryLimiter, async (req, res) => {
   }
 });
 
-// Report generation endpoint (daily or weekly) — admin/doctor only
+// Report generation endpoint (daily, weekly, monthly, custom range or trimester) — admin/doctor only
 router.post('/generate-report', auth, requireRole('admin', 'doctor'), summaryLimiter, reportGenLimiter, async (req, res) => {
   try {
-    const { date, type } = req.body;
-    if (!date) {
-      return res.status(400).json({ message: 'Date is required' });
-    }
+    const { date, type = 'daily', startDate, endDate, trimester } = req.body;
 
-    const result =
-      type === 'monthly'
-        ? await generateMonthlyCensusReport(date)
-        : type === 'weekly'
-          ? await generateWeeklyReport(date)
-          : await generateDailyReport(date);
+    let result;
+    if (type === 'custom' || type === 'trimester') {
+      if (!startDate || !endDate) {
+        return res.status(400).json({ message: 'Start and end dates are required for this report type.' });
+      }
+      result = type === 'custom'
+        ? await generateCustomReport(startDate, endDate)
+        : await generateTrimesterReport(trimester, startDate, endDate);
+    } else {
+      if (!date) {
+        return res.status(400).json({ message: 'Date is required' });
+      }
+      result =
+        type === 'monthly'
+          ? await generateMonthlyCensusReport(date)
+          : type === 'weekly'
+            ? await generateWeeklyReport(date)
+            : await generateDailyReport(date);
+    }
 
     res.json({ success: true, ...result });
   } catch (err) {

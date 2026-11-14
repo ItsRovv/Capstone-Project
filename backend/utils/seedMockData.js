@@ -2,7 +2,7 @@
  * Seed mock clinic data — patients, consultations, and pregnancies.
  *
  * Creates realistic maternity clinic data spread across the last 90 days
- * so the analytics dashboard and AI reports have meaningful data to display.
+ * so the analytics dashboard and clinic reports have meaningful data to display.
  *
  * Run with: node utils/seedMockData.js
  *
@@ -417,7 +417,7 @@ async function run() {
   console.log(`  Transactions:       ${txCount}`);
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
   console.log('  Visit /analytics to see the dashboard.');
-  console.log('  Visit /reports to generate AI reports.');
+  console.log('  Visit /reports to generate clinic reports.');
   console.log('  Visit /consultation-transactions to see transactions.');
   console.log('  To remove mock data: node utils/seedMockData.js --force');
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');

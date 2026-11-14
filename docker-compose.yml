@@ -12,8 +12,6 @@ services:
       DB_SSL: ${DB_SSL:-true}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-prod}
       CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN must be set in .env (e.g. https://yourclinic.com)}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
       REPORT_CRON: ${REPORT_CRON:-0 18 * * *}
       REPORT_EMAIL: ${REPORT_EMAIL:-}
       SMTP_HOST: ${SMTP_HOST:-}

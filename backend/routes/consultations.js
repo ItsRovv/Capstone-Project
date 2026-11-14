@@ -221,7 +221,7 @@ router.put('/:id', requireRole('admin', 'doctor'), async (req, res) => {
   }
 });
 
-// Summarize a consultation's raw notes with AI and persist the structured result (doctor/admin only)
+// Summarize a consultation's raw notes with the rule-based parser and persist the structured result (doctor/admin only)
 router.post('/:id/summarize', requireRole('admin', 'doctor'), async (req, res) => {
   try {
     const consultation = await Consultation.findById(req.params.id);
@@ -234,7 +234,7 @@ router.post('/:id/summarize', requireRole('admin', 'doctor'), async (req, res) =
 
     const structured = await summaryService.summarizeNote(consultation.raw_notes);
 
-    // Persist the structured output and mark that AI was used.
+    // Persist the structured output and mark that summarization was used.
     await Consultation.update(req.params.id, {
       ...consultation,
       structured_notes: JSON.stringify(structured),

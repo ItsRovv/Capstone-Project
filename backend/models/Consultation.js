@@ -122,6 +122,20 @@ class Consultation {
     return rows.map(decryptConsultation);
   }
 
+  // Find consultations within a date range for a specific set of patients
+  // (for trimester-scoped reports).
+  static async findByPatientsInDateRange(patientIds, startDate, endDate) {
+    if (!patientIds || patientIds.length === 0) return [];
+    const query = `
+      SELECT * FROM consultations
+      WHERE patient_id IN (${patientIds.map(() => '?').join(',')})
+        AND visit_date::date BETWEEN ? AND ?
+      ORDER BY visit_date DESC
+    `;
+    const [rows] = await db.execute(query, [...patientIds, startDate, endDate]);
+    return rows.map(decryptConsultation);
+  }
+
   // Update consultation by ID
   static async update(id, consultationData) {
     const { patient_id, doctor_id, visit_date, raw_notes, structured_notes, chief_complaint, diagnosis, prescription, subjective, objective, assessment, plan, delivery_location, consultation_type, prenatal_data, postnatal_data, ai_summary_used } = encryptConsultation(consultationData);

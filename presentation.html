@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Capstone Presentation — AI-Powered Patient Records</title>
+<title>Capstone Presentation — JLMC Maternity Services Information System</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap');
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -48,24 +48,24 @@
 
   .features-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
   .feat-card { border: 1px solid var(--border); border-radius: 12px; padding: 20px; background: var(--white); }
-  .feat-card.ai-feat { background: linear-gradient(135deg, #eff6ff, #f5f3ff); border-color: #c7d2fe; }
+  .feat-card.feat-hl { background: linear-gradient(135deg, #eff6ff, #f5f3ff); border-color: #c7d2fe; }
   .feat-icon { font-size: 26px; margin-bottom: 10px; }
   .feat-name { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
-  .feat-card.ai-feat .feat-name { color: #1e40af; }
+  .feat-card.feat-hl .feat-name { color: #1e40af; }
   .feat-desc { font-size: 13px; color: var(--muted); line-height: 1.55; }
-  .ai-tag { display: inline-block; margin-top: 10px; background: #1e40af; color: white; font-size: 10px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+  .feat-tag { display: inline-block; margin-top: 10px; background: #1e40af; color: white; font-size: 10px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
 
-  .ai-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  .ai-box { border-radius: 14px; padding: 24px; border: 1px solid #c7d2fe; background: linear-gradient(160deg, #eff6ff, #f5f3ff); }
-  .ai-box-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-  .ai-box-icon { width: 42px; height: 42px; border-radius: 10px; background: var(--blue); color: white; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
-  .ai-box-title { font-weight: 700; font-size: 16px; color: #1e3a8a; }
-  .ai-box-sub { font-size: 13px; color: #4338ca; }
-  .ai-how-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #6366f1; margin-bottom: 6px; margin-top: 14px; }
-  .ai-how-text { font-size: 14px; color: #374151; line-height: 1.65; }
-  .ai-example { margin-top: 14px; background: white; border-radius: 8px; padding: 12px 14px; border: 1px solid #e0e7ff; }
-  .ai-example-label { font-size: 10px; color: #6366f1; font-weight: 700; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .06em; }
-  .ai-example-text { font-size: 13px; color: #374151; line-height: 1.6; font-style: italic; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .detail-box { border-radius: 14px; padding: 24px; border: 1px solid #c7d2fe; background: linear-gradient(160deg, #eff6ff, #f5f3ff); }
+  .detail-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .detail-icon { width: 42px; height: 42px; border-radius: 10px; background: var(--blue); color: white; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .detail-title { font-weight: 700; font-size: 16px; color: #1e3a8a; }
+  .detail-sub { font-size: 13px; color: #4338ca; }
+  .detail-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #6366f1; margin-bottom: 6px; margin-top: 14px; }
+  .detail-text { font-size: 14px; color: #374151; line-height: 1.65; }
+  .detail-example { margin-top: 14px; background: white; border-radius: 8px; padding: 12px 14px; border: 1px solid #e0e7ff; }
+  .detail-example-label { font-size: 10px; color: #6366f1; font-weight: 700; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .06em; }
+  .detail-example-text { font-size: 13px; color: #374151; line-height: 1.6; font-style: italic; }
 
   /* TABLE */
   .data-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
@@ -109,7 +109,7 @@
   @media (max-width: 900px) {
     .slide { padding: 40px 24px; }
     .features-grid { grid-template-columns: 1fr 1fr; }
-    .problem-grid, .ai-detail-grid { grid-template-columns: 1fr; }
+    .problem-grid, .detail-grid { grid-template-columns: 1fr; }
     .cover-title { font-size: 32px; }
     .slide-title { font-size: 24px; }
     .slide-content { padding: 28px 24px !important; }
@@ -134,50 +134,64 @@
 <div class="slide cover active">
   <div class="slide-content">
     <div class="cover-eyebrow">Capstone Project Presentation 2026</div>
-    <div class="cover-title">AI-Powered Patient Records Management System <span>for JLMC Lying-In Clinic</span></div>
-    <div class="cover-subtitle">A full-stack web application that stores consultation records and uses AI to summarize notes and generate clinic reports.</div>
+    <div class="cover-title">Jean Lying-In Maternity Services Information System <span>for JLMC</span></div>
+    <div class="cover-subtitle">A web-based system that digitizes patient profiling, consultations, admission and discharge, pregnancy monitoring, and automated clinic reports for Jean Lying-In Maternity Clinic, Tughan, Juban, Sorsogon.</div>
     <div class="cover-meta">
-      <div><div class="cover-meta-label">Presented by</div><div class="cover-meta-value">Rovin, Charles, Rachel, Sherwin</div></div>
-      <div><div class="cover-meta-label">Program</div><div class="cover-meta-value">BSIS / BSCS 4th Year</div></div>
+      <div><div class="cover-meta-label">Presented by</div><div class="cover-meta-value">Charles, Rachel, Rovin, Sherwin</div></div>
+      <div><div class="cover-meta-label">Program</div><div class="cover-meta-value">BSIS / BSCS</div></div>
       <div><div class="cover-meta-label">School</div><div class="cover-meta-value">Computer Communication Development Institute</div></div>
       <div><div class="cover-meta-label">Location</div><div class="cover-meta-value">Sorsogon City, Sorsogon</div></div>
     </div>
   </div>
 </div>
 
-<!-- SLIDE 2: OBJECTIVES -->
+<!-- SLIDE 2: BACKGROUND -->
 <div class="slide standard">
   <div class="slide-content">
-    <div class="slide-num">Objectives &amp; Purpose</div>
+    <div class="slide-num">Background of the Study</div>
+    <div class="slide-title">Why JLMC needs this system</div>
+    <div class="slide-desc">JLMC provides prenatal and postnatal care, normal delivery, newborn screening, and newborn hearing tests — all documented on paper.</div>
+    <div class="problem-grid">
+      <div class="problem-card"><div class="p-icon">📄</div><div class="p-title">Paper-based records</div><div class="p-desc">Consultation, admission, laboratory request, midwives' notes, and discharge summary forms are stored in folders; a logbook is used to locate previous patients.</div></div>
+      <div class="problem-card"><div class="p-icon">⌨️</div><div class="p-title">Repeated data entry</div><div class="p-desc">Consultation details must be re-entered during admission, and the Expected Delivery Date (EDD) and clinic statistics are computed by hand.</div></div>
+      <div class="problem-card"><div class="p-icon">📊</div><div class="p-title">Manual monitoring</div><div class="p-desc">Expected deliveries and patients who miss consultations are tracked in a Google Sheet; the owner counts records manually for reports.</div></div>
+      <div class="problem-card"><div class="p-icon">🗂️</div><div class="p-title">Fragmented information</div><div class="p-desc">Patient details live across paper forms, a logbook, and spreadsheets — slow to retrieve and prone to errors.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 3: OBJECTIVES -->
+<div class="slide standard">
+  <div class="slide-content">
+    <div class="slide-num">Objectives</div>
     <div class="slide-title">What we set out to achieve</div>
     <div class="slide-desc">Five core objectives drive every design decision in this system.</div>
     <table class="data-table">
-      <thead><tr><th>Objective</th><th>Purpose</th></tr></thead>
+      <thead><tr><th>#</th><th>Objective</th></tr></thead>
       <tbody>
-        <tr><td><b>Digitize patient records</b></td><td>Replace paper records that get lost or are impossible to search</td></tr>
-        <tr><td><b>Structure unstructured doctor notes</b></td><td>Use AI to turn raw, free-form notes into clean medical records instantly</td></tr>
-        <tr><td><b>Automate clinic reporting</b></td><td>Generate daily / weekly plain-language reports with zero manual work</td></tr>
-        <tr><td><b>Role-based access control</b></td><td>Separate staff workflows from patient self-service portal</td></tr>
-        <tr><td><b>Production-ready deployment</b></td><td>Deliver a secure, containerized system the clinic can run immediately</td></tr>
+        <tr><td>1</td><td><b>Patient Profiling Module</b> — register, view, update, and retrieve maternity patient records</td></tr>
+        <tr><td>2</td><td><b>Consultation Transactions Module</b> — record consultations, transactions, and clinical encounters</td></tr>
+        <tr><td>3</td><td><b>Admission and Discharge Module</b> — manage patient flow from queue to admission, delivery, and discharge</td></tr>
+        <tr><td>4</td><td><b>Automated Report Generation Module</b> — daily, weekly, monthly, trimester, and custom-date reports</td></tr>
+        <tr><td>5</td><td><b>Deploy and evaluate</b> — implement at JLMC and assess with end-users and IT experts</td></tr>
       </tbody>
     </table>
   </div>
 </div>
-
 
 <!-- SLIDE 4: SOLUTION OVERVIEW -->
 <div class="slide standard">
   <div class="slide-content">
     <div class="slide-num">Our Proposed Solution</div>
     <div class="slide-title">One web-based system that handles it all</div>
-    <div class="slide-desc">Six core modules built into a single modern application.</div>
+    <div class="slide-desc">Modules built around JLMC's actual workflow, from profiling to discharge.</div>
     <div class="features-grid">
-      <div class="feat-card"><div class="feat-icon">👤</div><div class="feat-name">Patient Registration</div><div class="feat-desc">Store demographics, contact info, and full medical history digitally.</div></div>
-      <div class="feat-card"><div class="feat-icon">📁</div><div class="feat-name">Consultation Records</div><div class="feat-desc">Save diagnosis, prescription, and visit notes per patient, per visit.</div></div>
-      <div class="feat-card"><div class="feat-icon">🔍</div><div class="feat-name">Patient History Lookup</div><div class="feat-desc">Search any patient's past visits, diagnoses, and prescriptions in seconds.</div></div>
-      <div class="feat-card"><div class="feat-icon">📅</div><div class="feat-name">Appointment Scheduling</div><div class="feat-desc">Set and view upcoming appointments with status tracking.</div></div>
-      <div class="feat-card ai-feat"><div class="feat-icon">🤖</div><div class="feat-name">AI Note Summarizer</div><div class="feat-desc">Structures raw consultation notes into organized medical records automatically.</div><div class="ai-tag">AI-Powered</div></div>
-      <div class="feat-card ai-feat"><div class="feat-icon">📊</div><div class="feat-name">Auto-Generate Reports</div><div class="feat-desc">AI generates daily/weekly summary reports with patient statistics.</div><div class="ai-tag">AI-Powered</div></div>
+      <div class="feat-card"><div class="feat-icon">👤</div><div class="feat-name">Patient Profiling</div><div class="feat-desc">Demographics, contact details, obstetric history, and GTPAL index in one centralized record.</div></div>
+      <div class="feat-card"><div class="feat-icon">🩺</div><div class="feat-name">Consultations</div><div class="feat-desc">Prenatal and postnatal visits documented in structured SOAP format with baseline measurements.</div></div>
+      <div class="feat-card"><div class="feat-icon">🧾</div><div class="feat-name">Transactions</div><div class="feat-desc">Consultation transactions with PhilHealth packages, vitamins, items used, and doctor recommendations.</div></div>
+      <div class="feat-card feat-hl"><div class="feat-icon">🚶</div><div class="feat-name">Queue &amp; Admissions</div><div class="feat-desc">Daily queue tracking from consultation through admission, delivery, discharge, and follow-up.</div><div class="feat-tag">Core Workflow</div></div>
+      <div class="feat-card feat-hl"><div class="feat-icon">📅</div><div class="feat-name">Pregnancy Monitoring</div><div class="feat-desc">EDD computed automatically from LMP; trimester tracking and overdue-delivery alerts.</div><div class="feat-tag">Automation</div></div>
+      <div class="feat-card feat-hl"><div class="feat-icon">📊</div><div class="feat-name">Clinic Reports</div><div class="feat-desc">Daily, weekly, monthly, trimester, and custom-date reports generated from recorded data.</div><div class="feat-tag">Automation</div></div>
     </div>
   </div>
 </div>
@@ -185,23 +199,20 @@
 <!-- SLIDE 5: TECH STACK -->
 <div class="slide standard">
   <div class="slide-content">
-    <div class="slide-num">Tech Stack</div>
-    <div class="slide-title">What we built vs. what was proposed</div>
-    <div class="slide-desc">We upgraded the original proposal to a modern, production-ready stack.</div>
+    <div class="slide-num">Technology Stack</div>
+    <div class="slide-title">Modern, full-stack web technologies</div>
+    <div class="slide-desc">JavaScript across the stack, with managed cloud hosting and automatic offline failover.</div>
     <table class="data-table">
-      <thead><tr><th>Layer</th><th>Original Proposal</th><th><b>Actual Implementation</b></th></tr></thead>
+      <thead><tr><th>Layer</th><th>Technology</th><th>Role</th></tr></thead>
       <tbody>
-        <tr><td>Frontend</td><td>HTML / CSS / JS</td><td><b>React 18 + Vite + Tailwind CSS</b></td></tr>
-        <tr><td>Backend</td><td>PHP</td><td><b>Node.js + Express</b></td></tr>
-        <tr><td>Database</td><td>MySQL</td><td><b>MySQL</b> (same)</td></tr>
-        <tr><td>AI Engine</td><td>Claude API (Anthropic)</td><td><b>Google Gemini</b> + fallback engines</td></tr>
-        <tr><td>Deployment</td><td>Local server</td><td><b>Docker Compose</b> + bare-metal ready</td></tr>
+        <tr><td>Frontend</td><td><b>React 18 + Vite + Tailwind CSS + React Router</b></td><td>User interface, styling, and navigation</td></tr>
+        <tr><td>Backend</td><td><b>Node.js + Express</b></td><td>RESTful API, authentication, application logic</td></tr>
+        <tr><td>Database</td><td><b>Supabase (PostgreSQL) + node-postgres</b></td><td>Primary cloud DB with automatic failover to local PostgreSQL</td></tr>
+        <tr><td>Security</td><td><b>JWT + bcrypt + Helmet + Morgan</b></td><td>Authentication, password hashing, HTTP security, request logging</td></tr>
+        <tr><td>Automation</td><td><b>node-cron + Nodemailer + n8n</b></td><td>Scheduled daily reports, email delivery, external workflows</td></tr>
+        <tr><td>Deployment</td><td><b>GitHub + Vercel + DigitalOcean + Docker Compose</b></td><td>Version control, CI/CD, frontend and backend hosting</td></tr>
       </tbody>
     </table>
-    <div style="margin-top:20px; background: var(--green-light); border: 1px solid #bbf7d0; border-radius: 10px; padding: 14px 18px;">
-      <div style="font-weight:700; font-size:14px; color: var(--green);">Why the upgrade?</div>
-      <div style="font-size:13px; color:#166534; margin-top:4px;">React + Node.js is more maintainable, faster to develop, and already fully built and tested. All proposed features are implemented.</div>
-    </div>
   </div>
 </div>
 
@@ -210,22 +221,23 @@
   <div class="slide-content">
     <div class="slide-num">System Architecture</div>
     <div class="slide-title">How the code is organized</div>
-    <div class="slide-desc">Clean separation between frontend, API, database, and AI services.</div>
+    <div class="slide-desc">Clean separation between the React frontend, Express API, and a resilient database layer.</div>
     <div class="arch-box">┌─────────────────┐     HTTP / REST      ┌──────────────────────────────┐
 │   React SPA     │ ◄──────────────────► │   Node.js + Express API      │
-│  (Vite + Tailwind)│   (JWT + Cookie)    │  • Auth / Patients / Consults│
-└─────────────────┘                     │  • Appointments / Reports / AI│
-                                         │  • Scheduler / Mailer        │
-                                         └────────────┬─────────────────┘
-                                                      │
-                                         ┌────────────▼─────────────────┐
-                                         │         MySQL Database       │
-                                         │  patients, users, consults   │
-                                         │  appointments, clinic_reports│
-                                         └──────────────────────────────┘</div>
+│ (Vite+Tailwind) │   (JWT auth)        │  • Auth / Patients / Consults│
+└─────────────────┘                     │  • Admissions / Queue / Reports│
+                                        │  • Scheduler / Mailer / Audit │
+                                        └────────────┬─────────────────┘
+                                                     │
+                                        ┌────────────▼─────────────────┐
+                                        │   PostgreSQL (node-postgres) │
+                                        │  PRIMARY: Supabase (cloud)   │
+                                        │  FALLBACK: local PostgreSQL  │
+                                        │  (auto failover + sync)      │
+                                        └──────────────────────────────┘</div>
     <div style="margin-top:16px; display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-      <div style="background:#f1f5f9; border-radius:10px; padding:14px; font-size:13px;"><b>Key decisions:</b> JWT in httpOnly cookies (secure, no JS access), pluggable AI engine with local fallback</div>
-      <div style="background:#f1f5f9; border-radius:10px; padding:14px; font-size:13px;"><b>Production:</b> Single port serves API + built React app. SPA fallback for all client-side routes.</div>
+      <div style="background:#f1f5f9; border-radius:10px; padding:14px; font-size:13px;"><b>Key decisions:</b> JWT authentication, role-based access, field-level encryption, and automatic DB failover keep clinic operations running even during connectivity loss.</div>
+      <div style="background:#f1f5f9; border-radius:10px; padding:14px; font-size:13px;"><b>Production:</b> Frontend on Vercel, backend API on DigitalOcean App Platform, database on Supabase — all managed through GitHub and CI/CD.</div>
     </div>
   </div>
 </div>
@@ -235,37 +247,39 @@
   <div class="slide-content">
     <div class="slide-num">Database Design</div>
     <div class="slide-title">How data is stored</div>
-    <div class="slide-desc">Five core tables with indexes for fast search and reporting.</div>
+    <div class="slide-desc">Relational PostgreSQL schema with encrypted sensitive fields and row-level security.</div>
     <table class="data-table">
       <thead><tr><th>Table</th><th>Purpose</th></tr></thead>
       <tbody>
-        <tr><td><code>patients</code></td><td>Demographics, DOB, sex, address, emergency contact</td></tr>
-        <tr><td><code>users</code></td><td>Staff accounts (admin/doctor/nurse/staff) + patient portal accounts with lockout</td></tr>
-        <tr><td><code>consultations</code></td><td>Visit records with <code>raw_notes</code>, <code>structured_notes</code>, diagnosis, prescription</td></tr>
-        <tr><td><code>appointments</code></td><td>Scheduled visits with status: scheduled / completed / cancelled</td></tr>
-        <tr><td><code>clinic_reports</code></td><td>AI-generated daily/weekly reports + JSON <code>metrics</code> for analytics</td></tr>
+        <tr><td><code>patients</code></td><td>Demographics, contact info, medical info, encrypted fields</td></tr>
+        <tr><td><code>pregnancies</code></td><td>LMP, EDD, GTPAL/OB index, trimester, weeks, status</td></tr>
+        <tr><td><code>consultations</code></td><td>Visit records with SOAP notes, prenatal/postnatal data</td></tr>
+        <tr><td><code>consultation_transactions</code></td><td>PhilHealth packages, vitamins, items, recommendations, totals</td></tr>
+        <tr><td><code>admissions</code> + <code>queue</code></td><td>Queue entries, admission, delivery, discharge, follow-up</td></tr>
+        <tr><td><code>clinic_reports</code></td><td>Daily/weekly/monthly/custom/trimester reports + JSON metrics</td></tr>
+        <tr><td><code>users</code> + <code>audit_logs</code></td><td>Staff accounts with roles; full activity audit trail</td></tr>
       </tbody>
     </table>
-    <div style="margin-top:14px; font-size:13px; color: var(--muted);">Indexed columns: <code>patients.last_name</code>, <code>consultations.visit_date</code>, <code>appointments.appointment_date</code>, <code>clinic_reports.report_date</code></div>
+    <div style="margin-top:14px; font-size:13px; color: var(--muted);">Sensitive columns (notes, diagnoses, patient identifiers) are encrypted at the application layer (AES-256-GCM); RLS policies deny direct public access.</div>
   </div>
 </div>
 
 <!-- SLIDE 8: SECURITY -->
 <div class="slide standard">
   <div class="slide-content">
-    <div class="slide-num">Authentication & Security</div>
+    <div class="slide-num">Authentication &amp; Security</div>
     <div class="slide-title">How the code protects the system</div>
-    <div class="slide-desc">Security is not an afterthought — it is built into every layer.</div>
+    <div class="slide-desc">Security is built into every layer — patient data is a health record, not just app data.</div>
     <table class="data-table">
       <thead><tr><th>Feature</th><th>How it works</th></tr></thead>
       <tbody>
-        <tr><td><b>JWT Authentication</b></td><td>Token from <code>httpOnly</code> cookie or <code>Authorization: Bearer</code> header</td></tr>
-        <tr><td><b>Role-Based Access</b></td><td>Roles: admin, doctor, nurse, staff, patient — each route is gated</td></tr>
-        <tr><td><b>Rate Limiting</b></td><td>Strict limits on login/register to prevent brute-force</td></tr>
-        <tr><td><b>Account Lockout</b></td><td>Failed attempts increment a counter; account locks after threshold</td></tr>
-        <tr><td><b>Helmet + CSP</b></td><td>Production security headers + Content Security Policy</td></tr>
-        <tr><td><b>HSTS</b></td><td>Forces HTTPS for a full year in production</td></tr>
-        <tr><td><b>Graceful Shutdown</b></td><td>SIGTERM drains requests, closes DB pool, force-exits after 10s timeout</td></tr>
+        <tr><td><b>JWT Authentication</b></td><td>Signed tokens verify staff sessions on every request</td></tr>
+        <tr><td><b>Role-Based Access</b></td><td>Roles: admin, doctor, midwife, nurse, staff — routes and modules gated per role</td></tr>
+        <tr><td><b>Field-Level Encryption</b></td><td>Sensitive patient and clinical fields encrypted with AES-256-GCM before storage</td></tr>
+        <tr><td><b>Row-Level Security</b></td><td>Postgres RLS deny-all policies; only the backend role can read tables</td></tr>
+        <tr><td><b>Helmet + CSP + HSTS</b></td><td>HTTP security headers, content security policy, HTTPS enforcement in production</td></tr>
+        <tr><td><b>Rate Limiting &amp; CSRF</b></td><td>Brute-force protection on auth endpoints; CSRF tokens on state-changing requests</td></tr>
+        <tr><td><b>Audit Logging</b></td><td>Every create/update/delete on clinical records is written to an audit trail</td></tr>
       </tbody>
     </table>
   </div>
@@ -283,141 +297,157 @@
   &lt;Route path="patients" element={&lt;Patients /&gt;} /&gt;
   &lt;Route path="patients/:id" element={&lt;PatientDetail /&gt;} /&gt;
   &lt;Route path="consultations" element={&lt;Consultations /&gt;} /&gt;
-  &lt;Route path="appointments" element={&lt;Appointments /&gt;} /&gt;
+  &lt;Route path="doctor-consultations" element={&lt;DoctorConsultations /&gt;} /&gt;
+  &lt;Route path="consultation-transactions" element={&lt;ConsultationTransactions /&gt;} /&gt;
+  &lt;Route path="admissions" element={&lt;Admissions /&gt;} /&gt;
+  &lt;Route path="monitoring" element={&lt;Monitoring /&gt;} /&gt;
   &lt;Route path="reports" element={&lt;Reports /&gt;} /&gt;
+  &lt;Route path="settings" element={&lt;ClinicSettings /&gt;} /&gt;
   &lt;Route path="admin/users" element={&lt;ManageUsers /&gt;} /&gt;
 &lt;/Route&gt;
 
-// Patient self-service portal
-&lt;Route path="/portal" element={&lt;PatientLayout /&gt;}&gt;
-  &lt;Route index element={&lt;PatientDashboard /&gt;} /&gt;
-  &lt;Route path="appointments" element={&lt;PatientAppointments /&gt;} /&gt;
-  &lt;Route path="records" element={&lt;PatientRecords /&gt;} /&gt;
-&lt;/Route&gt;</pre>
-    <div style="margin-top:12px; font-size:13px; color: var(--muted);"><b>Reusable components:</b> Layout, Sidebar, Topbar, PatientForm, ConsultationForm, AppointmentForm, ProtectedRoute</div>
+// Public routes
+&lt;Route path="/login" element={&lt;Login /&gt;} /&gt;
+&lt;Route path="/forgot-password" element={&lt;ForgotPassword /&gt;} /&gt;
+&lt;Route path="/verify-email" element={&lt;VerifyEmail /&gt;} /&gt;</pre>
+    <div style="margin-top:12px; font-size:13px; color: var(--muted);"><b>Reusable components:</b> Layout, Sidebar, Topbar, PatientForm, ConsultationForm, PrenatalConsultationForm, PostnatalConsultationForm, TransactionForm, ProtectedRoute</div>
   </div>
 </div>
 
-<!-- SLIDE 10: AI NOTE SUMMARIZER -->
+<!-- SLIDE 10: NOTE STRUCTURING -->
 <div class="slide standard">
   <div class="slide-content">
-    <div class="slide-num">AI Feature 1</div>
-    <div class="slide-title">AI Note Summarizer</div>
-    <div class="slide-desc">How raw doctor notes become structured medical records automatically.</div>
-    <div class="ai-detail-grid">
-      <div class="ai-box">
-        <div class="ai-box-header"><div class="ai-box-icon">📝</div><div><div class="ai-box-title">Doctor's Workflow</div><div class="ai-box-sub">One click to structure notes</div></div></div>
-        <div class="ai-how-label">Step 1</div>
-        <div class="ai-how-text">Doctor types raw notes in plain language during or after the consultation.</div>
-        <div class="ai-example"><div class="ai-example-label">Doctor types</div><div class="ai-example-text">"35f fever 3d, cough, throat inflamed, amoxicillin 500 3x7d paracetamol prn"</div></div>
-        <div class="ai-how-label">Step 2</div>
-        <div class="ai-how-text">Clicks <b>"Summarize with AI"</b> — backend sends note to Google Gemini with a medical prompt template.</div>
-        <div class="ai-how-label">Step 3</div>
-        <div class="ai-how-text">AI returns structured JSON which is saved into the consultation record.</div>
+    <div class="slide-num">Smart Documentation</div>
+    <div class="slide-title">Structured notes from shorthand — fully offline</div>
+    <div class="slide-desc">A local rule-based medical parser turns quick shorthand into organized record fields. No external AI service, no patient data leaves the clinic.</div>
+    <div class="detail-grid">
+      <div class="detail-box">
+        <div class="detail-header"><div class="detail-icon">📝</div><div><div class="detail-title">Clinician's Workflow</div><div class="detail-sub">One click to structure notes</div></div></div>
+        <div class="detail-label">Step 1</div>
+        <div class="detail-text">Doctor or midwife types raw notes in plain language during or after the visit.</div>
+        <div class="detail-example"><div class="detail-example-label">Staff types</div><div class="detail-example-text">"35f fever 3d, cough, throat inflamed, amoxicillin 500 3x7d paracetamol prn"</div></div>
+        <div class="detail-label">Step 2</div>
+        <div class="detail-text">Clicks <b>"Summarize"</b> — the backend parser extracts symptoms, vitals, medications, pregnancy data, and follow-up instructions.</div>
+        <div class="detail-label">Step 3</div>
+        <div class="detail-text">The structured result is saved into the consultation record alongside the original raw notes.</div>
       </div>
-      <div class="ai-box">
-        <div class="ai-box-header"><div class="ai-box-icon">🛡️</div><div><div class="ai-box-title">Resilient Fallback Chain</div><div class="ai-box-sub">Works even without internet</div></div></div>
-        <div class="ai-how-text">The AI engine is designed to never fail:</div>
-        <div class="ai-example" style="margin-top:10px;"><div class="ai-example-label">Primary</div><div class="ai-example-text"><b>Google Gemini</b> — cloud AI with highest quality</div></div>
-        <div class="ai-example" style="margin-top:8px;"><div class="ai-example-label">Fallback 1</div><div class="ai-example-text"><b>Free AI (Groq)</b> — fast, low-cost cloud alternative</div></div>
-        <div class="ai-example" style="margin-top:8px;"><div class="ai-example-label">Fallback 2</div><div class="ai-example-text"><b>Local AI Parser</b> — regex-based medical parser that works 100% offline</div></div>
-        <div class="ai-example" style="margin-top:8px;"><div class="ai-example-label">Config</div><div class="ai-example-text"><code>USE_LOCAL_AI=true</code> skips cloud entirely for offline clinics</div></div>
+      <div class="detail-box">
+        <div class="detail-header"><div class="detail-icon">🛡️</div><div><div class="detail-title">Why rule-based?</div><div class="detail-sub">Privacy and reliability by design</div></div></div>
+        <div class="detail-text">Patient information is a health record. Keeping parsing on-premise means:</div>
+        <div class="detail-example" style="margin-top:10px;"><div class="detail-example-label">Privacy</div><div class="detail-example-text">No consultation notes are ever sent to third-party AI services.</div></div>
+        <div class="detail-example" style="margin-top:8px;"><div class="detail-example-label">Reliability</div><div class="detail-example-text">Works with zero internet — same behavior in the clinic or on a local fallback database.</div></div>
+        <div class="detail-example" style="margin-top:8px;"><div class="detail-example-label">Predictability</div><div class="detail-example-text">Deterministic parsing — the same note always produces the same structured output, easy to verify.</div></div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- SLIDE 11: AI CLINIC REPORTS -->
+<!-- SLIDE 11: AUTOMATED REPORTS -->
 <div class="slide standard">
   <div class="slide-content">
-    <div class="slide-num">AI Feature 2</div>
-    <div class="slide-title">Auto-Generated Clinic Reports</div>
-    <div class="slide-desc">Daily and weekly summaries generated automatically.</div>
-    <div class="ai-detail-grid">
-      <div class="ai-box">
-        <div class="ai-box-header"><div class="ai-box-icon">📊</div><div><div class="ai-box-title">Automatic Daily Flow</div><div class="ai-box-sub">Runs at 6 PM every day</div></div></div>
-        <div class="ai-how-label">Step 1 — Scheduler</div><div class="ai-how-text">Cron scheduler triggers generateDailyReport(date).</div>
-        <div class="ai-how-label">Step 2 — Analytics</div><div class="ai-how-text">buildAnalytics() computes totals, complaints, diagnoses, peak hour, trends, follow-ups.</div>
-        <div class="ai-how-label">Step 3 — AI Generation</div><div class="ai-how-text">Metrics sent to Gemini. Plain-language report saved to clinic_reports.</div>
-        <div class="ai-how-label">Step 4 — Delivery (optional)</div><div class="ai-how-text">If SMTP configured, report is emailed automatically to the clinic owner.</div>
+    <div class="slide-num">Automated Reporting</div>
+    <div class="slide-title">Reports generated from recorded data</div>
+    <div class="slide-desc">Daily, weekly, monthly, trimester, and custom-date reports — computed from real clinic records, not manual counting.</div>
+    <div class="detail-grid">
+      <div class="detail-box">
+        <div class="detail-header"><div class="detail-icon">📊</div><div><div class="detail-title">Automatic Daily Flow</div><div class="detail-sub">Runs on a schedule every day</div></div></div>
+        <div class="detail-label">Step 1 — Scheduler</div><div class="detail-text">node-cron triggers report generation at a configured time (default 6:00 PM).</div>
+        <div class="detail-label">Step 2 — Analytics</div><div class="detail-text">The service computes consultations, new vs. returning patients, top complaints and diagnoses, peak hours, trends, follow-up alerts, pregnancy stats, and admission/discharge figures.</div>
+        <div class="detail-label">Step 3 — Report</div><div class="detail-text">A structured report is saved to <code>clinic_reports</code> and viewable in the Reports page.</div>
+        <div class="detail-label">Step 4 — Delivery (optional)</div><div class="detail-text">If SMTP is configured, the report is emailed automatically to the clinic owner.</div>
       </div>
-      <div class="ai-box">
-        <div class="ai-box-header"><div class="ai-box-icon">📝</div><div><div class="ai-box-title">Example AI Output</div><div class="ai-box-sub">Plain language, actionable insights</div></div></div>
-        <div class="ai-example"><div class="ai-example-label">Daily Report Example</div><div class="ai-example-text">"Today, June 14: 24 patients served. Peak hours were 9–11 AM. Most common complaints: fever (8), cough (5), hypertension follow-up (4)."</div></div>
-        <div class="ai-example" style="margin-top:8px;"><div class="ai-example-label">Weekly Report Example</div><div class="ai-example-text">"Week of June 8–14: 156 consultations. Monday busiest. New patients: 23. Top diagnosis: URTI (34)."</div></div>
-        <div class="ai-example" style="margin-top:8px;"><div class="ai-example-label">Value to owner</div><div class="ai-example-text">No spreadsheets, no manual counting, no Excel needed.</div></div>
+      <div class="detail-box">
+        <div class="detail-header"><div class="detail-icon">🗓️</div><div><div class="detail-title">Report Types</div><div class="detail-sub">Filtered to the period the clinic needs</div></div></div>
+        <div class="detail-example"><div class="detail-example-label">Daily / Weekly / Monthly</div><div class="detail-example-text">Standard periods for routine monitoring and census.</div></div>
+        <div class="detail-example" style="margin-top:8px;"><div class="detail-example-label">Trimester</div><div class="detail-example-text">Scoped to patients whose active pregnancy is in the 1st, 2nd, or 3rd trimester.</div></div>
+        <div class="detail-example" style="margin-top:8px;"><div class="detail-example-label">Custom range</div><div class="detail-example-text">Any start–end date range for ad-hoc review.</div></div>
+        <div class="detail-example" style="margin-top:8px;"><div class="detail-example-label">Value to owner</div><div class="detail-example-text">No spreadsheets, no manual counting — reports reflect exactly what was recorded.</div></div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- SLIDE 12: API ROUTES -->
+<!-- SLIDE 12: CLINICAL WORKFLOW -->
 <div class="slide standard">
   <div class="slide-content">
-    <div class="slide-num">API & Backend Logic</div>
+    <div class="slide-num">End-to-End Workflow</div>
+    <div class="slide-title">From queue to discharge — one patient record</div>
+    <div class="slide-desc">Consultation data flows forward automatically, eliminating the repeated data entry JLMC faces today.</div>
+    <div class="detail-grid">
+      <div class="detail-box">
+        <div class="detail-header"><div class="detail-icon">🚶</div><div><div class="detail-title">Patient Journey</div><div class="detail-sub">Tracked at every stage</div></div></div>
+        <div class="detail-label">1 · Queue</div>
+        <div class="detail-text">Patient is queued for the day; trimester is noted at entry.</div>
+        <div class="detail-label">2 · Consultation</div>
+        <div class="detail-text">Prenatal or postnatal visit documented with SOAP notes and baseline measurements. EDD is computed from LMP automatically.</div>
+        <div class="detail-label">3 · Admission</div>
+        <div class="detail-text">If the patient delivers at JLMC, consultation data carries into the admission — no re-typing. Vitals, labor, delivery, and newborn details are recorded.</div>
+        <div class="detail-label">4 · Discharge &amp; Follow-up</div>
+        <div class="detail-text">Discharge summary, referrals, and postpartum follow-ups are tracked until the episode closes.</div>
+      </div>
+      <div class="detail-box">
+        <div class="detail-header"><div class="detail-icon">📅</div><div><div class="detail-title">Pregnancy Monitoring</div><div class="detail-sub">The Google Sheet, digitized</div></div></div>
+        <div class="detail-text">The monitoring page replicates what JLMC tracks manually today:</div>
+        <div class="detail-example" style="margin-top:10px;"><div class="detail-example-label">Expected deliveries</div><div class="detail-example-text">Patients approaching their EDD are listed automatically.</div></div>
+        <div class="detail-example" style="margin-top:8px;"><div class="detail-example-label">Overdue alerts</div><div class="detail-example-text">Ongoing pregnancies past 41 weeks (EDD + 7 days) are flagged for follow-up.</div></div>
+        <div class="detail-example" style="margin-top:8px;"><div class="detail-example-label">Lost to follow-up</div><div class="detail-example-text">Patients no longer attending consultations stand out against the Google Sheet process.</div></div>
+        <div class="detail-example" style="margin-top:8px;"><div class="detail-example-label">EDD automation</div><div class="detail-example-text">EDD = LMP + 280 days (Naegele's rule), computed by the system — staff never calculate it by hand.</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SLIDE 13: API ROUTES -->
+<div class="slide standard">
+  <div class="slide-content">
+    <div class="slide-num">API &amp; Backend Logic</div>
     <div class="slide-title">How requests flow through the server</div>
-    <div class="slide-desc">server.js mounts all routes under /api.</div>
+    <div class="slide-desc">server.js mounts all routes under /api, protected by JWT auth and role middleware.</div>
     <table class="data-table">
-      <thead><tr><th>Endpoint</th><th>Purpose</th></tr></thead>
+      <thead><tr><th>Endpoint group</th><th>Purpose</th></tr></thead>
       <tbody>
-        <tr><td>POST /api/auth/login</td><td>JWT login (rate-limited, account lockout)</td></tr>
-        <tr><td>GET /api/patients</td><td>List / search patients with pagination</td></tr>
-        <tr><td>POST /api/consultations/:id/summarize</td><td>Trigger AI note summarization</td></tr>
-        <tr><td>GET /api/reports/daily</td><td>Generate or retrieve daily report</td></tr>
-        <tr><td>GET /api/reports/weekly</td><td>Generate or retrieve weekly report</td></tr>
-        <tr><td>GET /api/ai/...</td><td>Direct AI endpoints for testing</td></tr>
-        <tr><td>GET /health</td><td>Liveness probe for Docker / orchestrators</td></tr>
-        <tr><td>GET /health/ready</td><td>Readiness probe — checks DB connectivity</td></tr>
+        <tr><td>POST /api/auth/*</td><td>Login, register, logout, password reset, email verification, optional Google OAuth</td></tr>
+        <tr><td>/api/patients, /api/pregnancies</td><td>Patient profiling and pregnancy records (LMP, EDD, GTPAL)</td></tr>
+        <tr><td>/api/consultations</td><td>Consultation CRUD + SOAP notes + note summarization</td></tr>
+        <tr><td>/api/consultation-transactions</td><td>PhilHealth packages, vitamins, items, recommendations</td></tr>
+        <tr><td>/api/queue, /api/admissions</td><td>Daily queue, admission, delivery, discharge, follow-ups</td></tr>
+        <tr><td>/api/monitoring, /api/pregnancy-tracking</td><td>EDD tracking, overdue alerts, trimester monitoring</td></tr>
+        <tr><td>/api/reports, /api/summary/*</td><td>Report listing and generation (daily → custom/trimester)</td></tr>
+        <tr><td>/api/clinic-options, /api/automation</td><td>Clinic-managed lists; token-protected n8n automation</td></tr>
+        <tr><td>GET /health, /health/ready</td><td>Liveness and readiness probes for deployment</td></tr>
       </tbody>
     </table>
     <div style="margin-top:16px; display:grid; grid-template-columns:1fr 1fr; gap:12px;">
-      <div style="background:#f1f5f9; border-radius:10px; padding:14px; font-size:13px;"><b>Production mode:</b> Same port serves API + built React app from frontend/dist</div>
-      <div style="background:#f1f5f9; border-radius:10px; padding:14px; font-size:13px;"><b>SPA fallback:</b> Unknown non-API routes redirect to index.html for React Router</div>
+      <div style="background:#f1f5f9; border-radius:10px; padding:14px; font-size:13px;"><b>Middleware stack:</b> Helmet, Morgan logging, rate limiting, CSRF, JWT auth, role checks, module access, audit logging</div>
+      <div style="background:#f1f5f9; border-radius:10px; padding:14px; font-size:13px;"><b>Resilience:</b> DB manager auto-fails-over from Supabase to local PostgreSQL and syncs back on recovery</div>
     </div>
   </div>
 </div>
 
-<!-- SLIDE 13: DEPLOYMENT -->
+<!-- SLIDE 14: DEPLOYMENT & DELIVERABLES -->
 <div class="slide standard">
   <div class="slide-content">
-    <div class="slide-num">Deployment & DevOps</div>
-    <div class="slide-title">How the code goes live</div>
-    <div class="slide-desc">Built for production from day one.</div>
-    <div class="features-grid">
-      <div class="feat-card"><div class="feat-icon">🐳</div><div class="feat-name">Docker Compose</div><div class="feat-desc">One command: docker-compose up -d. Spins up MySQL + API with auto-migrations.</div></div>
-      <div class="feat-card"><div class="feat-icon">🔐</div><div class="feat-name">Environment Secrets</div><div class="feat-desc">All secrets in .env — never in source code.</div></div>
-      <div class="feat-card"><div class="feat-icon">⚡</div><div class="feat-name">Dev Workflow</div><div class="feat-desc">npm run start:dev launches backend + frontend simultaneously.</div></div>
-      <div class="feat-card"><div class="feat-icon">🔄</div><div class="feat-name">CI / CD Ready</div><div class="feat-desc">GitHub Actions workflow runs linting and tests on every push.</div></div>
-      <div class="feat-card"><div class="feat-icon">🌐</div><div class="feat-name">Single Port</div><div class="feat-desc">Production serves API and React SPA on one port.</div></div>
-      <div class="feat-card"><div class="feat-icon">📧</div><div class="feat-name">Optional Email</div><div class="feat-desc">Reports always generated and stored; emailed only if SMTP configured.</div></div>
-    </div>
-  </div>
-</div>
-
-<!-- SLIDE 14: DELIVERABLES & TIMELINE -->
-<div class="slide standard">
-  <div class="slide-content">
-    <div class="slide-num">Deliverables & Timeline</div>
-    <div class="slide-title">What the clinic receives — at zero cost</div>
-    <div class="slide-desc">June to December 2026. Structured 7-month plan.</div>
+    <div class="slide-num">Deployment &amp; Deliverables</div>
+    <div class="slide-title">How the system goes live at JLMC</div>
+    <div class="slide-desc">Hosted on modern platforms the clinic can access from any browser — no local installation needed.</div>
     <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start;">
       <div>
-        <ul class="deliverable-list">
-          <li><div class="d-check">✓</div><div><div class="d-title">Fully working web-based system</div><div class="d-desc">Installed and running on your clinic computer. Runs in any browser.</div></div></li>
-          <li><div class="d-check">✓</div><div><div class="d-title">Staff training and walkthrough</div><div class="d-desc">We train reception staff and nurses on every feature personally.</div></div></li>
-          <li><div class="d-check">✓</div><div><div class="d-title">Full technical documentation</div><div class="d-desc">User manual and system docs so anyone can maintain it after we graduate.</div></div></li>
-          <li><div class="d-check">✓</div><div><div class="d-title">Source code ownership</div><div class="d-desc">Your clinic fully owns the system. Modify or expand it anytime.</div></div></li>
-          <li><div class="d-check">✓</div><div><div class="d-title">Ongoing support during project</div><div class="d-desc">We fix bugs and adjust features based on your feedback throughout.</div></div></li>
-        </ul>
+        <div class="features-grid" style="grid-template-columns: 1fr 1fr;">
+          <div class="feat-card"><div class="feat-icon">▲</div><div class="feat-name">Vercel</div><div class="feat-desc">Hosts the React frontend with global CDN delivery.</div></div>
+          <div class="feat-card"><div class="feat-icon">🌊</div><div class="feat-name">DigitalOcean</div><div class="feat-desc">Runs the Node.js/Express backend API.</div></div>
+          <div class="feat-card"><div class="feat-icon">🗄️</div><div class="feat-name">Supabase</div><div class="feat-desc">Managed PostgreSQL with automatic local failover.</div></div>
+          <div class="feat-card"><div class="feat-icon">🐙</div><div class="feat-name">GitHub Actions</div><div class="feat-desc">CI/CD runs checks and builds on every push.</div></div>
+          <div class="feat-card"><div class="feat-icon">🐳</div><div class="feat-name">Docker Compose</div><div class="feat-desc">One-command local environment for development and testing.</div></div>
+          <div class="feat-card"><div class="feat-icon">✉️</div><div class="feat-name">Nodemailer</div><div class="feat-desc">Optional email delivery for scheduled daily reports.</div></div>
+        </div>
       </div>
       <div>
-        <div class="timeline">
-          <div class="tl-item"><div class="tl-dot"></div><div class="tl-period">June 2026</div><div class="tl-title">Requirements gathering</div><div class="tl-desc">Visit clinic, observe process, finalize requirements.</div></div>
-          <div class="tl-item"><div class="tl-dot"></div><div class="tl-period">July 2026</div><div class="tl-title">System design & prototype</div><div class="tl-desc">Design interface, show mockup, collect feedback.</div></div>
-          <div class="tl-item"><div class="tl-dot"></div><div class="tl-period">Aug – Sep 2026</div><div class="tl-title">Development & testing</div><div class="tl-desc">Build and test every feature including AI integrations.</div></div>
-          <div class="tl-item"><div class="tl-dot"></div><div class="tl-period">Oct – Nov 2026</div><div class="tl-title">Deployment & training</div><div class="tl-desc">Install on-site, train staff, hand over full ownership.</div></div>
-          <div class="tl-item"><div class="tl-dot"></div><div class="tl-period">December 2026</div><div class="tl-title">Final presentation & turnover</div><div class="tl-desc">Official capstone defense and formal turnover to clinic.</div></div>
-        </div>
+        <ul class="deliverable-list">
+          <li><div class="d-check">✓</div><div><div class="d-title">Fully working web-based system</div><div class="d-desc">Accessible from any browser — no install required on clinic computers.</div></div></li>
+          <li><div class="d-check">✓</div><div><div class="d-title">Staff orientation &amp; training</div><div class="d-desc">Owner and designated personnel trained on every module before go-live.</div></div></li>
+          <li><div class="d-check">✓</div><div><div class="d-title">System evaluation</div><div class="d-desc">Tested by clinic users and IT experts on functionality, usability, reliability, and performance.</div></div></li>
+          <li><div class="d-check">✓</div><div><div class="d-title">Source code &amp; documentation</div><div class="d-desc">Full codebase, schema, and deployment docs handed over to the clinic.</div></div></li>
+        </ul>
       </div>
     </div>
   </div>
@@ -426,8 +456,8 @@
 <!-- SLIDE 15: CLOSING -->
 <div class="slide cover">
   <div class="slide-content">
-    <div class="cover-title" style="font-size: 42px;">Let's build this <span>together</span></div>
-    <div class="cover-subtitle" style="max-width: 600px;">This system is already built, tested, and production-hardened. Your clinic gets a modern digital records platform at zero cost.</div>
+    <div class="cover-title" style="font-size: 42px;">Less paperwork. <span>Better care.</span></div>
+    <div class="cover-subtitle" style="max-width: 600px;">JLMC gets a centralized, secure system for maternity records — built around how the clinic actually works, from queue to discharge.</div>
     <div class="cover-meta" style="margin-top: 40px;">
       <div><div class="cover-meta-label">Group Leader</div><div class="cover-meta-value">Rovin John Mantes</div></div>
       <div><div class="cover-meta-label">Contact</div><div class="cover-meta-value">09454557279</div></div>

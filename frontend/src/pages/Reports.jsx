@@ -53,7 +53,14 @@ export function Reports() {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [modal, setModal] = useState({ open: false, date: todayISO(), type: 'daily' });
+  const [modal, setModal] = useState({
+    open: false,
+    date: todayISO(),
+    type: 'daily',
+    startDate: todayISO(),
+    endDate: todayISO(),
+    trimester: '1'
+  });
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState(null);
   const [viewing, setViewing] = useState(null);
@@ -75,11 +82,31 @@ export function Reports() {
     load();
   }, []);
 
+  function openGenerateModal() {
+    setModal({
+      open: true,
+      date: todayISO(),
+      type: 'daily',
+      startDate: todayISO(),
+      endDate: todayISO(),
+      trimester: '1'
+    });
+    setGenerated(null);
+  }
+
   async function generate() {
+    if ((modal.type === 'custom' || modal.type === 'trimester') && modal.startDate > modal.endDate) {
+      toast.error('Start date must be on or before the end date');
+      return;
+    }
     setGenerating(true);
     setGenerated(null);
     try {
-      const result = await reportService.generate(modal.date, modal.type);
+      const result = await reportService.generate(modal.date, modal.type, {
+        startDate: modal.startDate,
+        endDate: modal.endDate,
+        trimester: modal.trimester
+      });
       setGenerated(result);
       toast.success('Report generated');
       load();
@@ -145,12 +172,7 @@ export function Reports() {
         title="Reports"
         onMenuClick={onOpenMenu}
         right={
-          <Button
-            onClick={() => {
-              setModal({ open: true, date: todayISO(), type: 'daily' });
-              setGenerated(null);
-            }}
-          >
+          <Button onClick={openGenerateModal}>
             <Icon.FileText width={16} height={16} /> <span className="sm:hidden">Generate</span><span className="hidden sm:inline">Generate report</span>
           </Button>
         }
@@ -167,12 +189,7 @@ export function Reports() {
                 title="No reports yet"
                 description="Generate a report to get a summary of clinic activity."
                 action={
-                  <Button
-                    onClick={() => {
-                      setModal({ open: true, date: todayISO(), type: 'daily' });
-                      setGenerated(null);
-                    }}
-                  >
+                  <Button onClick={openGenerateModal}>
                     <Icon.FileText width={16} height={16} /> Generate your first report
                   </Button>
                 }
@@ -330,9 +347,40 @@ export function Reports() {
               <option value="daily">Daily</option>
               <option value="weekly">Weekly (7-day window ending on date)</option>
               <option value="monthly">Monthly Census</option>
+              <option value="custom">Custom date range</option>
+              <option value="trimester">Trimester</option>
             </select>
           </div>
-          {modal.type === 'monthly' ? (
+          {modal.type === 'custom' || modal.type === 'trimester' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {modal.type === 'trimester' && (
+                <div>
+                  <label className="block text-sm font-medium text-ink-700 mb-1.5">Trimester</label>
+                  <select
+                    className="input-base"
+                    value={modal.trimester}
+                    onChange={(e) => setModal((m) => ({ ...m, trimester: e.target.value }))}
+                  >
+                    <option value="1">1st Trimester</option>
+                    <option value="2">2nd Trimester</option>
+                    <option value="3">3rd Trimester</option>
+                  </select>
+                </div>
+              )}
+              <Input
+                type="date"
+                label="From"
+                value={modal.startDate}
+                onChange={(e) => setModal((m) => ({ ...m, startDate: e.target.value }))}
+              />
+              <Input
+                type="date"
+                label="To"
+                value={modal.endDate}
+                onChange={(e) => setModal((m) => ({ ...m, endDate: e.target.value }))}
+              />
+            </div>
+          ) : modal.type === 'monthly' ? (
             <Input
               type="month"
               label="Report month"

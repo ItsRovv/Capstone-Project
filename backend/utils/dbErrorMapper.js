@@ -20,9 +20,9 @@ function mapErrorToClientMessage(err) {
     return 'The request took too long. Please try again.';
   }
 
-  // AI service errors
-  if (err.message && err.message.includes('AI')) {
-    return 'The AI service is temporarily unavailable. Please try again later.';
+  // Report/summary generation errors
+  if (err.message && /summar|report/i.test(err.message)) {
+    return 'Report generation is temporarily unavailable. Please try again later.';
   }
 
   // Default: generic message

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
@@ -12,6 +12,7 @@ import { admissionService } from '../services/admissionService';
 import api, { apiError } from '../services/api';
 
 const TABS = [
+  { key: 'return-visits', label: "Scheduled follow-ups", midwife: true, help: "Returning patients and their next expected visit — normal, prenatal, and postnatal. Overdue rows are follow-ups that were missed.", unit: 'days ahead', fallback: 30 },
   { key: 'expected-deliveries', label: 'Expected deliveries in JLMC', help: 'Patients due soon or overdue who plan to deliver at JLMC, from the tracking form and patient profiles.', unit: 'days ahead', fallback: 30 },
   { key: 'missed-followups', label: 'Missed follow-ups', help: 'Postpartum follow-ups from Admission and Discharge that are past their due date and not marked done.', unit: 'days back', fallback: 30 },
   { key: 'charting-activity', label: 'Charting activity', help: 'Midwife notes across all admissions, with author and timestamp.', unit: '', fallback: null }
@@ -61,9 +62,17 @@ export function Monitoring() {
   const toast = useToast();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const visibleTabs = useMemo(() => TABS.filter((t) => t.key !== 'charting-activity' || isAdmin), [isAdmin]);
+  const isMidwife = user?.role === 'midwife';
+  const [searchParams] = useSearchParams();
+  const visibleTabs = useMemo(
+    () => TABS.filter((t) => (t.key !== 'charting-activity' || isAdmin) && (!isMidwife || t.midwife)),
+    [isAdmin, isMidwife]
+  );
 
-  const [tab, setTab] = useState(visibleTabs[0]);
+  const [tab, setTab] = useState(() => visibleTabs.find((t) => t.key === searchParams.get('tab')) || visibleTabs[0]);
+  useEffect(() => {
+    if (!visibleTabs.some((t) => t.key === tab.key)) setTab(visibleTabs[0]);
+  }, [visibleTabs, tab.key]);
   const [days, setDays] = useState(30);
   const [mode, setMode] = useState('month'); // day | week | month
   const [dayValue, setDayValue] = useState(toIso());
@@ -186,6 +195,59 @@ export function Monitoring() {
                           </td>
                         </tr>
                       ))}
+                    </tbody>
+                  </table>
+                ) : tab.key === 'return-visits' ? (
+                  <table className="w-full text-sm">
+                    <thead className="bg-ink-50 text-ink-600 text-xs uppercase tracking-wider">
+                      <tr>
+                        <th className="text-left px-4 py-2.5">Patient</th>
+                        <th className="text-left px-4 py-2.5">Type</th>
+                        <th className="text-left px-4 py-2.5">Last visit</th>
+                        <th className="text-left px-4 py-2.5">Next visit due</th>
+                        <th className="text-left px-4 py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink-100">
+                      {rows.map((r) => {
+                        const type = r.due_kind || r.latest_type || 'normal';
+                        const typeLabel = type === 'prenatal' ? 'Prenatal' : type === 'postnatal' ? 'Postnatal' : 'Normal';
+                        const tone = type === 'prenatal'
+                          ? 'bg-violet-100 text-violet-800'
+                          : type === 'postnatal'
+                            ? 'bg-teal-100 text-teal-800'
+                            : 'bg-sky-100 text-sky-800';
+                        const overdue = r.days_until != null && r.days_until < 0;
+                        const dueToday = r.days_until === 0;
+                        return (
+                          <tr key={r.patient_id}>
+                            <td className="px-4 py-2.5">
+                              <Link className="font-medium text-primary-700 hover:underline" to={`/patients/${r.patient_id}`}>
+                                {r.first_name} {r.last_name}
+                              </Link>
+                              {(r.trimester || r.weeks != null) && (
+                                <p className="text-xs text-ink-500">{r.trimester}{r.weeks != null && r.weeks !== '' ? ` · ${r.weeks}wks` : ''}</p>
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">
+                              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${tone}`}>{typeLabel}</span>
+                            </td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">{day(r.last_visit)}</td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">{r.due_date ? day(r.due_date) : '—'}</td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">
+                              {r.due_date == null ? (
+                                <span className="text-xs text-ink-500">Not scheduled</span>
+                              ) : overdue ? (
+                                <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">Missed · {-r.days_until}d overdue</span>
+                              ) : dueToday ? (
+                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Due today</span>
+                              ) : (
+                                <span className="text-xs text-ink-600">In {r.days_until} day{r.days_until === 1 ? '' : 's'}</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 ) : tab.key === 'missed-followups' ? (

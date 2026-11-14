@@ -27,7 +27,8 @@ const DOCTOR_NAV = [
 ];
 
 const MIDWIFE_NAV = [
-  { to: '/admissions', label: 'Admission and Discharge' }
+  { to: '/admissions', label: 'Admission and Discharge' },
+  { to: '/monitoring', label: 'Monitoring' }
 ];
 
 const ADMIN_NAV = [

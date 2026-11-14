@@ -82,7 +82,7 @@ export default function App() {
           }
         />
         <Route path="pregnancy-tracking" element={<ProtectedRoute roles={STAFF_ROLES}><PregnancyTrackingForm /></ProtectedRoute>} />
-        <Route path="monitoring" element={<ProtectedRoute roles={STAFF_ROLES}><Monitoring /></ProtectedRoute>} />
+        <Route path="monitoring" element={<ProtectedRoute roles={CLINIC_APP_ROLES}><Monitoring /></ProtectedRoute>} />
         <Route path="admissions" element={<Admissions />} />
         <Route path="admissions/:id" element={<AdmissionDetail />} />
         <Route

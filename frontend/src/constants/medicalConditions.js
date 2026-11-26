@@ -80,8 +80,8 @@ export function blankEmergencyContact() {
 
 export function blankPersonalInfo() {
   return {
-    mommy: blankPersonInfo(),
-    daddy: blankPersonInfo(),
+    mother: blankPersonInfo(),
+    father: blankPersonInfo(),
     emergency_contact: blankEmergencyContact()
   };
 }

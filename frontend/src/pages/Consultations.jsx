@@ -9,8 +9,20 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
 import { patientService } from '../services/patientService';
 import { queueService } from '../services/queueService';
-import { ConsultationTypeModal } from './Patients';
+import { ConsultationTypeModal } from '../components/ConsultationTypeModal';
+import { QuickPatientModal } from '../components/QuickPatientModal';
 import { apiError } from '../services/api';
+
+const TYPE_LABELS = { normal: 'Normal', prenatal: 'Prenatal', postnatal: 'Postnatal' };
+const TRIMESTER_LABELS = { '1': '1st', '2': '2nd', '3': '3rd' };
+
+function queueMeta(q) {
+  const type = TYPE_LABELS[q.consultation_type] || 'Normal';
+  const tri = q.consultation_type === 'prenatal' && TRIMESTER_LABELS[q.trimester]
+    ? ` · ${TRIMESTER_LABELS[q.trimester]} trimester`
+    : '';
+  return `${type}${tri}`;
+}
 
 function StatusBadge({ status }) {
   const styles = {
@@ -39,6 +51,8 @@ export function Consultations() {
   const [pickerLoading, setPickerLoading] = useState(false);
   const [pickerSearch, setPickerSearch] = useState('');
   const [typeTarget, setTypeTarget] = useState(null);
+  const [newQueueTarget, setNewQueueTarget] = useState(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -114,9 +128,18 @@ export function Consultations() {
         subtitle="Manage today's patient queue."
         onMenuClick={onOpenMenu}
         right={
-          <Button onClick={openPatientPicker}>
-            <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Add</span><span className="hidden sm:inline">Add to queue</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => setQuickAddOpen(true)}
+              className="!border-emerald-200 !bg-emerald-50 !text-emerald-700 hover:!bg-emerald-100 hover:!border-emerald-300"
+            >
+              <Icon.Plus width={16} height={16} /> <span className="sm:hidden">New</span><span className="hidden sm:inline">Queue new patient</span>
+            </Button>
+            <Button onClick={openPatientPicker}>
+              <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Queue</span><span className="hidden sm:inline">Add to queue</span>
+            </Button>
+          </div>
         }
       />
 
@@ -151,7 +174,10 @@ export function Consultations() {
                           <p className="text-base font-semibold text-ink-900 break-words">
                             {q.first_name} {q.last_name}
                           </p>
-                          <StatusBadge status={q.status} />
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <StatusBadge status={q.status} />
+                            <span className="text-xs text-ink-500">{queueMeta(q)}</span>
+                          </div>
                         </div>
                         <Link to={`/patients/${q.patient_id}`}><Button size="sm">View profile</Button></Link>
                       </div>
@@ -182,7 +208,10 @@ export function Consultations() {
                           <p className="text-base font-semibold text-ink-900 break-words">
                             {q.first_name} {q.last_name}
                           </p>
-                          <StatusBadge status={q.status} />
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <StatusBadge status={q.status} />
+                            <span className="text-xs text-ink-500">{queueMeta(q)}</span>
+                          </div>
                         </div>
                         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
                           <Link to={`/patients/${q.patient_id}`}><Button size="sm">View profile</Button></Link>
@@ -222,7 +251,10 @@ export function Consultations() {
                           <p className="text-base font-semibold text-ink-900 break-words">
                             {q.first_name} {q.last_name}
                           </p>
-                          <StatusBadge status={q.status} />
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <StatusBadge status={q.status} />
+                            <span className="text-xs text-ink-500">{queueMeta(q)}</span>
+                          </div>
                         </div>
                         <Link to={`/patients/${q.patient_id}`}><Button size="sm">View profile</Button></Link>
                       </div>
@@ -251,7 +283,10 @@ export function Consultations() {
                           <p className="text-base font-semibold text-ink-900 break-words">
                             {q.first_name} {q.last_name}
                           </p>
-                          <StatusBadge status={q.status} />
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <StatusBadge status={q.status} />
+                            <span className="text-xs text-ink-500">{queueMeta(q)}</span>
+                          </div>
                         </div>
                         <Link to={`/patients/${q.patient_id}`}><Button size="sm">View profile</Button></Link>
                       </div>
@@ -338,6 +373,24 @@ export function Consultations() {
         loading={adding}
         onClose={() => setTypeTarget(null)}
         onSelect={(type) => handleAddToQueue(typeTarget.id, type)}
+      />
+
+      <ConsultationTypeModal
+        open={Boolean(newQueueTarget)}
+        patient={newQueueTarget}
+        loading={adding}
+        onClose={() => setNewQueueTarget(null)}
+        onSelect={(type) => {
+          const p = newQueueTarget;
+          setNewQueueTarget(null);
+          handleAddToQueue(p.id, type);
+        }}
+      />
+
+      <QuickPatientModal
+        open={quickAddOpen}
+        onClose={() => setQuickAddOpen(false)}
+        onCreated={(created, names) => setNewQueueTarget({ id: created.id, ...names })}
       />
     </div>
   );

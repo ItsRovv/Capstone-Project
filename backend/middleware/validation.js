@@ -3,7 +3,7 @@ const { CHECKLIST_ITEMS, DANGER_SIGNS, DISCHARGE_RESULTS, ITEM_UNITS } = require
 const { sanitizeObject, sanitizeDeep } = require('../utils/sanitizer');
 const { REQUIRED_VITALS, VALID_RANGES } = require('../config/clinicalThresholds');
 
-// ── Personal Information (Mommy / Daddy / Emergency contact) — OB patients ──
+// ── Personal Information (Mother / Father / Emergency contact) — OB patients ──
 const personInfoSchema = Joi.object({
   name: Joi.string().trim().max(150).allow(null, ''),
   birthday: Joi.date().iso().allow(null, ''),
@@ -31,6 +31,8 @@ const emergencyContactSchema = Joi.object({
 }).unknown(true);
 
 const personalInfoSchema = Joi.object({
+  mother: personInfoSchema,
+  father: personInfoSchema,
   mommy: personInfoSchema,
   daddy: personInfoSchema,
   emergency_contact: emergencyContactSchema

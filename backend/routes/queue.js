@@ -46,8 +46,8 @@ router.get('/today/count', requireStaff, async (req, res) => {
   }
 });
 
-// POST /api/queue — add a patient to today's queue (staff, nurse, admin only)
-router.post('/', requireRole('admin', 'nurse', 'staff'), async (req, res) => {
+// POST /api/queue — add a patient to today's queue (staff, nurse, doctor, admin)
+router.post('/', requireRole('admin', 'doctor', 'nurse', 'staff'), async (req, res) => {
   try {
     const { patient_id, consultation_type, trimester } = req.body;
     if (!patient_id) {

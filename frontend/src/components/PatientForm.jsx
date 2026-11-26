@@ -88,51 +88,54 @@ function mergePersonalInfo(initial, patientTopLevel) {
     // If no personal_info, seed from top-level patient fields for edit mode
     if (patientTopLevel) {
       const { first: momFirst, last: momLast } = splitName(patientTopLevel.name || '');
-      blankInfo.mommy.first_name = patientTopLevel.first_name || momFirst;
-      blankInfo.mommy.last_name = patientTopLevel.last_name || momLast;
-      blankInfo.mommy.date_of_birth = patientTopLevel.date_of_birth || '';
-      blankInfo.mommy.age = patientTopLevel.age || '';
-      blankInfo.mommy.sex = patientTopLevel.sex || 'Female';
-      blankInfo.mommy.address = patientTopLevel.address || '';
-      blankInfo.mommy.contact_number = patientTopLevel.contact_number || '';
+      blankInfo.mother.first_name = patientTopLevel.first_name || momFirst;
+      blankInfo.mother.last_name = patientTopLevel.last_name || momLast;
+      blankInfo.mother.date_of_birth = patientTopLevel.date_of_birth || '';
+      blankInfo.mother.age = patientTopLevel.age || '';
+      blankInfo.mother.sex = patientTopLevel.sex || 'Female';
+      blankInfo.mother.address = patientTopLevel.address || '';
+      blankInfo.mother.contact_number = patientTopLevel.contact_number || '';
       blankInfo.emergency_contact.name = patientTopLevel.emergency_contact || '';
     }
     return blankInfo;
   }
 
-  const mommy = { ...blankInfo.mommy, ...(initial.mommy || {}) };
-  const daddy = { ...blankInfo.daddy, ...(initial.daddy || {}) };
+  // Legacy records store these sections under `mommy`/`daddy` keys.
+  const legacyMother = initial.mother || initial.mommy || null;
+  const legacyFather = initial.father || initial.daddy || null;
+  const mother = { ...blankInfo.mother, ...(legacyMother || {}) };
+  const father = { ...blankInfo.father, ...(legacyFather || {}) };
   const emergency = { ...blankInfo.emergency_contact, ...(initial.emergency_contact || {}) };
 
   // Backward compat: old data used `name`, `birthday`, `phone` instead of
   // `first_name`/`last_name`, `date_of_birth`, `contact_number`.
-  if (initial.mommy) {
-    if (!mommy.first_name && initial.mommy.name) {
-      const { first, last } = splitName(initial.mommy.name);
-      mommy.first_name = first;
-      mommy.last_name = last;
+  if (legacyMother) {
+    if (!mother.first_name && legacyMother.name) {
+      const { first, last } = splitName(legacyMother.name);
+      mother.first_name = first;
+      mother.last_name = last;
     }
-    if (!mommy.date_of_birth && initial.mommy.birthday) {
-      mommy.date_of_birth = initial.mommy.birthday;
+    if (!mother.date_of_birth && legacyMother.birthday) {
+      mother.date_of_birth = legacyMother.birthday;
     }
-    if (!mommy.contact_number && initial.mommy.phone) {
-      mommy.contact_number = initial.mommy.phone;
+    if (!mother.contact_number && legacyMother.phone) {
+      mother.contact_number = legacyMother.phone;
     }
   }
 
   // If still missing (new patient or incomplete personal_info), seed from top-level
   if (patientTopLevel) {
-    if (!mommy.first_name) mommy.first_name = patientTopLevel.first_name || '';
-    if (!mommy.last_name) mommy.last_name = patientTopLevel.last_name || '';
-    if (!mommy.date_of_birth) mommy.date_of_birth = patientTopLevel.date_of_birth || '';
-    if (!mommy.age) mommy.age = patientTopLevel.age || '';
-    if (!mommy.sex) mommy.sex = patientTopLevel.sex || 'Female';
-    if (!mommy.address) mommy.address = patientTopLevel.address || '';
-    if (!mommy.contact_number) mommy.contact_number = patientTopLevel.contact_number || '';
+    if (!mother.first_name) mother.first_name = patientTopLevel.first_name || '';
+    if (!mother.last_name) mother.last_name = patientTopLevel.last_name || '';
+    if (!mother.date_of_birth) mother.date_of_birth = patientTopLevel.date_of_birth || '';
+    if (!mother.age) mother.age = patientTopLevel.age || '';
+    if (!mother.sex) mother.sex = patientTopLevel.sex || 'Female';
+    if (!mother.address) mother.address = patientTopLevel.address || '';
+    if (!mother.contact_number) mother.contact_number = patientTopLevel.contact_number || '';
     if (!emergency.name) emergency.name = patientTopLevel.emergency_contact || '';
   }
 
-  return { mommy, daddy, emergency_contact: emergency };
+  return { mother, father, emergency_contact: emergency };
 }
 
 function AddressAutocomplete({ value, onChange, label }) {
@@ -198,12 +201,10 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
   const [personalInfo, setPersonalInfo] = useState(mergePersonalInfo(initial?.personal_info, initial));
   const [medicalInfo, setMedicalInfo] = useState(mergeMedicalInfo(initial?.medical_info));
   const [error, setError] = useState(null);
-  const [addToQueue, setAddToQueue] = useState(false);
-  const [queueConsultationType, setQueueConsultationType] = useState('normal');
   const [section, setSection] = useState('personal');
   const [expanded, setExpanded] = useState({
     patient: true,
-    daddy: true,
+    father: true,
     emergency: true,
     allergies: true,
     medications: true,
@@ -217,8 +218,8 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
     setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
   }
 
-  // Sex for isOb check comes from the patient (mommy) sub-form, not form.sex
-  const isOb = (personalInfo.mommy.sex || 'Female').toLowerCase() !== 'male';
+  // Sex for isOb check comes from the patient (mother) sub-form, not form.sex
+  const isOb = (personalInfo.mother.sex || 'Female').toLowerCase() !== 'male';
 
   function scrollTo(id) {
     const ref = id === 'personal' ? personalRef : medicalRef;
@@ -301,7 +302,7 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
 
   function handleSubmit(e) {
     e.preventDefault();
-    const patient = personalInfo.mommy;
+    const patient = personalInfo.mother;
     if (!patient.first_name.trim() || !patient.last_name.trim()) {
       setError('First and last name are required.');
       scrollTo('personal');
@@ -326,7 +327,7 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
       medical_info: medicalInfo
     };
 
-    onSubmit(payload, { addToQueue, consultationType: queueConsultationType });
+    onSubmit(payload);
   }
 
   return (
@@ -359,30 +360,30 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
       <section ref={personalRef} className="space-y-6">
         <h3 className="text-lg font-semibold text-ink-800">Personal Information</h3>
 
-        {/* Patient / Mommy */}
+        {/* Patient / Mother */}
         <ExpandableSection
-          title={isOb ? "Mommy's Information" : "Patient's Information"}
+          title={isOb ? "Mother's Information" : "Patient's Information"}
           expanded={expanded.patient}
           onToggle={() => toggleExpand('patient')}
         >
           <PersonSubForm
-            person={personalInfo.mommy}
-            onChange={(field) => updatePerson('mommy', field)}
+            person={personalInfo.mother}
+            onChange={(field) => updatePerson('mother', field)}
             useAutocomplete
             required
           />
         </ExpandableSection>
 
-        {/* Daddy — OB patients only */}
+        {/* Father — OB patients only */}
         {isOb && (
           <ExpandableSection
-            title="Daddy's Information"
-            expanded={expanded.daddy}
-            onToggle={() => toggleExpand('daddy')}
+            title="Father's Information"
+            expanded={expanded.father}
+            onToggle={() => toggleExpand('father')}
           >
             <PersonSubForm
-              person={personalInfo.daddy}
-              onChange={(field) => updatePerson('daddy', field)}
+              person={personalInfo.father}
+              onChange={(field) => updatePerson('father', field)}
               useAutocomplete
             />
           </ExpandableSection>
@@ -709,41 +710,15 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
         </ExpandableSection>
       </section>
 
-      <div className="flex items-center justify-between pt-2 border-t border-ink-100">
-        {!initial?.id && (
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 text-sm text-ink-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={addToQueue}
-                onChange={(e) => setAddToQueue(e.target.checked)}
-                className="w-4 h-4 accent-primary-600"
-              />
-              Add to queue after saving
-            </label>
-            {addToQueue && (
-              <select
-                value={queueConsultationType}
-                onChange={(e) => setQueueConsultationType(e.target.value)}
-                className="input-base !py-1.5 !w-auto text-sm"
-              >
-                <option value="normal">Normal Consultation</option>
-                <option value="prenatal">Prenatal Consultation</option>
-                <option value="postnatal">Postnatal Consultation</option>
-              </select>
-            )}
-          </div>
-        )}
-        <div className="flex justify-end gap-2 ml-auto">
-          {onCancel && (
-            <Button type="button" variant="secondary" onClick={onCancel}>
-              Cancel
-            </Button>
-          )}
-          <Button type="submit" loading={submitting}>
-            {initial?.id ? 'Save changes' : 'Add patient'}
+      <div className="flex justify-end gap-2 pt-2 border-t border-ink-100">
+        {onCancel && (
+          <Button type="button" variant="secondary" onClick={onCancel}>
+            Cancel
           </Button>
-        </div>
+        )}
+        <Button type="submit" loading={submitting}>
+          {initial?.id ? 'Save changes' : 'Add patient'}
+        </Button>
       </div>
     </form>
   );
@@ -840,7 +815,17 @@ function EducationalAttainmentField({ value, onChange }) {
   );
 }
 
+const ADDITIONAL_PERSON_FIELDS = [
+  'blood_type', 'civil_status', 'occupation', 'educational_attainment',
+  'contact_number', 'birthplace', 'nationality', 'religion',
+  'employer', 'employer_address', 'employer_tel', 'philhealth_pin',
+  'fb_messenger', 'address'
+];
+
 function PersonSubForm({ title, person, onChange, useAutocomplete, required }) {
+  const [showAdditional, setShowAdditional] = useState(() =>
+    ADDITIONAL_PERSON_FIELDS.some((f) => person?.[f])
+  );
   return (
     <div>
       <h4 className="text-sm font-semibold text-ink-800 mb-3">{title}</h4>
@@ -872,9 +857,16 @@ function PersonSubForm({ title, person, onChange, useAutocomplete, required }) {
           </Select>
         </div>
 
+        <ExpandableSection
+          title="Additional Information"
+          expanded={showAdditional}
+          onToggle={() => setShowAdditional((v) => !v)}
+        >
+        <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Select label="Blood Type" value={person.blood_type || ''} onChange={onChange('blood_type')}>
             <option value="">Not specified</option>
+            <option value="O">O</option>
             <option value="O-">O-</option>
             <option value="O+">O+</option>
             <option value="A-">A-</option>
@@ -962,6 +954,8 @@ function PersonSubForm({ title, person, onChange, useAutocomplete, required }) {
             onChange={onChange('address')}
           />
         )}
+        </div>
+        </ExpandableSection>
       </div>
     </div>
   );

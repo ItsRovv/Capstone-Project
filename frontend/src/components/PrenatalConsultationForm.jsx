@@ -291,7 +291,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
             <p className="text-sm font-semibold text-primary-800">First Prenatal Visit — Baseline Data</p>
             <p className="text-xs text-primary-600">Fill this in once for this pregnancy. It creates the pregnancy record.</p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <Input type="date" label="Last Menstrual Period (1st day)" value={baseline.lmp} onChange={updateBaseline('lmp')} />
             <Input type="date" label="Estimated Delivery Date" value={baseline.edd} onChange={updateBaseline('edd')} />
             <Input type="number" label="Height (cm)" value={baseline.height_cm} onChange={updateBaseline('height_cm')} min="0" step="0.1" />
@@ -381,7 +381,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
       <div className="rounded-lg border border-ink-200 p-4 space-y-4">
         <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Today's Visit</p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Input type="date" label="Date of Visit" value={visit.visit_date} onChange={updateVisit('visit_date')} />
           <Input label="AOG by LMP" value={visit.aog_lmp} onChange={updateVisit('aog_lmp')} placeholder="auto" />
           <Select label="Trimester" value={visit.trimester} onChange={updateVisit('trimester')}>
@@ -408,7 +408,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           <Input type="number" label="Fundic Height (cm)" value={visit.fundic_height_cm} onChange={updateVisit('fundic_height_cm')} min="0" step="0.1" />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <Input type="number" label="Fetal Heart Tone (bpm)" value={visit.fetal_heart_tone} onChange={updateVisit('fetal_heart_tone')} min="0" />
           <Select label="Fetal Position (C,B,O,T)" value={visit.fetal_position} onChange={updateVisit('fetal_position')}>
             <option value="">Not specified</option>
@@ -479,7 +479,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           placeholder="Other observations, complaints, or instructions"
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <Input type="date" label="Next Visit" value={visit.next_visit} onChange={updateVisit('next_visit')} />
           <Input label="Name of Health Service Provider" value={visit.provider_name} onChange={updateVisit('provider_name')} />
         </div>

@@ -201,8 +201,8 @@ describe('Admission and Discharge Record (auto-filled)', () => {
       id: 1, first_name: 'Maria', last_name: 'Cruz', date_of_birth: '1998-05-01', age: 20, sex: 'Female',
       address: 'Tughan, Juban', contact_number: '0917',
       personal_info: {
-        mommy: { civil_status: 'Married', nationality: 'Filipino', religion: 'Catholic', birthplace: 'Sorsogon City' },
-        daddy: { first_name: 'Juan', last_name: 'Cruz' }
+        mother: { civil_status: 'Married', nationality: 'Filipino', religion: 'Catholic', birthplace: 'Sorsogon City' },
+        father: { first_name: 'Juan', last_name: 'Cruz' }
       }
     }, now);
     expect(record).toMatchObject({

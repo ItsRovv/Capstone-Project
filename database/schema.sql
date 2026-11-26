@@ -20,7 +20,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_id VARCHAR(255) UNIQUE;
 ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS username VARCHAR(50) UNIQUE;
 
--- Patient profiling overhaul: structured Personal Information (Mommy/Daddy/
+-- Patient profiling overhaul: structured Personal Information (Mother/Father/
 -- Emergency contact — OB patients only) and Medical Information (allergies,
 -- medications, illness history, high-risk behavior) as encrypted JSONB blobs.
 -- Legacy `allergies` / `emergency_contact` text columns are kept for backward

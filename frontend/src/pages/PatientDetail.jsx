@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useOutletContext, useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card, CardHeader } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
@@ -16,7 +16,6 @@ import { AdmitModal } from '../components/admission/AdmitModal';
 import { canRecordClinical, isActiveStatus, timeAgo, useClinicOptions } from '../lib/admission';
 import { apiError } from '../services/api';
 import { PatientForm } from '../components/PatientForm';
-import { ConsultationForm } from '../components/ConsultationForm';
 import { PatientImagesCard } from '../components/PatientImagesCard';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -49,6 +48,7 @@ function ageFromDob(dob) {
 
 export function PatientDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { onOpenMenu } = useOutletContext();
   const toast = useToast();
   const { user } = useAuth();
@@ -67,8 +67,6 @@ export function PatientDetail() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [editSubmitting, setEditSubmitting] = useState(false);
-  const [newConsultOpen, setNewConsultOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
   const [newPregnancyOpen, setNewPregnancyOpen] = useState(false);
   const [pregnancySubmitting, setPregnancySubmitting] = useState(false);
   const [editPregnancyOpen, setEditPregnancyOpen] = useState(false);
@@ -126,21 +124,6 @@ export function PatientDetail() {
       toast.error(apiError(err, 'Update failed'));
     } finally {
       setEditSubmitting(false);
-    }
-  }
-
-  async function handleNewConsult(payload) {
-    setSubmitting(true);
-    try {
-      const created = await consultationService.create({ ...payload, patient_id: Number(id) });
-      toast.success('Consultation recorded');
-      if (created?.pregnancy_created) toast.info('Added to Pregnancy Tracking: delivery location recorded.');
-      setNewConsultOpen(false);
-      load();
-    } catch (err) {
-      toast.error(apiError(err, 'Could not save consultation'));
-    } finally {
-      setSubmitting(false);
     }
   }
 
@@ -228,6 +211,12 @@ export function PatientDetail() {
         onMenuClick={onOpenMenu}
         right={
           <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/patients'))}
+            >
+              <Icon.Chevron width={16} height={16} className="rotate-180" /> Back
+            </Button>
             {canAdmit && showAdmissions && !activeAdmission && (
               <Button variant="secondary" onClick={() => setAdmitOpen(true)}>
                 Admit
@@ -364,11 +353,8 @@ export function PatientDetail() {
 
         {tab === 'consultations' && !isStaff && (
           <Card padding="p-0" className="overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-ink-100">
+            <div className="px-6 py-4 border-b border-ink-100">
               <p className="font-semibold text-ink-900">Recent consultations</p>
-              <Button onClick={() => setNewConsultOpen(true)}>
-                <Icon.Plus width={16} height={16} /> New consultation
-              </Button>
             </div>
             {consultations.length === 0 ? (
               <p className="text-sm text-ink-500 p-6 text-center">No consultations.</p>
@@ -385,19 +371,6 @@ export function PatientDetail() {
           initial={patient}
           onSubmit={handleEdit}
           submitting={editSubmitting}
-        />
-      </Modal>
-
-      <Modal
-        open={newConsultOpen}
-        onClose={() => setNewConsultOpen(false)}
-        title="New consultation"
-        size="2xl"
-      >
-        <ConsultationForm
-          patientId={Number(id)}
-          onSubmit={handleNewConsult}
-          submitting={submitting}
         />
       </Modal>
 

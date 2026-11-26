@@ -193,36 +193,36 @@ function buildPatientRecord(patient, now = new Date()) {
   if (!patient) return null;
   const info = patient.personal_info && typeof patient.personal_info === 'object' ? patient.personal_info : {};
   const medInfo = patient.medical_info && typeof patient.medical_info === 'object' ? patient.medical_info : {};
-  const mommy = info.mommy || {};
-  const daddy = info.daddy || {};
+  const mother = info.mother || info.mommy || {};
+  const father = info.father || info.daddy || {};
   const allergyList = [
     ...(String(patient.allergies || '').split(',').map((s) => s.trim())),
     ...(Array.isArray(medInfo.drug_food_allergies) ? medInfo.drug_food_allergies : [])
   ].filter(Boolean);
-  const birthDate = patient.date_of_birth || mommy.date_of_birth || null;
+  const birthDate = patient.date_of_birth || mother.date_of_birth || null;
   return {
     patient_id: patient.id,
-    last_name: patient.last_name || mommy.last_name || null,
-    first_name: patient.first_name || mommy.first_name || null,
+    last_name: patient.last_name || mother.last_name || null,
+    first_name: patient.first_name || mother.first_name || null,
     birth_date: birthDate,
-    age: ageFromBirthDate(birthDate, patient.age ?? mommy.age ?? null, now),
-    birthplace: mommy.birthplace || null,
-    address: patient.address || mommy.address || null,
-    contact_number: patient.contact_number || mommy.contact_number || null,
-    sex: patient.sex || mommy.sex || null,
-    civil_status: mommy.civil_status || null,
-    nationality: mommy.nationality || null,
-    religion: mommy.religion || null,
-    mother_name: fullName(patient.first_name || mommy.first_name, patient.last_name || mommy.last_name) || null,
-    father_name: fullName(daddy.first_name, daddy.last_name) || daddy.name || null,
-    occupation: mommy.occupation || null,
-    employer: mommy.employer || null,
-    employer_address: mommy.employer_address || null,
-    employer_tel: mommy.employer_tel || null,
-    philhealth_pin: mommy.philhealth_pin || null,
-    mother_tel: mommy.contact_number || null,
-    father_address: daddy.address || null,
-    father_tel: daddy.contact_number || null,
+    age: ageFromBirthDate(birthDate, patient.age ?? mother.age ?? null, now),
+    birthplace: mother.birthplace || null,
+    address: patient.address || mother.address || null,
+    contact_number: patient.contact_number || mother.contact_number || null,
+    sex: patient.sex || mother.sex || null,
+    civil_status: mother.civil_status || null,
+    nationality: mother.nationality || null,
+    religion: mother.religion || null,
+    mother_name: fullName(patient.first_name || mother.first_name, patient.last_name || mother.last_name) || null,
+    father_name: fullName(father.first_name, father.last_name) || father.name || null,
+    occupation: mother.occupation || null,
+    employer: mother.employer || null,
+    employer_address: mother.employer_address || null,
+    employer_tel: mother.employer_tel || null,
+    philhealth_pin: mother.philhealth_pin || null,
+    mother_tel: mother.contact_number || null,
+    father_address: father.address || null,
+    father_tel: father.contact_number || null,
     allergies: allergyList.join(', ') || null
   };
 }

@@ -14,6 +14,8 @@ import { patientService } from '../services/patientService';
 import { admissionService } from '../services/admissionService';
 import { pregnancyService } from '../services/pregnancyService';
 import { ConsultationForm } from '../components/ConsultationForm';
+import { ConsultationTypeModal } from '../components/ConsultationTypeModal';
+import { QuickPatientModal } from '../components/QuickPatientModal';
 import { PrenatalConsultationForm } from '../components/PrenatalConsultationForm';
 import { PostnatalConsultationForm } from '../components/PostnatalConsultationForm';
 import { matchPrescriptionToVitamins, calculateVitaminsTotal } from '../utils/prescriptionMatcher';
@@ -28,7 +30,7 @@ function StatusBadge({ status }) {
     skipped: 'bg-red-100 text-red-700'
   };
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${styles[status] || 'bg-ink-100 text-ink-600'}`}>
+    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${styles[status] || 'bg-ink-100 text-ink-600'}`}>
       {status}
     </span>
   );
@@ -43,7 +45,7 @@ const CONSULTATION_TYPES = {
 export function ConsultationTypeBadge({ type }) {
   const t = CONSULTATION_TYPES[type] || CONSULTATION_TYPES.normal;
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium ${t.className}`}>
+    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-sm font-medium ${t.className}`}>
       {t.label}
     </span>
   );
@@ -57,11 +59,11 @@ function QueueChip({ q, onClick, actionLabel, accent = 'primary' }) {
   };
   return (
     <div className={`flex items-center gap-2 p-2 rounded-lg border border-ink-100 bg-white transition-colors ${accents[accent].split(' ').slice(2).join(' ')}`}>
-      <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold flex-shrink-0 ${accents[accent].split(' ')[0]} ${accents[accent].split(' ')[1]}`}>
+      <span className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-sm font-bold flex-shrink-0 ${accents[accent].split(' ')[0]} ${accents[accent].split(' ')[1]}`}>
         #{String(q.queue_number).padStart(2, '0')}
       </span>
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-medium text-ink-900 truncate">
+        <p className="text-sm font-medium text-ink-900 truncate">
           {q.first_name} {q.last_name}
         </p>
         {q.consultation_type && q.consultation_type !== 'normal' && (
@@ -69,7 +71,7 @@ function QueueChip({ q, onClick, actionLabel, accent = 'primary' }) {
         )}
       </div>
       {onClick && (
-        <Button size="sm" variant="ghost" onClick={onClick} className="text-xs px-2 py-0.5">
+        <Button size="sm" variant="ghost" onClick={onClick} className="text-sm px-2.5 py-1">
           {actionLabel}
         </Button>
       )}
@@ -92,6 +94,14 @@ export function DoctorConsultations() {
   const [consultationType, setConsultationType] = useState('normal');
   const [editing, setEditing] = useState(null);
   const [activeAdmission, setActiveAdmission] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerPatients, setPickerPatients] = useState([]);
+  const [pickerLoading, setPickerLoading] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState('');
+  const [queueTarget, setQueueTarget] = useState(null);
+  const [newQueueTarget, setNewQueueTarget] = useState(null);
+  const [addingQueue, setAddingQueue] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
 
   const currentServing = queue.find((q) => q.status === 'serving') || null;
 
@@ -115,6 +125,13 @@ export function DoctorConsultations() {
   const waitingList = queue.filter((q) => q.status === 'waiting');
   const doneList = queue.filter((q) => q.status === 'done');
   const skippedList = queue.filter((q) => q.status === 'skipped');
+
+  // Topbar queue actions only appear when the on-page buttons are occupied
+  // (serving/editing/active queue). When the queue is empty, the banner card
+  // already shows Serve patient + Queue new patient, so topbar stays clean.
+  const showTopbarQueueActions = Boolean(
+    editing || currentServing || nextWaiting || skippedList.length > 0 || loading
+  );
 
   async function load() {
     setLoading(true);
@@ -322,12 +339,66 @@ export function DoctorConsultations() {
   const getConsultationForPatient = (patientId) =>
     consultations.find((c) => c.patient_id === patientId);
 
+  async function openPatientPicker() {
+    setPickerOpen(true);
+    setPickerLoading(true);
+    try {
+      const res = await patientService.list('', { page: 1, limit: 200 });
+      setPickerPatients(res.data || []);
+    } catch {
+      toast.error('Failed to load patients');
+    } finally {
+      setPickerLoading(false);
+    }
+  }
+
+  function handlePickPatient(patient) {
+    setQueueTarget(patient);
+    setPickerOpen(false);
+    setPickerSearch('');
+  }
+
+  async function handleAddToQueue(patientId, option = 'normal') {
+    const consultationType = typeof option === 'object' ? option.type : option;
+    const trimester = typeof option === 'object' ? option.trimester : null;
+    setAddingQueue(true);
+    try {
+      const result = await queueService.add(patientId, consultationType, trimester);
+      toast.success(`Added to queue #${String(result.queue_number).padStart(2, '0')}`);
+      setQueueTarget(null);
+      load();
+    } catch (err) {
+      toast.error(apiError(err, 'Could not add to queue'));
+    } finally {
+      setAddingQueue(false);
+    }
+  }
+
+  const queuedPatientIds = new Set(
+    queue.filter((q) => q.status === 'waiting' || q.status === 'serving').map((q) => q.patient_id)
+  );
+
   return (
     <div className="h-full flex flex-col">
       <Topbar
         title="Consultation"
-       
         onMenuClick={onOpenMenu}
+        right={
+          showTopbarQueueActions ? (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => setQuickAddOpen(true)}
+                className="!border-emerald-200 !bg-emerald-50 !text-emerald-700 hover:!bg-emerald-100 hover:!border-emerald-300"
+              >
+                <Icon.Plus width={16} height={16} /> <span className="sm:hidden">New</span><span className="hidden sm:inline">Queue new patient</span>
+              </Button>
+              <Button onClick={openPatientPicker}>
+                <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Serve</span><span className="hidden sm:inline">Serve patient</span>
+              </Button>
+            </div>
+          ) : null
+        }
       />
 
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-4 md:pb-8">
@@ -343,10 +414,10 @@ export function DoctorConsultations() {
                     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700">Editing</span>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-sm font-bold text-amber-700">Editing</span>
                           <ConsultationTypeBadge type={editing.consultation_type || 'normal'} />
                         </div>
-                        <h2 className="mt-2 text-xl font-bold leading-tight text-ink-900 break-words">
+                        <h2 className="mt-2 text-2xl font-bold leading-tight text-ink-900 break-words">
                           {editing.patient_first_name || ''} {editing.patient_last_name || ''}
                         </h2>
                       </div>
@@ -354,7 +425,7 @@ export function DoctorConsultations() {
                     </div>
                   </Card>
                   <Card padding="p-4">
-                    <h3 className="text-sm font-semibold text-ink-800 mb-3">
+                    <h3 className="text-base font-semibold text-ink-800 mb-3">
                       {editing.consultation_type === 'prenatal'
                         ? 'Prenatal Consultation'
                         : editing.consultation_type === 'postnatal'
@@ -398,16 +469,16 @@ export function DoctorConsultations() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status="serving" />
-                        <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-bold text-primary-700">
+                        <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-sm font-bold text-primary-700">
                           Queue #{String(currentServing.queue_number).padStart(2, '0')}
                         </span>
                       </div>
-                      <h2 className="mt-2 text-xl font-bold leading-tight text-ink-900 break-words">
+                      <h2 className="mt-2 text-2xl font-bold leading-tight text-ink-900 break-words">
                         {currentServing.first_name} {currentServing.last_name}
                       </h2>
                     </div>
                     <Link to={`/patients/${currentServing.patient_id}`}>
-                      <Button size="sm">View patient profile</Button>
+                      <Button>View patient profile</Button>
                     </Link>
                   </div>
                 </Card>
@@ -418,12 +489,12 @@ export function DoctorConsultations() {
                       {/* Queued today */}
                       <div className="mb-4">
                         <div className="flex items-center justify-between mb-2">
-                          <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Queued today</p>
-                          <span className="text-xs font-medium text-ink-500">{waitingList.length + skippedList.length}</span>
+                          <p className="text-sm font-bold text-ink-700 uppercase tracking-wider">Queued today</p>
+                          <span className="text-sm font-medium text-ink-500">{waitingList.length + skippedList.length}</span>
                         </div>
                         <div className="space-y-1.5 max-h-48 overflow-y-auto">
                           {(waitingList.length === 0 && skippedList.length === 0) ? (
-                            <p className="text-xs text-ink-400 text-center py-3">No queued patients.</p>
+                            <p className="text-sm text-ink-400 text-center py-3">No queued patients.</p>
                           ) : (
                             <>
                               {waitingList.map((q) => (
@@ -439,16 +510,16 @@ export function DoctorConsultations() {
                                   key={q.id}
                                   className="flex items-center gap-2 p-2 rounded-lg border border-ink-100 hover:border-red-300 hover:bg-red-50/30 transition-colors bg-red-50/20"
                                 >
-                                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-red-100 text-red-700 text-xs font-bold flex-shrink-0">
+                                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-red-100 text-red-700 text-sm font-bold flex-shrink-0">
                                     #{String(q.queue_number).padStart(2, '0')}
                                   </span>
                                   <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-medium text-ink-900 truncate">
+                                    <p className="text-sm font-medium text-ink-900 truncate">
                                       {q.first_name} {q.last_name}
                                     </p>
-                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-red-100 text-red-700">Skipped</span>
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-bold uppercase tracking-wide bg-red-100 text-red-700">Skipped</span>
                                   </div>
-                                  <Button size="sm" variant="ghost" onClick={() => handleReServe(q.id)} className="text-xs px-2 py-0.5">
+                                  <Button size="sm" variant="ghost" onClick={() => handleReServe(q.id)} className="text-sm px-2.5 py-1">
                                     Re-serve
                                   </Button>
                                 </div>
@@ -464,12 +535,12 @@ export function DoctorConsultations() {
                       {/* Completed today */}
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Completed today</p>
-                          <span className="text-xs font-medium text-ink-500">{doneList.length}</span>
+                          <p className="text-sm font-bold text-emerald-700 uppercase tracking-wider">Completed today</p>
+                          <span className="text-sm font-medium text-ink-500">{doneList.length}</span>
                         </div>
                         <div className="space-y-1.5 max-h-48 overflow-y-auto">
                           {doneList.length === 0 ? (
-                            <p className="text-xs text-ink-400 text-center py-3">None yet.</p>
+                            <p className="text-sm text-ink-400 text-center py-3">None yet.</p>
                           ) : (
                             doneList.map((q) => {
                               const consult = getConsultationForPatient(q.patient_id);
@@ -478,14 +549,14 @@ export function DoctorConsultations() {
                                   key={q.id}
                                   className="flex items-center gap-2 p-2 rounded-lg border border-ink-100 hover:border-emerald-300 hover:bg-emerald-50/30 transition-colors"
                                 >
-                                  <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex-shrink-0">
+                                  <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-sm font-bold flex-shrink-0">
                                     #{String(q.queue_number).padStart(2, '0')}
                                   </span>
                                   <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-medium text-ink-900 truncate">
+                                    <p className="text-sm font-medium text-ink-900 truncate">
                                       {q.first_name} {q.last_name}
                                     </p>
-                                    <p className="text-[10px] text-ink-500 truncate">
+                                    <p className="text-sm text-ink-500 truncate">
                                       {consult?.chief_complaint || 'Recorded'}
                                     </p>
                                   </div>
@@ -502,13 +573,13 @@ export function DoctorConsultations() {
                                         {/* Next patient mini-card */}
                     {nextWaiting && (
                       <Card padding="p-3">
-                        <p className="text-[10px] font-bold text-ink-400 uppercase tracking-wider mb-2">Up Next</p>
+                        <p className="text-sm font-bold text-ink-400 uppercase tracking-wider mb-2">Up Next</p>
                         <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-primary-100 text-primary-700 text-xs font-bold flex-shrink-0">
+                          <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary-100 text-primary-700 text-sm font-bold flex-shrink-0">
                             #{String(nextWaiting.queue_number).padStart(2, '0')}
                           </span>
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs font-medium text-ink-900 truncate">
+                            <p className="text-sm font-medium text-ink-900 truncate">
                               {nextWaiting.first_name} {nextWaiting.last_name}
                             </p>
                           </div>
@@ -521,7 +592,7 @@ export function DoctorConsultations() {
                   <div className="xl:col-span-9 space-y-4">
                     <Card padding="p-4">
                       <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-                        <h3 className="text-sm font-semibold text-ink-800">
+                        <h3 className="text-base font-semibold text-ink-800">
                           {consultationType === 'prenatal'
                             ? 'Prenatal Consultation'
                             : consultationType === 'postnatal'
@@ -533,7 +604,7 @@ export function DoctorConsultations() {
                           <select
                             value={consultationType}
                             onChange={(e) => setConsultationType(e.target.value)}
-                            className="input-base !py-1 !w-auto text-xs"
+                            className="input-base !py-1.5 !w-auto text-sm"
                             title="Consultation type"
                           >
                             <option value="normal">Normal</option>
@@ -545,7 +616,7 @@ export function DoctorConsultations() {
                         </div>
                       </div>
                       {activeAdmission && (
-                        <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                           This patient is currently admitted{activeAdmission.bed_number ? ` (Bed ${activeAdmission.bed_number})` : ''}. A post-natal consultation can be recorded after discharge.
                         </p>
                       )}
@@ -588,13 +659,13 @@ export function DoctorConsultations() {
                         <>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-primary-700">Up next</span>
-                              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-bold text-primary-700">
+                              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-sm font-bold uppercase tracking-wide text-primary-700">Up next</span>
+                              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-sm font-bold text-primary-700">
                                 Queue #{String(nextWaiting.queue_number).padStart(2, '0')}
                               </span>
                               <ConsultationTypeBadge type={nextWaiting.consultation_type} />
                             </div>
-                            <h2 className="mt-2 text-xl font-bold leading-tight text-ink-900 break-words">
+                            <h2 className="mt-2 text-2xl font-bold leading-tight text-ink-900 break-words">
                               {nextWaiting.first_name} {nextWaiting.last_name}
                             </h2>
                           </div>
@@ -604,12 +675,12 @@ export function DoctorConsultations() {
                         <>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-red-700">Skipped</span>
-                              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-bold text-primary-700">
+                              <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-sm font-bold uppercase tracking-wide text-red-700">Skipped</span>
+                              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-sm font-bold text-primary-700">
                                 Queue #{String(skippedList[0].queue_number).padStart(2, '0')}
                               </span>
                             </div>
-                            <h2 className="mt-2 text-xl font-bold leading-tight text-ink-900 break-words">
+                            <h2 className="mt-2 text-2xl font-bold leading-tight text-ink-900 break-words">
                               {skippedList[0].first_name} {skippedList[0].last_name}
                             </h2>
                           </div>
@@ -618,16 +689,22 @@ export function DoctorConsultations() {
                       ) : (
                         <>
                           <div className="min-w-0">
-                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-emerald-700">
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-sm font-bold uppercase tracking-wide text-emerald-700">
                               {doneList.length > 0 ? 'All caught up' : 'Queue empty'}
                             </span>
-                            <h2 className="mt-2 text-xl font-bold leading-tight text-ink-900">
+                            <h2 className="mt-2 text-2xl font-bold leading-tight text-ink-900">
                               {doneList.length > 0 ? 'All patients attended to' : 'No patients in queue'}
                             </h2>
                           </div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <Link to="/patients"><Button variant="secondary">Go to Patients</Button></Link>
-                            <Link to="/patients?action=add"><Button>Add patient</Button></Link>
+                            <Button onClick={openPatientPicker}>Serve patient</Button>
+                            <Button
+                              variant="secondary"
+                              onClick={() => setQuickAddOpen(true)}
+                              className="!border-emerald-200 !bg-emerald-50 !text-emerald-700 hover:!bg-emerald-100 hover:!border-emerald-300"
+                            >
+                              Queue new patient
+                            </Button>
                           </div>
                         </>
                       )}
@@ -642,8 +719,8 @@ export function DoctorConsultations() {
                         {waitingList.length > 0 && (
                           <div className="mb-4">
                             <div className="flex items-center justify-between mb-2">
-                              <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Queued today</p>
-                              <span className="text-xs font-medium text-ink-500">{waitingList.length}</span>
+                              <p className="text-sm font-bold text-ink-700 uppercase tracking-wider">Queued today</p>
+                              <span className="text-sm font-medium text-ink-500">{waitingList.length}</span>
                             </div>
                             <div className="space-y-1.5">
                               {waitingList.map((q) => (
@@ -661,8 +738,8 @@ export function DoctorConsultations() {
                         {doneList.length > 0 && (
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Completed today</p>
-                              <span className="text-xs font-medium text-ink-500">{doneList.length}</span>
+                              <p className="text-sm font-bold text-emerald-700 uppercase tracking-wider">Completed today</p>
+                              <span className="text-sm font-medium text-ink-500">{doneList.length}</span>
                             </div>
                             <div className="space-y-1.5 max-h-[28rem] overflow-y-auto">
                               {doneList.map((q) => {
@@ -672,14 +749,14 @@ export function DoctorConsultations() {
                                     key={q.id}
                                     className="flex items-center gap-2 p-2 rounded-lg border border-ink-100 hover:border-emerald-300 hover:bg-emerald-50/30 transition-colors"
                                   >
-                                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex-shrink-0">
+                                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 text-sm font-bold flex-shrink-0">
                                       #{String(q.queue_number).padStart(2, '0')}
                                     </span>
                                     <div className="flex-1 min-w-0">
-                                      <p className="text-xs font-medium text-ink-900 truncate">
+                                      <p className="text-sm font-medium text-ink-900 truncate">
                                         {q.first_name} {q.last_name}
                                       </p>
-                                      <p className="text-[10px] text-ink-500 truncate">
+                                      <p className="text-sm text-ink-500 truncate">
                                         {consult?.chief_complaint || 'Recorded'}
                                       </p>
                                     </div>
@@ -702,6 +779,107 @@ export function DoctorConsultations() {
           )}
         </div>
       </div>
+
+      {/* Patient picker modal */}
+      <Modal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Serve patient"
+        size="md"
+      >
+        <div className="space-y-3">
+          <input
+            type="text"
+            placeholder="Search patients…"
+            value={pickerSearch}
+            onChange={(e) => setPickerSearch(e.target.value)}
+            className="input-base text-sm"
+          />
+          {pickerLoading ? (
+            <PageLoader label="Loading patients…" />
+          ) : (
+            <ul className="divide-y divide-ink-100 max-h-80 overflow-y-auto">
+              {pickerPatients
+                .filter((p) => {
+                  const q = pickerSearch.toLowerCase();
+                  return (
+                    !q ||
+                    `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
+                    (p.contact_number || '').includes(q)
+                  );
+                })
+                .map((p) => {
+                  const alreadyQueued = queuedPatientIds.has(p.id);
+                  return (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        disabled={addingQueue || alreadyQueued}
+                        onClick={() => handlePickPatient(p)}
+                        className="w-full text-left px-3 py-3 flex items-center gap-3 hover:bg-ink-50 rounded-md transition-colors disabled:opacity-50"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-600 inline-flex items-center justify-center text-sm font-bold flex-shrink-0">
+                          {p.first_name?.charAt(0)?.toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-base font-semibold text-ink-900 break-words">
+                            {p.first_name} {p.last_name}
+                          </p>
+                          <p className="text-sm text-ink-500">
+                            {p.age || '—'} yrs · {p.contact_number || '—'}
+                          </p>
+                        </div>
+                        {alreadyQueued ? (
+                          <span className="ml-auto text-sm font-medium text-amber-600 flex-shrink-0">In queue</span>
+                        ) : (
+                          <div className="ml-auto text-ink-400">
+                            <Icon.Chevron width={14} height={14} />
+                          </div>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              {pickerPatients.filter((p) => {
+                const q = pickerSearch.toLowerCase();
+                return (
+                  !q ||
+                  `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
+                  (p.contact_number || '').includes(q)
+                );
+              }).length === 0 && (
+                <li className="text-sm text-ink-500 py-6 text-center">No patients found.</li>
+              )}
+            </ul>
+          )}
+        </div>
+      </Modal>
+
+      <ConsultationTypeModal
+        open={Boolean(queueTarget)}
+        patient={queueTarget}
+        loading={addingQueue}
+        onClose={() => setQueueTarget(null)}
+        onSelect={(type) => handleAddToQueue(queueTarget.id, type)}
+      />
+
+      <ConsultationTypeModal
+        open={Boolean(newQueueTarget)}
+        patient={newQueueTarget}
+        loading={addingQueue}
+        onClose={() => setNewQueueTarget(null)}
+        onSelect={(type) => {
+          const p = newQueueTarget;
+          setNewQueueTarget(null);
+          handleAddToQueue(p.id, type);
+        }}
+      />
+
+      <QuickPatientModal
+        open={quickAddOpen}
+        onClose={() => setQuickAddOpen(false)}
+        onCreated={(created, names) => setNewQueueTarget({ id: created.id, ...names })}
+      />
 
       {/* Serve confirmation modal */}
       <Modal

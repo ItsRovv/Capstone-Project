@@ -160,7 +160,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
     });
   }
 
-  const patientInfo = patient?.personal_info?.mommy || {};
+  const patientInfo = patient?.personal_info?.mother || patient?.personal_info?.mommy || {};
   const pin = patientInfo.philhealth_pin || '';
   const gpText = pregnancy?.gp || pregnancy?.ob_index || '';
 
@@ -173,7 +173,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
           {/* Part I — auto-filled patient info */}
           <div className="rounded-lg border border-primary-200 bg-primary-50/40 p-4 space-y-3">
             <p className="text-xs font-bold text-primary-700 uppercase tracking-wider">Postpartum Care Record — Patient Info</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            <div className="grid grid-cols-3 gap-3 text-sm">
               <div><span className="text-ink-500">PhilHealth PIN:</span> <span className="font-medium text-ink-900">{pin || '—'}</span></div>
               <div><span className="text-ink-500">G_P:</span> <span className="font-medium text-ink-900">{gpText || '—'}</span></div>
               <div>
@@ -237,10 +237,10 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
           {/* Part II — today's visit */}
           <div className="rounded-lg border border-ink-200 p-4 space-y-4">
             <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">
-              Today's Visit — Antenatal Care No. {visitNo}
+              Today's Visit — Postnatal Care No. {visitNo}
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Input type="date" label="Date of Visit" value={visit.visit_date} onChange={updateVisit('visit_date')} />
               <Input label="Blood Pressure" value={visit.bp} onChange={updateVisit('bp')} placeholder="e.g. 110/70" />
               <Input type="number" label="Temperature (°C)" value={visit.temperature} onChange={updateVisit('temperature')} step="0.1" min="30" max="45" />

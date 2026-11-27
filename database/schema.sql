@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS patients (
   sex VARCHAR(10) CHECK (sex IN ('Male', 'Female', 'Other')),
   address TEXT,
   contact_number VARCHAR(20),
-  emergency_contact VARCHAR(100),
+  emergency_contact TEXT,
   allergies TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -107,8 +107,8 @@ CREATE TABLE IF NOT EXISTS consultations (
   visit_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   raw_notes TEXT,                        -- What doctor types (unstructured)
   structured_notes TEXT,                 -- Structured output from the note parser
-  chief_complaint VARCHAR(255),
-  diagnosis VARCHAR(255),
+  chief_complaint TEXT,               -- encrypted at the app layer; ciphertext outgrows VARCHAR
+  diagnosis TEXT,                     -- encrypted at the app layer; ciphertext outgrows VARCHAR
   prescription TEXT,
   subjective TEXT,                       -- S.O.A.P. — patient-reported symptoms/history
   objective TEXT,                        -- S.O.A.P. — exam findings, vitals, measurements
@@ -581,16 +581,32 @@ ALTER TABLE newborns ADD COLUMN IF NOT EXISTS abdominal_circumference_cm NUMERIC
 
 -- Rest of the paper Admission and Discharge Record: referral, social-service class,
 -- coverage (hospital plan / insurance / Medicare), informant, and ICD code.
-ALTER TABLE admissions ADD COLUMN IF NOT EXISTS referred_by VARCHAR(200);
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS referred_by TEXT;
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS social_service_class VARCHAR(1) CHECK (social_service_class IN ('A','B','C','D'));
-ALTER TABLE admissions ADD COLUMN IF NOT EXISTS hospitalization_plan VARCHAR(200);
-ALTER TABLE admissions ADD COLUMN IF NOT EXISTS health_insurance_name VARCHAR(200);
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS hospitalization_plan TEXT;
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS health_insurance_name TEXT;
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS medicare VARCHAR(20) CHECK (medicare IN ('sss','gsis','owwa','indigent','others'));
-ALTER TABLE admissions ADD COLUMN IF NOT EXISTS medicare_other VARCHAR(200);
-ALTER TABLE admissions ADD COLUMN IF NOT EXISTS informant_name VARCHAR(200);
-ALTER TABLE admissions ADD COLUMN IF NOT EXISTS informant_address VARCHAR(500);
-ALTER TABLE admissions ADD COLUMN IF NOT EXISTS informant_relationship VARCHAR(100);
-ALTER TABLE admissions ADD COLUMN IF NOT EXISTS icd_code VARCHAR(30);
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS medicare_other TEXT;
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS informant_name TEXT;
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS informant_address TEXT;
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS informant_relationship TEXT;
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS icd_code TEXT;
+
+-- Encrypted columns must be TEXT: AES-GCM ciphertext is far longer than the
+-- plaintext, so any VARCHAR cap overflows once a real value is saved
+-- (Postgres 22001 "value too long for type character varying").
+ALTER TABLE admissions ALTER COLUMN referred_by TYPE TEXT;
+ALTER TABLE admissions ALTER COLUMN hospitalization_plan TYPE TEXT;
+ALTER TABLE admissions ALTER COLUMN health_insurance_name TYPE TEXT;
+ALTER TABLE admissions ALTER COLUMN medicare_other TYPE TEXT;
+ALTER TABLE admissions ALTER COLUMN informant_name TYPE TEXT;
+ALTER TABLE admissions ALTER COLUMN informant_address TYPE TEXT;
+ALTER TABLE admissions ALTER COLUMN informant_relationship TYPE TEXT;
+ALTER TABLE admissions ALTER COLUMN icd_code TYPE TEXT;
+ALTER TABLE consultations ALTER COLUMN chief_complaint TYPE TEXT;
+ALTER TABLE consultations ALTER COLUMN diagnosis TYPE TEXT;
+ALTER TABLE newborns ALTER COLUMN name TYPE TEXT;
+ALTER TABLE patients ALTER COLUMN emergency_contact TYPE TEXT;
 
 -- The "RESULTS" box at the bottom of the paper form (recovered / died / autopsy ...).
 ALTER TABLE discharges ADD COLUMN IF NOT EXISTS results JSONB NOT NULL DEFAULT '[]';

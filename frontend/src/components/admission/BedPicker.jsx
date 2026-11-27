@@ -10,7 +10,7 @@ export function BedPicker({ ward, value, onChange, currentAdmissionId, disabled 
       <p className="text-xs text-ink-500 mb-2">
         {full ? `The ${wardName} is full. Discharge a patient first.` : `The ${wardName} has ${ward.totalBeds} beds.`}
       </p>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
         {ward.beds.map((b) => {
           const mine = b.admission && b.admission.id === currentAdmissionId;
           const taken = b.admission && !mine;

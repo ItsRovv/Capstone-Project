@@ -176,6 +176,104 @@ router.get('/return-visits', requireStaffOrMidwifeRead, async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
+// Monthly follow-up roster for the consultation module: every recorded
+// next-visit due date inside the requested month — next_visit on normal
+// consultations, prenatal_data.next_visit on prenatal consultations, and
+// postpartum discharge follow-ups — each flagged returned / scheduled /
+// missed. "Returned" means a later consultation exists (or the postpartum
+// follow-up was marked done). Read-only.
+router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
+  try {
+    const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : null;
+    if (!month) return res.status(400).json({ message: 'month must be in YYYY-MM format' });
+    const today = new Date().toISOString().slice(0, 10);
+    const [my, mm] = month.split('-').map(Number);
+    const monthStart = `${month}-01`;
+    const monthEnd = mm === 12 ? `${my + 1}-01-01` : `${my}-${String(mm + 1).padStart(2, '0')}-01`;
+
+    // Consultation-recorded next visits. prenatal_data is app-encrypted, so
+    // the due date is decrypted per row in JS.
+    const [consultRows] = await db.execute(
+      `SELECT c.id, c.patient_id, c.visit_date, c.consultation_type, c.next_visit, c.prenatal_data,
+              pa.first_name, pa.last_name,
+              EXISTS (
+                SELECT 1 FROM consultations c2
+                WHERE c2.patient_id = c.patient_id AND c2.id <> c.id
+                  AND c2.visit_date >= c.visit_date
+              ) AS returned,
+              preg.trimester, preg.weeks
+       FROM consultations c
+       JOIN patients pa ON pa.id = c.patient_id
+       LEFT JOIN LATERAL (
+         SELECT pr.trimester, pr.weeks FROM pregnancies pr
+         WHERE pr.patient_id = pa.id AND pr.status = 'Ongoing'
+         ORDER BY pr.created_at DESC LIMIT 1
+       ) preg ON TRUE
+       WHERE c.next_visit IS NOT NULL OR c.prenatal_data IS NOT NULL`
+    );
+
+    const consults = [];
+    for (const r of consultRows) {
+      let due = ymd(r.next_visit);
+      if (!due && r.prenatal_data) {
+        try {
+          const dec = decryptObject({ prenatal_data: r.prenatal_data }, ['prenatal_data']);
+          let pd = dec.prenatal_data;
+          if (typeof pd === 'string' && pd) {
+            try { pd = JSON.parse(pd); } catch { pd = null; }
+          }
+          due = ymd(pd?.next_visit);
+        } catch { /* undecryptable legacy row — skip */ }
+      }
+      if (due && due.startsWith(month)) {
+        consults.push({
+          patient_id: r.patient_id,
+          first_name: r.first_name,
+          last_name: r.last_name,
+          due_kind: r.consultation_type || 'normal',
+          due_date: due,
+          returned: Boolean(r.returned),
+          trimester: r.trimester || null,
+          weeks: r.weeks ?? null
+        });
+      }
+    }
+
+    // Postpartum discharge follow-ups (due_at is a plain timestamp).
+    const [followups] = await db.execute(
+      `SELECT pa.id AS patient_id, pa.first_name, pa.last_name,
+              f.due_at::date AS due_date, (f.done_at IS NOT NULL) AS returned
+       FROM postpartum_followups f
+       JOIN admissions a ON a.id = f.admission_id
+       JOIN patients pa ON pa.id = a.patient_id
+       WHERE f.due_at::date >= ?::date AND f.due_at::date < ?::date`,
+      [monthStart, monthEnd]
+    );
+
+    const rows = [
+      ...consults,
+      ...followups.map((r) => ({
+        patient_id: r.patient_id,
+        first_name: r.first_name,
+        last_name: r.last_name,
+        due_kind: 'postnatal',
+        due_date: ymd(r.due_date),
+        returned: Boolean(r.returned),
+        trimester: null,
+        weeks: null
+      }))
+    ]
+      .map((r) => ({
+        ...r,
+        status: r.returned ? 'returned' : r.due_date >= today ? 'scheduled' : 'missed'
+      }))
+      .sort((a, b) => a.due_date.localeCompare(b.due_date) || `${a.last_name} ${a.first_name}`.localeCompare(`${b.last_name} ${b.first_name}`))
+      .slice(0, 1000);
+
+    res.json({ month, rows });
+  } catch (err) { routeError(res, err); }
+});
+
 // Administrator-only charting activity: shows every midwife note, who wrote it,
 // when, and which patient/admission it belongs to.
 router.get('/charting-activity', requireRole('admin'), async (req, res) => {

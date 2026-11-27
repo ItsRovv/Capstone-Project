@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card, CardHeader } from '../components/UI/Card';
+import { Input } from '../components/UI/Input';
 import { Button } from '../components/UI/Button';
 import { PageLoader } from '../components/UI/Spinner';
 import { Modal } from '../components/UI/Modal';
@@ -9,12 +10,19 @@ import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
 import { patientService } from '../services/patientService';
 import { queueService } from '../services/queueService';
+import { monitoringService } from '../services/monitoringService';
 import { ConsultationTypeModal } from '../components/ConsultationTypeModal';
 import { QuickPatientModal } from '../components/QuickPatientModal';
 import { apiError } from '../services/api';
+import { formatDay } from '../lib/admission';
 
 const TYPE_LABELS = { normal: 'Normal', prenatal: 'Prenatal', postnatal: 'Postnatal' };
 const TRIMESTER_LABELS = { '1': '1st', '2': '2nd', '3': '3rd' };
+const FOLLOWUP_TYPE_META = {
+  prenatal: { label: 'Prenatal', cls: 'bg-violet-100 text-violet-800' },
+  postnatal: { label: 'Postnatal', cls: 'bg-teal-100 text-teal-800' },
+  normal: { label: 'Normal', cls: 'bg-sky-100 text-sky-800' }
+};
 
 function queueMeta(q) {
   const type = TYPE_LABELS[q.consultation_type] || 'Normal';
@@ -53,6 +61,13 @@ export function Consultations() {
   const [typeTarget, setTypeTarget] = useState(null);
   const [newQueueTarget, setNewQueueTarget] = useState(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [followUpRows, setFollowUpRows] = useState([]);
+  const [followUpTarget, setFollowUpTarget] = useState(null);
+  const [followupMonth, setFollowupMonth] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [followupsLoading, setFollowupsLoading] = useState(true);
 
   async function load() {
     setLoading(true);
@@ -69,6 +84,17 @@ export function Consultations() {
   useEffect(() => {
     load();
   }, []);
+
+  // Monthly follow-up roster — refetches whenever the month changes.
+  useEffect(() => {
+    let cancelled = false;
+    setFollowupsLoading(true);
+    monitoringService.followupsMonth({ month: followupMonth })
+      .then((r) => { if (!cancelled) setFollowUpRows(r.rows || []); })
+      .catch(() => { if (!cancelled) setFollowUpRows([]); })
+      .finally(() => { if (!cancelled) setFollowupsLoading(false); });
+    return () => { cancelled = true; };
+  }, [followupMonth]);
 
   async function openPatientPicker() {
     setPickerOpen(true);
@@ -120,6 +146,15 @@ export function Consultations() {
   const servingList = queue.filter((q) => q.status === 'serving');
   const doneList = queue.filter((q) => q.status === 'done');
   const skippedList = queue.filter((q) => q.status === 'skipped');
+  const queuedPatientIds = new Set(
+    queue.filter((q) => q.status === 'waiting' || q.status === 'serving').map((q) => q.patient_id)
+  );
+
+  // Split the monthly follow-up roster into scheduled / missed / returned.
+  const scheduledFollowUps = followUpRows.filter((r) => r.status === 'scheduled');
+  const missedFollowUps = followUpRows.filter((r) => r.status === 'missed');
+  const returnedFollowUps = followUpRows.filter((r) => r.status === 'returned');
+  const monthLabel = new Date(`${followupMonth}-02T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   return (
     <div className="h-full flex flex-col">
@@ -296,6 +331,65 @@ export function Consultations() {
               )}
             </>
           )}
+
+          {/* Monthly follow-up roster — scheduled / missed / returned */}
+          <Card>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <CardHeader title="Follow-ups" subtitle={monthLabel} />
+              <div className="w-40">
+                <Input
+                  label="Month"
+                  type="month"
+                  value={followupMonth}
+                  onChange={(e) => setFollowupMonth(e.target.value)}
+                />
+              </div>
+            </div>
+            {followupsLoading ? (
+              <PageLoader />
+            ) : followUpRows.length === 0 ? (
+              <p className="text-sm text-ink-500 text-center py-6">No follow-ups recorded for {monthLabel}.</p>
+            ) : (
+              <div className="space-y-5 sm:px-4 sm:pb-4">
+                <FollowUpMonthGroup
+                  title="Scheduled"
+                  tone="sky"
+                  status="scheduled"
+                  rows={scheduledFollowUps}
+                  emptyText="None scheduled this month."
+                  queuedPatientIds={queuedPatientIds}
+                  onQueue={(r) => setFollowUpTarget({
+                    id: r.patient_id,
+                    first_name: r.first_name,
+                    last_name: r.last_name,
+                    due_kind: r.due_kind
+                  })}
+                />
+                <FollowUpMonthGroup
+                  title="Missed"
+                  tone="red"
+                  status="missed"
+                  rows={missedFollowUps}
+                  emptyText="No missed follow-ups this month."
+                  queuedPatientIds={queuedPatientIds}
+                  onQueue={(r) => setFollowUpTarget({
+                    id: r.patient_id,
+                    first_name: r.first_name,
+                    last_name: r.last_name,
+                    due_kind: r.due_kind
+                  })}
+                />
+                <FollowUpMonthGroup
+                  title="Returned"
+                  tone="emerald"
+                  status="returned"
+                  rows={returnedFollowUps}
+                  emptyText="No returned follow-ups this month."
+                  queuedPatientIds={queuedPatientIds}
+                />
+              </div>
+            )}
+          </Card>
         </div>
       </div>
 
@@ -387,11 +481,101 @@ export function Consultations() {
         }}
       />
 
+      <ConsultationTypeModal
+        open={Boolean(followUpTarget)}
+        patient={followUpTarget}
+        loading={adding}
+        defaultType={followUpTarget?.due_kind}
+        onClose={() => setFollowUpTarget(null)}
+        onSelect={(type) => {
+          const p = followUpTarget;
+          setFollowUpTarget(null);
+          handleAddToQueue(p.id, type);
+        }}
+      />
+
       <QuickPatientModal
         open={quickAddOpen}
         onClose={() => setQuickAddOpen(false)}
         onCreated={(created, names) => setNewQueueTarget({ id: created.id, ...names })}
       />
+    </div>
+  );
+}
+
+const MONTH_GROUP_TONES = {
+  sky: 'text-sky-700',
+  red: 'text-red-600',
+  emerald: 'text-emerald-700'
+};
+
+const MONTH_ROW_STYLES = {
+  scheduled: 'border-sky-200 bg-sky-50/30',
+  missed: 'border-red-200 bg-red-50/30',
+  returned: 'border-emerald-200 bg-emerald-50/30'
+};
+
+function MonthFollowUpRow({ r, status, inQueue, onQueue }) {
+  const meta = FOLLOWUP_TYPE_META[r.due_kind] || FOLLOWUP_TYPE_META.normal;
+  return (
+    <div className={`flex items-center gap-2.5 sm:gap-3 p-3 sm:p-4 rounded-xl border ${MONTH_ROW_STYLES[status]}`}>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            to={`/patients/${r.patient_id}`}
+            className="text-base font-semibold text-ink-900 hover:text-primary-700 hover:underline break-words"
+          >
+            {r.first_name} {r.last_name}
+          </Link>
+          <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${meta.cls}`}>{meta.label}</span>
+          {status === 'missed' && (
+            <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">Missed</span>
+          )}
+          {status === 'returned' && (
+            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">Returned</span>
+          )}
+        </div>
+        <p className="text-xs text-ink-500 mt-0.5">
+          {[
+            r.due_date ? `due ${formatDay(r.due_date)}` : null,
+            r.trimester || null,
+            r.weeks != null && r.weeks !== '' ? `${r.weeks}wks` : null
+          ].filter(Boolean).join(' · ') || 'Follow-up visit'}
+        </p>
+      </div>
+      {status === 'returned' ? (
+        <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 rounded-full px-2.5 py-1 flex-shrink-0">Done</span>
+      ) : inQueue ? (
+        <span className="text-xs font-semibold text-amber-700 bg-amber-100 rounded-full px-2.5 py-1 flex-shrink-0">In queue</span>
+      ) : (
+        <Button size="sm" onClick={onQueue}>Queue</Button>
+      )}
+    </div>
+  );
+}
+
+function FollowUpMonthGroup({ title, tone, status, rows, emptyText, queuedPatientIds, onQueue }) {
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-2">
+        <p className={`text-sm font-bold uppercase tracking-wider ${MONTH_GROUP_TONES[tone]}`}>{title}</p>
+        <span className="text-sm font-medium text-ink-500">{rows.length}</span>
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-ink-400 text-center py-3">{emptyText}</p>
+      ) : (
+        <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+          {rows.map((r) => (
+            <MonthFollowUpRow
+              key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
+              r={r}
+              status={status}
+              inQueue={queuedPatientIds.has(r.patient_id)}
+              onQueue={onQueue ? () => onQueue(r) : undefined}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

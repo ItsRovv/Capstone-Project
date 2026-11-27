@@ -376,7 +376,7 @@ export function Dashboard() {
                   <h2 className="text-sm font-semibold text-ink-800">Today's schedule</h2>
                   <p className="text-xs text-ink-500">Returning patients — next expected visit</p>
                 </div>
-                <Link to="/monitoring?tab=return-visits" className="text-xs font-medium text-primary-700 hover:text-primary-800">
+                <Link to="/consultations" className="text-xs font-medium text-primary-700 hover:text-primary-800">
                   View all
                 </Link>
               </div>

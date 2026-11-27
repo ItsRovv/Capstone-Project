@@ -76,7 +76,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-1 w-80 bg-white rounded-lg border border-ink-100 shadow-card py-1 animate-fade-in z-50">
+        <div className="absolute right-0 mt-1 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-lg border border-ink-100 shadow-card py-1 animate-fade-in z-50">
           <p className="px-3 py-2 border-b border-ink-100 text-xs font-bold text-ink-700 uppercase tracking-wider">
             Expected deliveries (30 days)
           </p>

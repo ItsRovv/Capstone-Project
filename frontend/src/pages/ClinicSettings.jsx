@@ -218,9 +218,9 @@ export function ClinicSettings() {
       <Topbar title="Clinic settings" onMenuClick={onOpenMenu} />
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-6 md:pb-10">
         <div className="w-full px-4 md:px-8 space-y-4">
-          <div className="flex gap-1 border-b border-ink-100">
+          <div className="flex gap-1 border-b border-ink-100 overflow-x-auto">
             {[['lists', 'Lists and prices'], ['rules', 'Ward and rules']].map(([key, label]) => (
-              <button key={key} type="button" onClick={() => setTab(key)} className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${tab === key ? 'border-primary-500 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800'}`}>{label}</button>
+              <button key={key} type="button" onClick={() => setTab(key)} className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab === key ? 'border-primary-500 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800'}`}>{label}</button>
             ))}
           </div>
           {loading ? <PageLoader /> : tab === 'rules' ? (

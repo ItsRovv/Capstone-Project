@@ -173,7 +173,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
           {/* Part I — auto-filled patient info */}
           <div className="rounded-lg border border-primary-200 bg-primary-50/40 p-4 space-y-3">
             <p className="text-xs font-bold text-primary-700 uppercase tracking-wider">Postpartum Care Record — Patient Info</p>
-            <div className="grid grid-cols-3 gap-3 text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div><span className="text-ink-500">PhilHealth PIN:</span> <span className="font-medium text-ink-900">{pin || '—'}</span></div>
               <div><span className="text-ink-500">G_P:</span> <span className="font-medium text-ink-900">{gpText || '—'}</span></div>
               <div>

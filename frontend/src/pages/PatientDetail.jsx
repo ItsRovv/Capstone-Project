@@ -247,7 +247,7 @@ export function PatientDetail() {
           </div>
         </Card>
 
-        <div className="flex gap-2 border-b border-ink-100">
+        <div className="flex gap-2 border-b border-ink-100 overflow-x-auto">
           {[
             { key: 'overview', label: 'Overview' },
             ...(isStaff ? [] : [{ key: 'consultations', label: 'Recent consultations' }]),
@@ -261,7 +261,7 @@ export function PatientDetail() {
                   setSearchParams({}, { replace: true });
                 }
               }}
-              className={`px-4 py-2.5 text-sm font-medium transition-colors border-b-2 ${
+              className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2 ${
                 tab === t.key
                   ? 'border-primary-500 text-primary-700'
                   : 'border-transparent text-ink-500 hover:text-ink-800'
@@ -286,13 +286,12 @@ export function PatientDetail() {
               />
             )}
 
-            <div className={`grid grid-cols-1 ${isStaff ? '' : 'md:grid-cols-2'} gap-4 items-start ${patient.sex?.toLowerCase() === 'male' ? 'md:grid-cols-1' : ''}`}>
+            <div className="grid grid-cols-1 gap-4 items-start">
               {/* Pregnancy History — expandable, hidden for male patients */}
               {patient.sex?.toLowerCase() !== 'male' && (
                 <PregnancyCard
                   patient={patient}
                   pregnancies={pregnancies}
-                  isStaff={isStaff}
                   onAddNew={() => setNewPregnancyOpen(true)}
                   onEdit={(pr) => {
                     setEditingPregnancy(pr);
@@ -454,14 +453,18 @@ function Field({ label, value }) {
   );
 }
 
-function PregnancyCard({ patient, pregnancies, isStaff, onAddNew, onEdit, onDelete, onUpdateStatus }) {
+function PregField({ label, value }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] font-medium text-ink-400 uppercase tracking-wider">{label}</p>
+      <p className="text-sm font-medium text-ink-800 mt-0.5 truncate">{value || '—'}</p>
+    </div>
+  );
+}
+
+function PregnancyCard({ patient, pregnancies, onAddNew, onEdit, onDelete, onUpdateStatus }) {
   const [expanded, setExpanded] = useState(pregnancies.length > 0);
   const [savingId, setSavingId] = useState(null);
-
-  const latest = pregnancies[0];
-  // Wider grids in landscape (staff) mode since the card spans full width
-  const mainGrid = isStaff ? 'grid grid-cols-3 md:grid-cols-6 gap-3' : 'grid grid-cols-2 gap-3';
-  const baselineGrid = isStaff ? 'grid grid-cols-4 md:grid-cols-8 gap-3' : 'grid grid-cols-2 gap-3';
 
   async function handleStatusChange(prId, newStatus) {
     setSavingId(prId);
@@ -469,128 +472,140 @@ function PregnancyCard({ patient, pregnancies, isStaff, onAddNew, onEdit, onDele
     setSavingId(null);
   }
 
+  const ongoingCount = pregnancies.filter((p) => (p.status || '').toLowerCase() === 'ongoing').length;
+
   return (
-    <Card>
-      <div
-        className="flex items-center justify-between cursor-pointer select-none"
+    <Card padding="p-0" className="overflow-hidden">
+      <button
+        type="button"
         onClick={() => setExpanded((v) => !v)}
+        className="w-full flex items-center justify-between gap-3 px-4 sm:px-6 py-4 hover:bg-ink-50/60 transition-colors text-left"
+        aria-expanded={expanded}
       >
-        <CardHeader title="Pregnancy History" subtitle={expanded ? 'Tap to collapse' : 'Tap to expand'} />
-        <span className="text-ink-500 text-sm font-medium">
-          {expanded ? '−' : '+'}
-        </span>
-      </div>
+        <div className="min-w-0">
+          <span className="block text-base font-semibold text-ink-900">Pregnancy History</span>
+          <span className="block text-xs text-ink-500 mt-0.5">
+            {pregnancies.length === 0
+              ? 'No records yet'
+              : `${pregnancies.length} record${pregnancies.length === 1 ? '' : 's'}${ongoingCount ? ` · ${ongoingCount} ongoing` : ''}`}
+          </span>
+        </div>
+        <Icon.Chevron
+          width={18}
+          height={18}
+          className={`text-ink-400 flex-shrink-0 transition-transform duration-200 ${expanded ? 'rotate-90' : ''}`}
+        />
+      </button>
       {expanded && (
-        <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="px-4 sm:px-6 pb-4 sm:pb-6 pt-1 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
           {pregnancies.length === 0 ? (
-            <p className="text-sm text-ink-500">No pregnancy history yet — first pregnancy.</p>
+            <div className="rounded-lg border border-dashed border-ink-200 bg-ink-50/40 px-4 py-6 text-center">
+              <p className="text-sm text-ink-500">No pregnancy history yet — first pregnancy.</p>
+            </div>
           ) : (
             <div className="space-y-3">
               {pregnancies.map((pr, idx) => (
-                <div key={pr.id} className={`p-3 rounded-lg ${idx === 0 ? 'bg-primary-50/40 border border-primary-100' : 'bg-ink-50/40 border border-ink-100'}`}>
-                  <div className="flex items-center justify-between mb-2">
-                    {idx === 0 ? (
-                      <span className="text-[10px] font-semibold text-primary-600 uppercase tracking-wider">Current</span>
-                    ) : (
-                      <span />
-                    )}
-                    <div className="flex items-center gap-1">
+                <div key={pr.id} className="rounded-xl border border-ink-200 bg-white">
+                  <div className="flex items-center justify-between gap-2 px-3 sm:px-4 py-2.5 border-b border-ink-100/80 bg-ink-50/50 rounded-t-xl">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-semibold text-ink-500">
+                        Pregnancy {pr.pregnancy_number || idx + 1}
+                        {idx === 0 && <span className="ml-1.5 text-primary-600">· Current</span>}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEdit?.(pr);
-                        }}
-                        className="p-1 rounded-md hover:bg-ink-100 text-ink-400 hover:text-ink-700 transition-colors"
+                        onClick={() => onEdit?.(pr)}
+                        className="p-1.5 rounded-md hover:bg-white text-ink-400 hover:text-ink-700 transition-colors"
                         title="Edit"
                       >
                         <Icon.Edit width={14} height={14} />
                       </button>
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete?.(pr.id);
-                        }}
-                        className="p-1 rounded-md hover:bg-red-50 text-ink-400 hover:text-red-600 transition-colors"
+                        onClick={() => onDelete?.(pr.id)}
+                        className="p-1.5 rounded-md hover:bg-red-50 text-ink-400 hover:text-red-600 transition-colors"
                         title="Delete"
                       >
                         <Icon.Trash width={14} height={14} />
                       </button>
                     </div>
                   </div>
-                  <div className={mainGrid}>
-                    <Field label="LMP" value={formatDate(pr.lmp)} />
-                    <Field label="EDD" value={formatDate(pr.edd)} />
-                    <Field label="GP" value={pr.gp} />
-                    <Field label="Trimester" value={pr.trimester} />
-                    <Field label="Weeks" value={pr.weeks} />
-                    <StatusSelect
-                      label="Status"
-                      value={pr.status}
-                      onChange={(v) => handleStatusChange(pr.id, v)}
-                      disabled={savingId === pr.id}
-                    />
+                  <div className="p-3 sm:p-4 space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-3">
+                      <PregField label="LMP" value={formatDate(pr.lmp)} />
+                      <PregField label="EDD" value={formatDate(pr.edd)} />
+                      <PregField label="GP" value={pr.gp} />
+                      <PregField label="Trimester" value={pr.trimester} />
+                      <PregField label="Weeks" value={pr.weeks} />
+                      <StatusSelect
+                        label="Status"
+                        value={pr.status}
+                        onChange={(v) => handleStatusChange(pr.id, v)}
+                        disabled={savingId === pr.id}
+                      />
+                    </div>
+                    {(pr.baseline_weight_kg || pr.baseline_height_cm || pr.aog || pr.ob_index || pr.blood_type || pr.pregnancy_number) && (
+                      <div className="rounded-lg bg-ink-50/70 border border-ink-100 px-3 py-2.5">
+                        <p className="text-[11px] font-semibold text-ink-400 uppercase tracking-wider mb-2">Baseline data</p>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-x-4 gap-y-2">
+                          <PregField label="Weight" value={pr.baseline_weight_kg ? `${pr.baseline_weight_kg} kg` : null} />
+                          <PregField label="Height" value={pr.baseline_height_cm ? `${pr.baseline_height_cm} cm` : null} />
+                          <PregField label="BMI" value={pr.baseline_bmi} />
+                          <PregField label="AOG" value={pr.aog} />
+                          <PregField label="OB Index" value={pr.ob_index} />
+                          <PregField label="Blood Type" value={pr.blood_type} />
+                          <PregField label="Pregnancy #" value={pr.pregnancy_number} />
+                          <PregField label="First Visit" value={formatDate(pr.first_visit_date)} />
+                        </div>
+                      </div>
+                    )}
+                    {Array.isArray(pr.pregnancy_history) && pr.pregnancy_history.length > 0 && (
+                      <div>
+                        <p className="text-[11px] font-semibold text-ink-400 uppercase tracking-wider mb-1.5">Earlier pregnancies</p>
+                        <div className="overflow-x-auto rounded-lg border border-ink-100">
+                          <table className="w-full text-xs">
+                            <thead className="bg-ink-50/80 text-ink-500">
+                              <tr>
+                                <th className="text-left px-3 py-1.5 font-medium">#</th>
+                                <th className="text-left px-3 py-1.5 font-medium">Delivered</th>
+                                <th className="text-left px-3 py-1.5 font-medium">Type</th>
+                                <th className="text-left px-3 py-1.5 font-medium">Outcome</th>
+                                <th className="text-left px-3 py-1.5 font-medium">Children</th>
+                                <th className="text-left px-3 py-1.5 font-medium">Baby</th>
+                                <th className="text-left px-3 py-1.5 font-medium">Place of birth</th>
+                                <th className="text-left px-3 py-1.5 font-medium">Complications</th>
+                              </tr>
+                            </thead>
+                            <tbody className="text-ink-800 divide-y divide-ink-100">
+                              {pr.pregnancy_history.map((h, i) => {
+                                const flags = [h.pregnancy_hypertension === 'Y' && 'PIH', h.preeclampsia && h.preeclampsia !== 'N' && h.preeclampsia, h.bleeding === 'Y' && 'Bleeding'].filter(Boolean);
+                                return (
+                                  <tr key={i}>
+                                    <td className="px-3 py-1.5">{h.pregnancy_no || i + 1}</td>
+                                    <td className="px-3 py-1.5 whitespace-nowrap">{h.delivery_date ? formatDate(h.delivery_date) : '-'}</td>
+                                    <td className="px-3 py-1.5">{h.delivery_type === 'CS' ? 'Caesarean' : h.delivery_type === 'N' ? 'Normal' : '-'}</td>
+                                    <td className="px-3 py-1.5">{{ A: 'Alive', M: 'Miscarriage', S: 'Stillbirth' }[h.birth_outcome] || '-'}</td>
+                                    <td className="px-3 py-1.5">{{ S: 'Single', T: 'Twins', M: 'Multiple' }[h.children_count] || '-'}</td>
+                                    <td className="px-3 py-1.5">{h.baby_name || '-'}</td>
+                                    <td className="px-3 py-1.5">{h.place_of_birth || '-'}</td>
+                                    <td className="px-3 py-1.5">{flags.length ? flags.join(', ') : 'None'}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+                    {pr.notes && (
+                      <div className="rounded-lg bg-amber-50/60 border border-amber-100 px-3 py-2">
+                        <p className="text-[11px] font-semibold text-amber-700 uppercase tracking-wider mb-0.5">Notes</p>
+                        <p className="text-sm text-ink-700">{pr.notes}</p>
+                      </div>
+                    )}
                   </div>
-                  {(pr.baseline_weight_kg || pr.baseline_height_cm || pr.aog || pr.ob_index || pr.blood_type || pr.pregnancy_number) && (
-                    <div className="pt-2 border-t border-ink-100 mt-2">
-                      <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-1">Baseline Data</p>
-                      <div className={baselineGrid}>
-                        <Field label="Weight" value={pr.baseline_weight_kg ? `${pr.baseline_weight_kg} kg` : null} />
-                        <Field label="Height" value={pr.baseline_height_cm ? `${pr.baseline_height_cm} cm` : null} />
-                        <Field label="BMI" value={pr.baseline_bmi} />
-                        <Field label="AOG" value={pr.aog} />
-                        <Field label="OB Index" value={pr.ob_index} />
-                        <Field label="Blood Type" value={pr.blood_type} />
-                        <Field label="Pregnancy #" value={pr.pregnancy_number} />
-                        <Field label="First Visit" value={formatDate(pr.first_visit_date)} />
-                      </div>
-                    </div>
-                  )}
-                  {Array.isArray(pr.pregnancy_history) && pr.pregnancy_history.length > 0 && (
-                    <div className="pt-2 border-t border-ink-100 mt-2">
-                      <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-1">Earlier pregnancies</p>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
-                          <thead className="text-ink-500">
-                            <tr>
-                              <th className="text-left py-1 pr-3 font-medium">#</th>
-                              <th className="text-left py-1 pr-3 font-medium">Delivered</th>
-                              <th className="text-left py-1 pr-3 font-medium">Type</th>
-                              <th className="text-left py-1 pr-3 font-medium">Outcome</th>
-                              <th className="text-left py-1 pr-3 font-medium">Children</th>
-                              <th className="text-left py-1 pr-3 font-medium">Baby</th>
-                              <th className="text-left py-1 pr-3 font-medium">Place of birth</th>
-                              <th className="text-left py-1 font-medium">Complications</th>
-                            </tr>
-                          </thead>
-                          <tbody className="text-ink-800">
-                            {pr.pregnancy_history.map((h, i) => {
-                              const flags = [h.pregnancy_hypertension === 'Y' && 'PIH', h.preeclampsia && h.preeclampsia !== 'N' && h.preeclampsia, h.bleeding === 'Y' && 'Bleeding'].filter(Boolean);
-                              return (
-                                <tr key={i} className="border-t border-ink-100">
-                                  <td className="py-1 pr-3">{h.pregnancy_no || i + 1}</td>
-                                  <td className="py-1 pr-3 whitespace-nowrap">{h.delivery_date ? formatDate(h.delivery_date) : '-'}</td>
-                                  <td className="py-1 pr-3">{h.delivery_type === 'CS' ? 'Caesarean' : h.delivery_type === 'N' ? 'Normal' : '-'}</td>
-                                  <td className="py-1 pr-3">{{ A: 'Alive', M: 'Miscarriage', S: 'Stillbirth' }[h.birth_outcome] || '-'}</td>
-                                  <td className="py-1 pr-3">{{ S: 'Single', T: 'Twins', M: 'Multiple' }[h.children_count] || '-'}</td>
-                                  <td className="py-1 pr-3">{h.baby_name || '-'}</td>
-                                  <td className="py-1 pr-3">{h.place_of_birth || '-'}</td>
-                                  <td className="py-1">{flags.length ? flags.join(', ') : 'None'}</td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  )}
-                  {pr.notes && (
-                    <div className="pt-2 border-t border-ink-100 mt-2">
-                      <p className="text-xs font-medium text-ink-400 uppercase tracking-wider mb-1">Notes</p>
-                      <p className="text-sm text-ink-600">{pr.notes}</p>
-                    </div>
-                  )}
                 </div>
               ))}
             </div>
@@ -600,35 +615,37 @@ function PregnancyCard({ patient, pregnancies, isStaff, onAddNew, onEdit, onDele
           </Button>
         </div>
       )}
-      {!expanded && (
-        <p className="text-sm text-ink-500">
-          {latest
-            ? `${latest.trimester || '—'} · ${latest.weeks || '—'}`
-            : 'No pregnancy history yet'}
-        </p>
-      )}
     </Card>
   );
 }
 
 function StatusSelect({ label, value, onChange, disabled }) {
-  const styles = {
-    Ongoing: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-    Completed: 'text-slate-700 bg-slate-100 border-slate-200'
-  };
+  const options = [
+    { v: 'Ongoing', active: 'bg-emerald-100 text-emerald-800 border-emerald-300', dot: 'bg-emerald-500' },
+    { v: 'Completed', active: 'bg-slate-200 text-slate-700 border-slate-300', dot: 'bg-slate-400' }
+  ];
   return (
-    <div>
-      <p className="text-xs font-medium text-ink-400 uppercase tracking-wider">{label}</p>
-      <select
-        value={value || ''}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
-        className={`mt-0.5 text-sm font-medium rounded-lg px-2 py-1 border outline-none focus:ring-2 focus:ring-primary-300 cursor-pointer appearance-none ${styles[value] || 'text-ink-700 bg-white border-ink-200'}`}
-        style={{ backgroundImage: 'none' }}
-      >
-        <option value="Ongoing">Ongoing</option>
-        <option value="Completed">Completed</option>
-      </select>
+    <div className="min-w-0">
+      <p className="text-[11px] font-medium text-ink-400 uppercase tracking-wider">{label}</p>
+      <div className="mt-0.5 inline-flex rounded-lg border border-ink-200 bg-white p-0.5">
+        {options.map((o) => {
+          const active = (value || 'Ongoing') === o.v;
+          return (
+            <button
+              key={o.v}
+              type="button"
+              disabled={disabled}
+              onClick={() => !active && onChange(o.v)}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors disabled:opacity-50 ${
+                active ? `${o.active} border` : 'text-ink-500 hover:text-ink-800 border border-transparent'
+              }`}
+            >
+              <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${active ? o.dot : 'bg-ink-300'}`} />
+              {o.v}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

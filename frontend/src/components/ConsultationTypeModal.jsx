@@ -15,10 +15,19 @@ const TRIMESTER_OPTIONS = [
   { value: '3', label: '3rd Trimester', hint: 'weeks 28+' }
 ];
 
-export function ConsultationTypeModal({ open, patient, loading, onClose, onSelect }) {
-  const [type, setType] = useState('normal');
+export function ConsultationTypeModal({ open, patient, loading, onClose, onSelect, defaultType }) {
+  const [type, setType] = useState(defaultType || 'normal');
   const [trimester, setTrimester] = useState(null);
   const [suggested, setSuggested] = useState(null);
+
+  // Reset to the requested defaults each time the modal opens.
+  useEffect(() => {
+    if (open) {
+      setType(defaultType || 'normal');
+      setTrimester(null);
+      setSuggested(null);
+    }
+  }, [open, defaultType]);
 
   // Pre-select the trimester from the patient's active pregnancy (weeks or LMP)
   // so staff don't have to guess it at queue time.
@@ -78,7 +87,7 @@ export function ConsultationTypeModal({ open, patient, loading, onClose, onSelec
       {type === 'prenatal' && (
         <div className="mt-3">
           <p className="text-xs font-semibold text-ink-600 uppercase tracking-wider mb-1.5">Trimester</p>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {TRIMESTER_OPTIONS.map((t) => (
               <button
                 key={t.value}

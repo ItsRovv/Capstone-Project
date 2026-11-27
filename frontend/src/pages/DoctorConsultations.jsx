@@ -13,6 +13,7 @@ import { consultationTransactionService } from '../services/consultationTransact
 import { patientService } from '../services/patientService';
 import { admissionService } from '../services/admissionService';
 import { pregnancyService } from '../services/pregnancyService';
+import { monitoringService } from '../services/monitoringService';
 import { ConsultationForm } from '../components/ConsultationForm';
 import { ConsultationTypeModal } from '../components/ConsultationTypeModal';
 import { QuickPatientModal } from '../components/QuickPatientModal';
@@ -20,6 +21,13 @@ import { PrenatalConsultationForm } from '../components/PrenatalConsultationForm
 import { PostnatalConsultationForm } from '../components/PostnatalConsultationForm';
 import { matchPrescriptionToVitamins, calculateVitaminsTotal } from '../utils/prescriptionMatcher';
 import { apiError } from '../services/api';
+import { formatDay } from '../lib/admission';
+
+const FOLLOWUP_TYPE_META = {
+  prenatal: { label: 'Prenatal', cls: 'bg-violet-100 text-violet-800' },
+  postnatal: { label: 'Postnatal', cls: 'bg-teal-100 text-teal-800' },
+  normal: { label: 'Normal', cls: 'bg-sky-100 text-sky-800' }
+};
 
 
 function StatusBadge({ status }) {
@@ -79,6 +87,82 @@ function QueueChip({ q, onClick, actionLabel, accent = 'primary' }) {
   );
 }
 
+function FollowUpMiniRow({ r, overdue = false, inQueue, onQueue }) {
+  const meta = FOLLOWUP_TYPE_META[r.due_kind] || FOLLOWUP_TYPE_META.normal;
+  return (
+    <div className={`flex items-center gap-2 p-2 rounded-lg border ${overdue ? 'border-red-200 bg-red-50/40' : 'border-sky-200 bg-sky-50/40'}`}>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Link
+            to={`/patients/${r.patient_id}`}
+            className="text-sm font-medium text-ink-900 hover:text-primary-700 hover:underline truncate"
+          >
+            {r.first_name} {r.last_name}
+          </Link>
+          <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${meta.cls}`}>{meta.label}</span>
+        </div>
+        <p className="text-xs text-ink-500 truncate">
+          {r.due_date ? `due ${formatDay(r.due_date)}` : 'Follow-up'}
+          {r.trimester ? ` · ${r.trimester}` : ''}
+          {r.weeks != null && r.weeks !== '' ? ` · ${r.weeks}wks` : ''}
+        </p>
+      </div>
+      {inQueue ? (
+        <span className="text-xs font-semibold text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 flex-shrink-0">In queue</span>
+      ) : (
+        <Button size="sm" variant="secondary" className="!px-2 !py-1 text-xs flex-shrink-0" onClick={onQueue}>Queue</Button>
+      )}
+    </div>
+  );
+}
+
+function FollowUpSections({ scheduled, missed, queuedIds, onQueue }) {
+  return (
+    <div>
+      <div className="border-t border-ink-100 my-3" />
+      <div className="mb-3">
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-sm font-bold text-sky-700 uppercase tracking-wider">Follow-ups this month</p>
+          <span className="text-sm font-medium text-ink-500">{scheduled.length}</span>
+        </div>
+        <div className="space-y-1.5 max-h-40 overflow-y-auto">
+          {scheduled.length === 0 ? (
+            <p className="text-sm text-ink-400 text-center py-2">None scheduled.</p>
+          ) : (
+            scheduled.map((r) => (
+              <FollowUpMiniRow
+                key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
+                r={r}
+                inQueue={queuedIds.has(r.patient_id)}
+                onQueue={() => onQueue(r)}
+              />
+            ))
+          )}
+        </div>
+      </div>
+      {missed.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-sm font-bold text-red-600 uppercase tracking-wider">Missed follow-ups</p>
+            <span className="text-sm font-medium text-ink-500">{missed.length}</span>
+          </div>
+          <div className="space-y-1.5 max-h-40 overflow-y-auto">
+            {missed.map((r) => (
+              <FollowUpMiniRow
+                key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
+                r={r}
+                overdue
+                inQueue={queuedIds.has(r.patient_id)}
+                onQueue={() => onQueue(r)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function DoctorConsultations() {
   const { onOpenMenu } = useOutletContext();
   const toast = useToast();
@@ -102,6 +186,8 @@ export function DoctorConsultations() {
   const [newQueueTarget, setNewQueueTarget] = useState(null);
   const [addingQueue, setAddingQueue] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [followUpRows, setFollowUpRows] = useState([]);
+  const [followUpTarget, setFollowUpTarget] = useState(null);
 
   const currentServing = queue.find((q) => q.status === 'serving') || null;
 
@@ -126,9 +212,15 @@ export function DoctorConsultations() {
   const doneList = queue.filter((q) => q.status === 'done');
   const skippedList = queue.filter((q) => q.status === 'skipped');
 
+  // Monthly follow-up roster (current month): scheduled vs missed.
+  const scheduledFollowUps = followUpRows.filter((r) => r.status === 'scheduled');
+  const missedFollowUps = followUpRows
+    .filter((r) => r.status === 'missed')
+    .sort((a, b) => a.due_date.localeCompare(b.due_date));
+
   // Topbar queue actions only appear when the on-page buttons are occupied
   // (serving/editing/active queue). When the queue is empty, the banner card
-  // already shows Serve patient + Queue new patient, so topbar stays clean.
+  // already shows Queue patient + Queue new patient, so topbar stays clean.
   const showTopbarQueueActions = Boolean(
     editing || currentServing || nextWaiting || skippedList.length > 0 || loading
   );
@@ -136,12 +228,16 @@ export function DoctorConsultations() {
   async function load() {
     setLoading(true);
     try {
-      const [queueRes, consultRes] = await Promise.all([
+      const _now = new Date();
+      const currentMonth = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
+      const [queueRes, consultRes, visits] = await Promise.all([
         queueService.listToday().catch(() => []),
-        consultationService.todayDetailed().catch(() => [])
+        consultationService.todayDetailed().catch(() => []),
+        monitoringService.followupsMonth({ month: currentMonth }).catch(() => ({ rows: [] }))
       ]);
       setQueue(queueRes);
       setConsultations(consultRes);
+      setFollowUpRows(visits.rows || []);
 
       const map = {};
       queueRes.forEach((q) => {
@@ -394,7 +490,7 @@ export function DoctorConsultations() {
                 <Icon.Plus width={16} height={16} /> <span className="sm:hidden">New</span><span className="hidden sm:inline">Queue new patient</span>
               </Button>
               <Button onClick={openPatientPicker}>
-                <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Serve</span><span className="hidden sm:inline">Serve patient</span>
+                <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Queue</span><span className="hidden sm:inline">Queue patient</span>
               </Button>
             </div>
           ) : null
@@ -569,11 +665,26 @@ export function DoctorConsultations() {
                           )}
                         </div>
                       </div>
+
+                      {/* Scheduled + missed follow-ups (return-visits feed) */}
+                      <FollowUpSections
+                        scheduled={scheduledFollowUps}
+                        missed={missedFollowUps}
+                        queuedIds={queuedPatientIds}
+                        onQueue={(r) => setFollowUpTarget({
+                          id: r.patient_id,
+                          first_name: r.first_name,
+                          last_name: r.last_name,
+                          due_kind: r.due_kind
+                        })}
+                      />
                     </Card>
                                         {/* Next patient mini-card */}
                     {nextWaiting && (
                       <Card padding="p-3">
-                        <p className="text-sm font-bold text-ink-400 uppercase tracking-wider mb-2">Up Next</p>
+                        <p className="text-sm font-bold text-ink-400 uppercase tracking-wider mb-2">
+                          {waitingList.length === 1 ? 'Waiting' : 'Up Next'}
+                        </p>
                         <div className="flex items-center gap-2">
                           <span className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-primary-100 text-primary-700 text-sm font-bold flex-shrink-0">
                             #{String(nextWaiting.queue_number).padStart(2, '0')}
@@ -659,7 +770,9 @@ export function DoctorConsultations() {
                         <>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-sm font-bold uppercase tracking-wide text-primary-700">Up next</span>
+                              <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-sm font-bold uppercase tracking-wide text-primary-700">
+                                {waitingList.length === 1 ? 'Waiting' : 'Up next'}
+                              </span>
                               <span className="rounded-full bg-primary-50 px-2.5 py-0.5 text-sm font-bold text-primary-700">
                                 Queue #{String(nextWaiting.queue_number).padStart(2, '0')}
                               </span>
@@ -669,7 +782,7 @@ export function DoctorConsultations() {
                               {nextWaiting.first_name} {nextWaiting.last_name}
                             </h2>
                           </div>
-                          <Button onClick={handleServeNext}>Serve next patient</Button>
+                          <Button onClick={handleServeNext}>Serve patient</Button>
                         </>
                       ) : skippedList.length > 0 ? (
                         <>
@@ -697,7 +810,7 @@ export function DoctorConsultations() {
                             </h2>
                           </div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <Button onClick={openPatientPicker}>Serve patient</Button>
+                            <Button onClick={openPatientPicker}>Queue patient</Button>
                             <Button
                               variant="secondary"
                               onClick={() => setQuickAddOpen(true)}
@@ -712,8 +825,7 @@ export function DoctorConsultations() {
                   </Card>
 
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-                  {(waitingList.length > 0 || doneList.length > 0) && (
-                    <div className="xl:col-span-12">
+                  <div className="xl:col-span-12">
                       <Card padding="p-3">
                         {/* Queued today */}
                         {waitingList.length > 0 && (
@@ -769,9 +881,20 @@ export function DoctorConsultations() {
                             </div>
                           </div>
                         )}
+
+                        <FollowUpSections
+                          scheduled={scheduledFollowUps}
+                          missed={missedFollowUps}
+                          queuedIds={queuedPatientIds}
+                          onQueue={(r) => setFollowUpTarget({
+                            id: r.patient_id,
+                            first_name: r.first_name,
+                            last_name: r.last_name,
+                            due_kind: r.due_kind
+                          })}
+                        />
                       </Card>
                     </div>
-                  )}
                 </div>
                 </div>
               )}
@@ -784,7 +907,7 @@ export function DoctorConsultations() {
       <Modal
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        title="Serve patient"
+        title="Queue patient"
         size="md"
       >
         <div className="space-y-3">
@@ -861,6 +984,19 @@ export function DoctorConsultations() {
         loading={addingQueue}
         onClose={() => setQueueTarget(null)}
         onSelect={(type) => handleAddToQueue(queueTarget.id, type)}
+      />
+
+      <ConsultationTypeModal
+        open={Boolean(followUpTarget)}
+        patient={followUpTarget}
+        loading={addingQueue}
+        defaultType={followUpTarget?.due_kind}
+        onClose={() => setFollowUpTarget(null)}
+        onSelect={(type) => {
+          const p = followUpTarget;
+          setFollowUpTarget(null);
+          handleAddToQueue(p.id, type);
+        }}
       />
 
       <ConsultationTypeModal

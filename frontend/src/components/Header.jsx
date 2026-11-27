@@ -41,7 +41,14 @@ export function Header({ onOpenMenu }) {
       </div>
 
       <div className="flex items-center flex-shrink-0">
-        <NotificationBell />
+        <div className="relative">
+          <NotificationBell />
+          {/* Toasts portal in here so notifications drop down beside the bell. */}
+          <div
+            id="app-toast-viewport"
+            className="pointer-events-none absolute right-0 top-full mt-1 z-[100] flex w-max max-w-[calc(100vw-2rem)] flex-col items-end gap-2 print:hidden"
+          />
+        </div>
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setMenuOpen((v) => !v)}

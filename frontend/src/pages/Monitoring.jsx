@@ -12,9 +12,10 @@ import { admissionService } from '../services/admissionService';
 import api, { apiError } from '../services/api';
 
 const TABS = [
-  { key: 'return-visits', label: "Scheduled follow-ups", midwife: true, help: "Returning patients and their next expected visit — normal, prenatal, and postnatal. Overdue rows are follow-ups that were missed.", unit: 'days ahead', fallback: 30 },
+  // Midwives can't open the consultation module, so the monthly follow-up
+  // roster stays here for them; staff see it inside the consultation module.
+  { key: 'followups-month', label: 'Follow-ups', midwife: true, midwifeOnly: true, month: true, help: 'Every recorded return visit due this month — normal, prenatal, and postnatal — marked returned, scheduled, or missed.', unit: '', fallback: null },
   { key: 'expected-deliveries', label: 'Expected deliveries in JLMC', help: 'Patients due soon or overdue who plan to deliver at JLMC, from the tracking form and patient profiles.', unit: 'days ahead', fallback: 30 },
-  { key: 'missed-followups', label: 'Missed follow-ups', help: 'Postpartum follow-ups from Admission and Discharge that are past their due date and not marked done.', unit: 'days back', fallback: 30 },
   { key: 'charting-activity', label: 'Charting activity', help: 'Midwife notes across all admissions, with author and timestamp.', unit: '', fallback: null }
 ];
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -65,7 +66,10 @@ export function Monitoring() {
   const isMidwife = user?.role === 'midwife';
   const [searchParams] = useSearchParams();
   const visibleTabs = useMemo(
-    () => TABS.filter((t) => (t.key !== 'charting-activity' || isAdmin) && (!isMidwife || t.midwife)),
+    () => TABS.filter((t) =>
+      (t.key !== 'charting-activity' || isAdmin) &&
+      (isMidwife ? Boolean(t.midwife) : !t.midwifeOnly)
+    ),
     [isAdmin, isMidwife]
   );
 
@@ -96,7 +100,8 @@ export function Monitoring() {
         const data = await admissionService.chartingActivity(range);
         setRows(data.rows);
       } else {
-        const { data } = await api.get(`/monitoring/${tab.key}`, { params: { days } });
+        const params = tab.month ? { month: monthValue } : { days };
+        const { data } = await api.get(`/monitoring/${tab.key}`, { params });
         setRows(data.rows);
       }
     } catch (err) {
@@ -104,7 +109,7 @@ export function Monitoring() {
       setRows([]);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab.key, days, range.from, range.to]);
+  }, [tab.key, days, range.from, range.to, monthValue]);
   useEffect(() => { load(); }, [load]);
 
   return (
@@ -112,11 +117,11 @@ export function Monitoring() {
       <Topbar title="Monitoring" onMenuClick={onOpenMenu} />
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-6 md:pb-10">
         <div className="w-full px-4 md:px-8 space-y-4">
-          <div className="flex gap-1 border-b border-ink-100">
+          <div className="flex gap-1 border-b border-ink-100 overflow-x-auto">
             {visibleTabs.map((t) => (
               <button
                 key={t.key} type="button" onClick={() => { setTab(t); setDays(t.fallback); }}
-                className={`px-4 py-2.5 text-sm font-medium border-b-2 ${tab.key === t.key ? 'border-primary-500 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800'}`}
+                className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 ${tab.key === t.key ? 'border-primary-500 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800'}`}
               >
                 {t.label}
               </button>
@@ -156,11 +161,13 @@ export function Monitoring() {
                   )}
                   {mode === 'all' && <p className="text-sm text-ink-500 self-center">Showing all charting records.</p>}
                 </div>
+              ) : tab.month ? (
+                <div className="w-44"><Input label="Month" type="month" value={monthValue} onChange={(e) => setMonthValue(e.target.value)} /></div>
               ) : (
                 <div className="w-44"><Input label={`Window (${tab.unit})`} inputMode="numeric" value={days} onChange={(e) => setDays(Math.min(365, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '')) || 1)))} /></div>
               )}
             </div>
-            {tab.key !== 'charting-activity' && <p className="text-xs text-ink-500 mt-2">Default window is 30 days, to be confirmed by the clinic.</p>}
+            {!tab.month && tab.key !== 'charting-activity' && <p className="text-xs text-ink-500 mt-2">Default window is 30 days, to be confirmed by the clinic.</p>}
           </Card>
           {!rows ? <PageLoader /> : rows.length === 0 ? (
             <Card><p className="text-sm text-ink-500 text-center py-6">Nothing in this list.</p></Card>
@@ -197,30 +204,32 @@ export function Monitoring() {
                       ))}
                     </tbody>
                   </table>
-                ) : tab.key === 'return-visits' ? (
+                ) : tab.key === 'followups-month' ? (
                   <table className="w-full text-sm">
                     <thead className="bg-ink-50 text-ink-600 text-xs uppercase tracking-wider">
                       <tr>
                         <th className="text-left px-4 py-2.5">Patient</th>
                         <th className="text-left px-4 py-2.5">Type</th>
-                        <th className="text-left px-4 py-2.5">Last visit</th>
-                        <th className="text-left px-4 py-2.5">Next visit due</th>
+                        <th className="text-left px-4 py-2.5">Due date</th>
                         <th className="text-left px-4 py-2.5">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-ink-100">
                       {rows.map((r) => {
-                        const type = r.due_kind || r.latest_type || 'normal';
+                        const type = r.due_kind || 'normal';
                         const typeLabel = type === 'prenatal' ? 'Prenatal' : type === 'postnatal' ? 'Postnatal' : 'Normal';
                         const tone = type === 'prenatal'
                           ? 'bg-violet-100 text-violet-800'
                           : type === 'postnatal'
                             ? 'bg-teal-100 text-teal-800'
                             : 'bg-sky-100 text-sky-800';
-                        const overdue = r.days_until != null && r.days_until < 0;
-                        const dueToday = r.days_until === 0;
+                        const statusMeta = {
+                          scheduled: { label: 'Scheduled', cls: 'bg-sky-100 text-sky-800' },
+                          missed: { label: 'Missed', cls: 'bg-red-100 text-red-800' },
+                          returned: { label: 'Returned', cls: 'bg-emerald-100 text-emerald-800' }
+                        }[r.status] || { label: r.status || '—', cls: 'bg-ink-100 text-ink-600' };
                         return (
-                          <tr key={r.patient_id}>
+                          <tr key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}>
                             <td className="px-4 py-2.5">
                               <Link className="font-medium text-primary-700 hover:underline" to={`/patients/${r.patient_id}`}>
                                 {r.first_name} {r.last_name}
@@ -232,45 +241,13 @@ export function Monitoring() {
                             <td className="px-4 py-2.5 whitespace-nowrap">
                               <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${tone}`}>{typeLabel}</span>
                             </td>
-                            <td className="px-4 py-2.5 whitespace-nowrap">{day(r.last_visit)}</td>
-                            <td className="px-4 py-2.5 whitespace-nowrap">{r.due_date ? day(r.due_date) : '—'}</td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">{day(r.due_date)}</td>
                             <td className="px-4 py-2.5 whitespace-nowrap">
-                              {r.due_date == null ? (
-                                <span className="text-xs text-ink-500">Not scheduled</span>
-                              ) : overdue ? (
-                                <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">Missed · {-r.days_until}d overdue</span>
-                              ) : dueToday ? (
-                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">Due today</span>
-                              ) : (
-                                <span className="text-xs text-ink-600">In {r.days_until} day{r.days_until === 1 ? '' : 's'}</span>
-                              )}
+                              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${statusMeta.cls}`}>{statusMeta.label}</span>
                             </td>
                           </tr>
                         );
                       })}
-                    </tbody>
-                  </table>
-                ) : tab.key === 'missed-followups' ? (
-                  <table className="w-full text-sm">
-                    <thead className="bg-ink-50 text-ink-600 text-xs uppercase tracking-wider">
-                      <tr>
-                        <th className="text-left px-4 py-2.5">Patient</th>
-                        <th className="text-left px-4 py-2.5">Contact</th>
-                        <th className="text-left px-4 py-2.5">Admission</th>
-                        <th className="text-left px-4 py-2.5">Follow-up due</th>
-                        <th className="text-left px-4 py-2.5">Overdue by</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-ink-100">
-                      {rows.map((r) => (
-                        <tr key={r.followup_id}>
-                          <td className="px-4 py-2.5"><Link className="font-medium text-primary-700 hover:underline" to={`/patients/${r.patient_id}`}>{r.first_name} {r.last_name}</Link></td>
-                          <td className="px-4 py-2.5 whitespace-nowrap">{r.contact_number || '—'}</td>
-                          <td className="px-4 py-2.5 whitespace-nowrap"><Link className="text-primary-700 hover:underline" to={`/admissions/${r.admission_id}`}>#{r.admission_id}</Link></td>
-                          <td className="px-4 py-2.5 whitespace-nowrap">{dt(r.due_at)}</td>
-                          <td className="px-4 py-2.5 whitespace-nowrap">{r.days_overdue > 0 ? <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">{r.days_overdue} day{r.days_overdue === 1 ? '' : 's'}</span> : 'Today'}</td>
-                        </tr>
-                      ))}
                     </tbody>
                   </table>
                 ) : (

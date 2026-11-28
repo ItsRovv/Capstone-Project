@@ -332,7 +332,7 @@ export function Consultations() {
           <Card>
             <div className="flex flex-wrap items-end justify-between gap-3">
               <CardHeader title="Follow-ups" subtitle={monthLabel} />
-              <div className="w-40">
+              <div className="w-full sm:w-48">
                 <Input
                   label="Month"
                   type="month"

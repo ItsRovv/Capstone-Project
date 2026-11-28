@@ -151,10 +151,10 @@ export function Monitoring() {
                       </button>
                     ))}
                   </div>
-                  {mode === 'day' && <div className="w-44"><Input label="Date" type="date" value={dayValue} onChange={(e) => setDayValue(e.target.value)} /></div>}
-                  {mode === 'week' && <div className="w-44"><Input label="Week of" type="date" value={weekValue} onChange={(e) => setWeekValue(e.target.value)} /></div>}
+                  {mode === 'day' && <div className="w-full sm:w-48"><Input label="Date" type="date" value={dayValue} onChange={(e) => setDayValue(e.target.value)} /></div>}
+                  {mode === 'week' && <div className="w-full sm:w-48"><Input label="Week of" type="date" value={weekValue} onChange={(e) => setWeekValue(e.target.value)} /></div>}
                   {mode === 'month' && (
-                    <div className="w-44">
+                    <div className="w-full sm:w-48">
                       <Select label="Month" value={monthValue} onChange={(e) => setMonthValue(e.target.value)}>
                         {lastMonths().map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                       </Select>
@@ -163,9 +163,9 @@ export function Monitoring() {
                   {mode === 'all' && <p className="text-sm text-ink-500 self-center">Showing all charting records.</p>}
                 </div>
               ) : tab.month ? (
-                <div className="w-44"><Input label="Month" type="month" value={monthValue} onChange={(e) => setMonthValue(e.target.value)} /></div>
+                <div className="w-full sm:w-48"><Input label="Month" type="month" value={monthValue} onChange={(e) => setMonthValue(e.target.value)} /></div>
               ) : (
-                <div className="w-44"><Input label={`Window (${tab.unit})`} inputMode="numeric" value={days} onChange={(e) => setDays(Math.min(365, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '')) || 1)))} /></div>
+                <div className="w-full sm:w-48"><Input label={`Window (${tab.unit})`} inputMode="numeric" value={days} onChange={(e) => setDays(Math.min(365, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '')) || 1)))} /></div>
               )}
             </div>
             {!tab.month && tab.key !== 'charting-activity' && <p className="text-xs text-ink-500 mt-2">Default window is 30 days, to be confirmed by the clinic.</p>}

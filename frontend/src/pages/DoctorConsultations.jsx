@@ -140,7 +140,7 @@ function FollowUpSections({ rows, month, onMonthChange, queuedIds }) {
           type="month"
           value={month}
           onChange={(e) => onMonthChange(e.target.value)}
-          className="input-base !py-1.5 !px-2.5 !text-xs sm:!w-36 w-full"
+          className="input-base !py-1.5 !px-2.5 !text-xs w-full sm:!w-44"
           aria-label="Follow-up month"
         />
       </div>
@@ -524,9 +524,9 @@ export function DoctorConsultations() {
                     </Link>
                   </div>
                 </Card>
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                   {/* Left: Queue sidebar (3 cols) */}
-                  <div className="xl:col-span-3 space-y-3">
+                  <div className="lg:col-span-3 space-y-3 order-last lg:order-none">
                     <Card padding="p-3">
                       {/* Queued today */}
                       <div className="mb-4">
@@ -640,8 +640,8 @@ export function DoctorConsultations() {
                     )}
                   </div>
 
-                  {/* Right: consultation form (9 cols) */}
-                  <div className="xl:col-span-9 space-y-4">
+                  {/* Right: consultation form (9 cols) — first on phones/tablets */}
+                  <div className="lg:col-span-9 space-y-4 order-first lg:order-none">
                     <Card padding="p-4">
                       <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
                         <h3 className="text-base font-semibold text-ink-800">
@@ -755,8 +755,8 @@ export function DoctorConsultations() {
                     </div>
                   </Card>
 
-                <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-                  <div className="xl:col-span-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                  <div className="lg:col-span-12">
                       <Card padding="p-3">
                         {/* Queued today */}
                         {waitingList.length > 0 && (

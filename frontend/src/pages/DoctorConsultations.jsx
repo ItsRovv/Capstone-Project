@@ -5,7 +5,6 @@ import { Card, CardHeader } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
 import { PageLoader } from '../components/UI/Spinner';
 import { Modal } from '../components/UI/Modal';
-import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
 import { queueService } from '../services/queueService';
 import { consultationService } from '../services/consultationService';
@@ -15,8 +14,6 @@ import { admissionService } from '../services/admissionService';
 import { pregnancyService } from '../services/pregnancyService';
 import { monitoringService } from '../services/monitoringService';
 import { ConsultationForm } from '../components/ConsultationForm';
-import { ConsultationTypeModal } from '../components/ConsultationTypeModal';
-import { QuickPatientModal } from '../components/QuickPatientModal';
 import { PrenatalConsultationForm } from '../components/PrenatalConsultationForm';
 import { PostnatalConsultationForm } from '../components/PostnatalConsultationForm';
 import { matchPrescriptionToVitamins, calculateVitaminsTotal } from '../utils/prescriptionMatcher';
@@ -87,10 +84,17 @@ function QueueChip({ q, onClick, actionLabel, accent = 'primary' }) {
   );
 }
 
-function FollowUpMiniRow({ r, overdue = false, inQueue, onQueue }) {
+const FOLLOWUP_STATUS_META = {
+  scheduled: { label: 'Scheduled', cls: 'bg-sky-100 text-sky-800', row: 'border-sky-200 bg-sky-50/40' },
+  missed: { label: 'Missed', cls: 'bg-red-100 text-red-800', row: 'border-red-200 bg-red-50/40' },
+  returned: { label: 'Returned', cls: 'bg-emerald-100 text-emerald-800', row: 'border-emerald-200 bg-emerald-50/40' }
+};
+
+function FollowUpMiniRow({ r, inQueue }) {
   const meta = FOLLOWUP_TYPE_META[r.due_kind] || FOLLOWUP_TYPE_META.normal;
+  const status = FOLLOWUP_STATUS_META[r.status] || FOLLOWUP_STATUS_META.scheduled;
   return (
-    <div className={`flex items-center gap-2 p-2 rounded-lg border ${overdue ? 'border-red-200 bg-red-50/40' : 'border-sky-200 bg-sky-50/40'}`}>
+    <div className={`flex items-center gap-2 p-2 rounded-lg border ${status.row}`}>
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 flex-wrap">
           <Link
@@ -99,65 +103,71 @@ function FollowUpMiniRow({ r, overdue = false, inQueue, onQueue }) {
           >
             {r.first_name} {r.last_name}
           </Link>
-          <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${meta.cls}`}>{meta.label}</span>
+          <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${status.cls}`}>{status.label}</span>
         </div>
         <p className="text-xs text-ink-500 truncate">
           {r.due_date ? `due ${formatDay(r.due_date)}` : 'Follow-up'}
+          {r.returned_date ? ` · returned ${formatDay(r.returned_date)}` : ''}
           {r.trimester ? ` · ${r.trimester}` : ''}
           {r.weeks != null && r.weeks !== '' ? ` · ${r.weeks}wks` : ''}
         </p>
       </div>
-      {inQueue ? (
+      {inQueue && (
         <span className="text-xs font-semibold text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 flex-shrink-0">In queue</span>
-      ) : (
-        <Button size="sm" variant="secondary" className="!px-2 !py-1 text-xs flex-shrink-0" onClick={onQueue}>Queue</Button>
       )}
     </div>
   );
 }
 
-function FollowUpSections({ scheduled, missed, queuedIds, onQueue }) {
+function FollowUpSections({ rows, month, onMonthChange, queuedIds }) {
+  const groups = ['normal', 'prenatal', 'postnatal'].map((kind) => ({
+    kind,
+    meta: FOLLOWUP_TYPE_META[kind],
+    items: rows
+      .filter((r) => (r.due_kind || 'normal') === kind)
+      .sort((a, b) => {
+        const rank = { missed: 0, scheduled: 1, returned: 2 };
+        return (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || a.due_date.localeCompare(b.due_date);
+      })
+  }));
+  const total = rows.length;
   return (
     <div>
       <div className="border-t border-ink-100 my-3" />
-      <div className="mb-3">
-        <div className="flex items-center justify-between mb-2">
-          <p className="text-sm font-bold text-sky-700 uppercase tracking-wider">Follow-ups this month</p>
-          <span className="text-sm font-medium text-ink-500">{scheduled.length}</span>
-        </div>
-        <div className="space-y-1.5 max-h-40 overflow-y-auto">
-          {scheduled.length === 0 ? (
-            <p className="text-sm text-ink-400 text-center py-2">None scheduled.</p>
-          ) : (
-            scheduled.map((r) => (
-              <FollowUpMiniRow
-                key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
-                r={r}
-                inQueue={queuedIds.has(r.patient_id)}
-                onQueue={() => onQueue(r)}
-              />
-            ))
-          )}
-        </div>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
+        <p className="text-sm font-bold text-ink-700 uppercase tracking-wider">Follow-ups</p>
+        <input
+          type="month"
+          value={month}
+          onChange={(e) => onMonthChange(e.target.value)}
+          className="input-base !py-1.5 !px-2.5 !text-xs sm:!w-36 w-full"
+          aria-label="Follow-up month"
+        />
       </div>
-      {missed.length > 0 && (
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-sm font-bold text-red-600 uppercase tracking-wider">Missed follow-ups</p>
-            <span className="text-sm font-medium text-ink-500">{missed.length}</span>
+      {total === 0 ? (
+        <p className="text-sm text-ink-400 text-center py-2">No follow-ups this month.</p>
+      ) : (
+        groups.map((g) => (
+          <div key={g.kind} className="mb-3 last:mb-0">
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-xs font-bold text-ink-500 uppercase tracking-wider">{g.meta.label}</p>
+              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${g.meta.cls}`}>{g.items.length}</span>
+            </div>
+            {g.items.length === 0 ? (
+              <p className="text-xs text-ink-400 text-center py-1.5">None.</p>
+            ) : (
+              <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                {g.items.map((r) => (
+                  <FollowUpMiniRow
+                    key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
+                    r={r}
+                    inQueue={queuedIds.has(r.patient_id)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-          <div className="space-y-1.5 max-h-40 overflow-y-auto">
-            {missed.map((r) => (
-              <FollowUpMiniRow
-                key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
-                r={r}
-                overdue
-                inQueue={queuedIds.has(r.patient_id)}
-                onQueue={() => onQueue(r)}
-              />
-            ))}
-          </div>
-        </div>
+        ))
       )}
     </div>
   );
@@ -178,16 +188,11 @@ export function DoctorConsultations() {
   const [consultationType, setConsultationType] = useState('normal');
   const [editing, setEditing] = useState(null);
   const [activeAdmission, setActiveAdmission] = useState(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerPatients, setPickerPatients] = useState([]);
-  const [pickerLoading, setPickerLoading] = useState(false);
-  const [pickerSearch, setPickerSearch] = useState('');
-  const [queueTarget, setQueueTarget] = useState(null);
-  const [newQueueTarget, setNewQueueTarget] = useState(null);
-  const [addingQueue, setAddingQueue] = useState(false);
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [followUpRows, setFollowUpRows] = useState([]);
-  const [followUpTarget, setFollowUpTarget] = useState(null);
+  const [followUpMonth, setFollowUpMonth] = useState(() => {
+    const n = new Date();
+    return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
+  });
 
   const currentServing = queue.find((q) => q.status === 'serving') || null;
 
@@ -212,32 +217,24 @@ export function DoctorConsultations() {
   const doneList = queue.filter((q) => q.status === 'done');
   const skippedList = queue.filter((q) => q.status === 'skipped');
 
-  // Monthly follow-up roster (current month): scheduled vs missed.
-  const scheduledFollowUps = followUpRows.filter((r) => r.status === 'scheduled');
-  const missedFollowUps = followUpRows
-    .filter((r) => r.status === 'missed')
-    .sort((a, b) => a.due_date.localeCompare(b.due_date));
-
-  // Topbar queue actions only appear when the on-page buttons are occupied
-  // (serving/editing/active queue). When the queue is empty, the banner card
-  // already shows Queue patient + Queue new patient, so topbar stays clean.
-  const showTopbarQueueActions = Boolean(
-    editing || currentServing || nextWaiting || skippedList.length > 0 || loading
-  );
+  // Monthly follow-up roster — same data the staff Daily Queue shows.
+  useEffect(() => {
+    let cancelled = false;
+    monitoringService.followupsMonth({ month: followUpMonth })
+      .then((r) => { if (!cancelled) setFollowUpRows(r.rows || []); })
+      .catch(() => { if (!cancelled) setFollowUpRows([]); });
+    return () => { cancelled = true; };
+  }, [followUpMonth]);
 
   async function load() {
     setLoading(true);
     try {
-      const _now = new Date();
-      const currentMonth = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}`;
-      const [queueRes, consultRes, visits] = await Promise.all([
+      const [queueRes, consultRes] = await Promise.all([
         queueService.listToday().catch(() => []),
-        consultationService.todayDetailed().catch(() => []),
-        monitoringService.followupsMonth({ month: currentMonth }).catch(() => ({ rows: [] }))
+        consultationService.todayDetailed().catch(() => [])
       ]);
       setQueue(queueRes);
       setConsultations(consultRes);
-      setFollowUpRows(visits.rows || []);
 
       const map = {};
       queueRes.forEach((q) => {
@@ -435,41 +432,6 @@ export function DoctorConsultations() {
   const getConsultationForPatient = (patientId) =>
     consultations.find((c) => c.patient_id === patientId);
 
-  async function openPatientPicker() {
-    setPickerOpen(true);
-    setPickerLoading(true);
-    try {
-      const res = await patientService.list('', { page: 1, limit: 200 });
-      setPickerPatients(res.data || []);
-    } catch {
-      toast.error('Failed to load patients');
-    } finally {
-      setPickerLoading(false);
-    }
-  }
-
-  function handlePickPatient(patient) {
-    setQueueTarget(patient);
-    setPickerOpen(false);
-    setPickerSearch('');
-  }
-
-  async function handleAddToQueue(patientId, option = 'normal') {
-    const consultationType = typeof option === 'object' ? option.type : option;
-    const trimester = typeof option === 'object' ? option.trimester : null;
-    setAddingQueue(true);
-    try {
-      const result = await queueService.add(patientId, consultationType, trimester);
-      toast.success(`Added to queue #${String(result.queue_number).padStart(2, '0')}`);
-      setQueueTarget(null);
-      load();
-    } catch (err) {
-      toast.error(apiError(err, 'Could not add to queue'));
-    } finally {
-      setAddingQueue(false);
-    }
-  }
-
   const queuedPatientIds = new Set(
     queue.filter((q) => q.status === 'waiting' || q.status === 'serving').map((q) => q.patient_id)
   );
@@ -479,22 +441,6 @@ export function DoctorConsultations() {
       <Topbar
         title="Consultation"
         onMenuClick={onOpenMenu}
-        right={
-          showTopbarQueueActions ? (
-            <div className="flex items-center gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => setQuickAddOpen(true)}
-                className="!border-emerald-200 !bg-emerald-50 !text-emerald-700 hover:!bg-emerald-100 hover:!border-emerald-300"
-              >
-                <Icon.Plus width={16} height={16} /> <span className="sm:hidden">New</span><span className="hidden sm:inline">Queue new patient</span>
-              </Button>
-              <Button onClick={openPatientPicker}>
-                <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Queue</span><span className="hidden sm:inline">Queue patient</span>
-              </Button>
-            </div>
-          ) : null
-        }
       />
 
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-4 md:pb-8">
@@ -666,17 +612,12 @@ export function DoctorConsultations() {
                         </div>
                       </div>
 
-                      {/* Scheduled + missed follow-ups (return-visits feed) */}
+                      {/* Monthly follow-up roster — same as staff Daily Queue */}
                       <FollowUpSections
-                        scheduled={scheduledFollowUps}
-                        missed={missedFollowUps}
+                        rows={followUpRows}
+                        month={followUpMonth}
+                        onMonthChange={setFollowUpMonth}
                         queuedIds={queuedPatientIds}
-                        onQueue={(r) => setFollowUpTarget({
-                          id: r.patient_id,
-                          first_name: r.first_name,
-                          last_name: r.last_name,
-                          due_kind: r.due_kind
-                        })}
                       />
                     </Card>
                                         {/* Next patient mini-card */}
@@ -809,16 +750,6 @@ export function DoctorConsultations() {
                               {doneList.length > 0 ? 'All patients attended to' : 'No patients in queue'}
                             </h2>
                           </div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <Button onClick={openPatientPicker}>Queue patient</Button>
-                            <Button
-                              variant="secondary"
-                              onClick={() => setQuickAddOpen(true)}
-                              className="!border-emerald-200 !bg-emerald-50 !text-emerald-700 hover:!bg-emerald-100 hover:!border-emerald-300"
-                            >
-                              Queue new patient
-                            </Button>
-                          </div>
                         </>
                       )}
                     </div>
@@ -883,15 +814,10 @@ export function DoctorConsultations() {
                         )}
 
                         <FollowUpSections
-                          scheduled={scheduledFollowUps}
-                          missed={missedFollowUps}
+                          rows={followUpRows}
+                          month={followUpMonth}
+                          onMonthChange={setFollowUpMonth}
                           queuedIds={queuedPatientIds}
-                          onQueue={(r) => setFollowUpTarget({
-                            id: r.patient_id,
-                            first_name: r.first_name,
-                            last_name: r.last_name,
-                            due_kind: r.due_kind
-                          })}
                         />
                       </Card>
                     </div>
@@ -902,120 +828,6 @@ export function DoctorConsultations() {
           )}
         </div>
       </div>
-
-      {/* Patient picker modal */}
-      <Modal
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title="Queue patient"
-        size="md"
-      >
-        <div className="space-y-3">
-          <input
-            type="text"
-            placeholder="Search patients…"
-            value={pickerSearch}
-            onChange={(e) => setPickerSearch(e.target.value)}
-            className="input-base text-sm"
-          />
-          {pickerLoading ? (
-            <PageLoader label="Loading patients…" />
-          ) : (
-            <ul className="divide-y divide-ink-100 max-h-80 overflow-y-auto">
-              {pickerPatients
-                .filter((p) => {
-                  const q = pickerSearch.toLowerCase();
-                  return (
-                    !q ||
-                    `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
-                    (p.contact_number || '').includes(q)
-                  );
-                })
-                .map((p) => {
-                  const alreadyQueued = queuedPatientIds.has(p.id);
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        disabled={addingQueue || alreadyQueued}
-                        onClick={() => handlePickPatient(p)}
-                        className="w-full text-left px-3 py-3 flex items-center gap-3 hover:bg-ink-50 rounded-md transition-colors disabled:opacity-50"
-                      >
-                        <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-600 inline-flex items-center justify-center text-sm font-bold flex-shrink-0">
-                          {p.first_name?.charAt(0)?.toUpperCase()}
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-base font-semibold text-ink-900 break-words">
-                            {p.first_name} {p.last_name}
-                          </p>
-                          <p className="text-sm text-ink-500">
-                            {p.age || '—'} yrs · {p.contact_number || '—'}
-                          </p>
-                        </div>
-                        {alreadyQueued ? (
-                          <span className="ml-auto text-sm font-medium text-amber-600 flex-shrink-0">In queue</span>
-                        ) : (
-                          <div className="ml-auto text-ink-400">
-                            <Icon.Chevron width={14} height={14} />
-                          </div>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              {pickerPatients.filter((p) => {
-                const q = pickerSearch.toLowerCase();
-                return (
-                  !q ||
-                  `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
-                  (p.contact_number || '').includes(q)
-                );
-              }).length === 0 && (
-                <li className="text-sm text-ink-500 py-6 text-center">No patients found.</li>
-              )}
-            </ul>
-          )}
-        </div>
-      </Modal>
-
-      <ConsultationTypeModal
-        open={Boolean(queueTarget)}
-        patient={queueTarget}
-        loading={addingQueue}
-        onClose={() => setQueueTarget(null)}
-        onSelect={(type) => handleAddToQueue(queueTarget.id, type)}
-      />
-
-      <ConsultationTypeModal
-        open={Boolean(followUpTarget)}
-        patient={followUpTarget}
-        loading={addingQueue}
-        defaultType={followUpTarget?.due_kind}
-        onClose={() => setFollowUpTarget(null)}
-        onSelect={(type) => {
-          const p = followUpTarget;
-          setFollowUpTarget(null);
-          handleAddToQueue(p.id, type);
-        }}
-      />
-
-      <ConsultationTypeModal
-        open={Boolean(newQueueTarget)}
-        patient={newQueueTarget}
-        loading={addingQueue}
-        onClose={() => setNewQueueTarget(null)}
-        onSelect={(type) => {
-          const p = newQueueTarget;
-          setNewQueueTarget(null);
-          handleAddToQueue(p.id, type);
-        }}
-      />
-
-      <QuickPatientModal
-        open={quickAddOpen}
-        onClose={() => setQuickAddOpen(false)}
-        onCreated={(created, names) => setNewQueueTarget({ id: created.id, ...names })}
-      />
 
       {/* Serve confirmation modal */}
       <Modal

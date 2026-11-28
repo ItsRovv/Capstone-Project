@@ -150,10 +150,6 @@ export function Consultations() {
     queue.filter((q) => q.status === 'waiting' || q.status === 'serving').map((q) => q.patient_id)
   );
 
-  // Split the monthly follow-up roster into scheduled / missed / returned.
-  const scheduledFollowUps = followUpRows.filter((r) => r.status === 'scheduled');
-  const missedFollowUps = followUpRows.filter((r) => r.status === 'missed');
-  const returnedFollowUps = followUpRows.filter((r) => r.status === 'returned');
   const monthLabel = new Date(`${followupMonth}-02T12:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
   return (
@@ -351,42 +347,26 @@ export function Consultations() {
               <p className="text-sm text-ink-500 text-center py-6">No follow-ups recorded for {monthLabel}.</p>
             ) : (
               <div className="space-y-5 sm:px-4 sm:pb-4">
-                <FollowUpMonthGroup
-                  title="Scheduled"
-                  tone="sky"
-                  status="scheduled"
-                  rows={scheduledFollowUps}
-                  emptyText="None scheduled this month."
-                  queuedPatientIds={queuedPatientIds}
-                  onQueue={(r) => setFollowUpTarget({
-                    id: r.patient_id,
-                    first_name: r.first_name,
-                    last_name: r.last_name,
-                    due_kind: r.due_kind
-                  })}
-                />
-                <FollowUpMonthGroup
-                  title="Missed"
-                  tone="red"
-                  status="missed"
-                  rows={missedFollowUps}
-                  emptyText="No missed follow-ups this month."
-                  queuedPatientIds={queuedPatientIds}
-                  onQueue={(r) => setFollowUpTarget({
-                    id: r.patient_id,
-                    first_name: r.first_name,
-                    last_name: r.last_name,
-                    due_kind: r.due_kind
-                  })}
-                />
-                <FollowUpMonthGroup
-                  title="Returned"
-                  tone="emerald"
-                  status="returned"
-                  rows={returnedFollowUps}
-                  emptyText="No returned follow-ups this month."
-                  queuedPatientIds={queuedPatientIds}
-                />
+                {(['normal', 'prenatal', 'postnatal']).map((kind) => {
+                  const meta = FOLLOWUP_TYPE_META[kind];
+                  const rows = followUpRows.filter((r) => (r.due_kind || 'normal') === kind);
+                  return (
+                    <FollowUpMonthGroup
+                      key={kind}
+                      title={`${meta.label} follow-ups`}
+                      badgeCls={meta.cls}
+                      rows={rows}
+                      emptyText={`No ${meta.label.toLowerCase()} follow-ups this month.`}
+                      queuedPatientIds={queuedPatientIds}
+                      onQueue={(r) => setFollowUpTarget({
+                        id: r.patient_id,
+                        first_name: r.first_name,
+                        last_name: r.last_name,
+                        due_kind: r.due_kind
+                      })}
+                    />
+                  );
+                })}
               </div>
             )}
           </Card>
@@ -503,20 +483,15 @@ export function Consultations() {
   );
 }
 
-const MONTH_GROUP_TONES = {
-  sky: 'text-sky-700',
-  red: 'text-red-600',
-  emerald: 'text-emerald-700'
-};
-
 const MONTH_ROW_STYLES = {
   scheduled: 'border-sky-200 bg-sky-50/30',
   missed: 'border-red-200 bg-red-50/30',
   returned: 'border-emerald-200 bg-emerald-50/30'
 };
 
-function MonthFollowUpRow({ r, status, inQueue, onQueue }) {
+function MonthFollowUpRow({ r, inQueue, onQueue }) {
   const meta = FOLLOWUP_TYPE_META[r.due_kind] || FOLLOWUP_TYPE_META.normal;
+  const status = r.status;
   return (
     <div className={`flex items-center gap-2.5 sm:gap-3 p-3 sm:p-4 rounded-xl border ${MONTH_ROW_STYLES[status]}`}>
       <div className="flex-1 min-w-0">
@@ -527,7 +502,9 @@ function MonthFollowUpRow({ r, status, inQueue, onQueue }) {
           >
             {r.first_name} {r.last_name}
           </Link>
-          <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${meta.cls}`}>{meta.label}</span>
+          {status === 'scheduled' && (
+            <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">Scheduled</span>
+          )}
           {status === 'missed' && (
             <span className="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">Missed</span>
           )}
@@ -538,6 +515,7 @@ function MonthFollowUpRow({ r, status, inQueue, onQueue }) {
         <p className="text-xs text-ink-500 mt-0.5">
           {[
             r.due_date ? `due ${formatDay(r.due_date)}` : null,
+            r.returned_date ? `returned ${formatDay(r.returned_date)}` : null,
             r.trimester || null,
             r.weeks != null && r.weeks !== '' ? `${r.weeks}wks` : null
           ].filter(Boolean).join(' · ') || 'Follow-up visit'}
@@ -554,22 +532,27 @@ function MonthFollowUpRow({ r, status, inQueue, onQueue }) {
   );
 }
 
-function FollowUpMonthGroup({ title, tone, status, rows, emptyText, queuedPatientIds, onQueue }) {
+function FollowUpMonthGroup({ title, badgeCls, rows, emptyText, queuedPatientIds, onQueue }) {
+  const sorted = [...rows].sort((a, b) => {
+    const rank = { missed: 0, scheduled: 1, returned: 2 };
+    return (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || a.due_date.localeCompare(b.due_date);
+  });
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <p className={`text-sm font-bold uppercase tracking-wider ${MONTH_GROUP_TONES[tone]}`}>{title}</p>
-        <span className="text-sm font-medium text-ink-500">{rows.length}</span>
+        <p className="text-sm font-bold uppercase tracking-wider text-ink-600 flex items-center gap-2">
+          {title}
+          <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold normal-case ${badgeCls}`}>{rows.length}</span>
+        </p>
       </div>
       {rows.length === 0 ? (
         <p className="text-sm text-ink-400 text-center py-3">{emptyText}</p>
       ) : (
         <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-          {rows.map((r) => (
+          {sorted.map((r) => (
             <MonthFollowUpRow
               key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
               r={r}
-              status={status}
               inQueue={queuedPatientIds.has(r.patient_id)}
               onQueue={onQueue ? () => onQueue(r) : undefined}
             />

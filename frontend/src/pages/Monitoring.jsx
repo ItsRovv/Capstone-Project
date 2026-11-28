@@ -63,14 +63,15 @@ export function Monitoring() {
   const toast = useToast();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const isDoctor = user?.role === 'doctor';
   const isMidwife = user?.role === 'midwife';
   const [searchParams] = useSearchParams();
   const visibleTabs = useMemo(
     () => TABS.filter((t) =>
-      (t.key !== 'charting-activity' || isAdmin) &&
-      (isMidwife ? Boolean(t.midwife) : !t.midwifeOnly)
+      (t.key !== 'charting-activity' || isAdmin || isDoctor) &&
+      (isMidwife ? Boolean(t.midwife) : !t.midwifeOnly || (isDoctor && t.key === 'followups-month'))
     ),
-    [isAdmin, isMidwife]
+    [isAdmin, isDoctor, isMidwife]
   );
 
   const [tab, setTab] = useState(() => visibleTabs.find((t) => t.key === searchParams.get('tab')) || visibleTabs[0]);
@@ -211,6 +212,7 @@ export function Monitoring() {
                         <th className="text-left px-4 py-2.5">Patient</th>
                         <th className="text-left px-4 py-2.5">Type</th>
                         <th className="text-left px-4 py-2.5">Due date</th>
+                        <th className="text-left px-4 py-2.5">Returned</th>
                         <th className="text-left px-4 py-2.5">Status</th>
                       </tr>
                     </thead>
@@ -242,6 +244,7 @@ export function Monitoring() {
                               <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${tone}`}>{typeLabel}</span>
                             </td>
                             <td className="px-4 py-2.5 whitespace-nowrap">{day(r.due_date)}</td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">{r.returned_date ? day(r.returned_date) : '—'}</td>
                             <td className="px-4 py-2.5 whitespace-nowrap">
                               <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${statusMeta.cls}`}>{statusMeta.label}</span>
                             </td>

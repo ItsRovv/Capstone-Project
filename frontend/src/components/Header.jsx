@@ -46,7 +46,7 @@ export function Header({ onOpenMenu }) {
           {/* Toasts portal in here so notifications drop down beside the bell. */}
           <div
             id="app-toast-viewport"
-            className="pointer-events-none absolute right-0 top-full mt-1 z-[100] flex w-max max-w-[calc(100vw-2rem)] flex-col items-end gap-2 print:hidden"
+            className="pointer-events-none absolute right-full top-1/2 -translate-y-1/2 mr-2 z-[100] flex w-max max-w-[calc(100vw-6rem)] flex-col items-end gap-2 print:hidden"
           />
         </div>
         <div className="relative" ref={menuRef}>

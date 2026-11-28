@@ -627,7 +627,7 @@ function StatusSelect({ label, value, onChange, disabled }) {
   return (
     <div className="min-w-0">
       <p className="text-[11px] font-medium text-ink-400 uppercase tracking-wider">{label}</p>
-      <div className="mt-0.5 inline-flex rounded-lg border border-ink-200 bg-white p-0.5">
+      <div className="mt-0.5 inline-flex w-full rounded-md border border-ink-200 bg-ink-50/60 p-0.5">
         {options.map((o) => {
           const active = (value || 'Ongoing') === o.v;
           return (
@@ -636,11 +636,11 @@ function StatusSelect({ label, value, onChange, disabled }) {
               type="button"
               disabled={disabled}
               onClick={() => !active && onChange(o.v)}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors disabled:opacity-50 ${
-                active ? `${o.active} border` : 'text-ink-500 hover:text-ink-800 border border-transparent'
+              className={`flex-1 inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded text-[11px] font-semibold transition-colors disabled:opacity-50 ${
+                active ? `${o.active} border shadow-sm` : 'text-ink-400 hover:text-ink-600 border border-transparent'
               }`}
             >
-              <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1 ${active ? o.dot : 'bg-ink-300'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full ${active ? o.dot : 'bg-ink-300'}`} />
               {o.v}
             </button>
           );

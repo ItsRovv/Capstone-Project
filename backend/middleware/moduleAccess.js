@@ -22,6 +22,11 @@ const PREFIXES = [
 // open even when the owning module is hidden; writes always need 'edit'.
 const SHARED_READS = new Set(['patients', 'clinic-settings']);
 
+// Follow-up rosters are consumed by both the Monitoring module (midwife) and
+// the Consultation module (staff/doctor), so either module's access unlocks them.
+const FOLLOWUP_MODULES = ['monitoring', 'consultations'];
+const FOLLOWUP_PATHS = new Set(['/monitoring/followups-month', '/monitoring/return-visits']);
+
 const LABELS = {
   'pregnancy-tracking': 'Pregnancy Tracking', transactions: 'Transactions', consultations: 'Consultation',
   admissions: 'Admission and Discharge', monitoring: 'Monitoring', patients: 'Patients',
@@ -68,7 +73,13 @@ async function moduleAccess(req, res, next) {
     const readOnlyMethod = ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     if (readOnlyMethod && SHARED_READS.has(key)) return next();
 
-    const level = mods[key] === 'view' || mods[key] === 'edit' ? mods[key] : 'off';
+    let level;
+    if (FOLLOWUP_PATHS.has(req.path)) {
+      const levels = FOLLOWUP_MODULES.map((k) => mods[k]);
+      level = levels.includes('edit') ? 'edit' : levels.includes('view') ? 'view' : 'off';
+    } else {
+      level = mods[key] === 'view' || mods[key] === 'edit' ? mods[key] : 'off';
+    }
     if (level === 'off') {
       return res.status(403).json({ message: `Your account does not have access to ${LABELS[key]}.` });
     }

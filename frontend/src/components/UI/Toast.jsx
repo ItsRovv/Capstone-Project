@@ -23,7 +23,17 @@ export function ToastProvider({ children }) {
   // portal into it so they appear beside the bell instead of floating top-right.
   const [anchor, setAnchor] = useState(null);
   useEffect(() => {
-    setAnchor(document.getElementById('app-toast-viewport'));
+    const find = () => {
+      const el = document.getElementById('app-toast-viewport');
+      if (el) setAnchor(el);
+      return Boolean(el);
+    };
+    if (find()) return;
+    // The header (and its viewport) mounts after login, so keep watching
+    // until it appears instead of giving up after the first check.
+    const observer = new MutationObserver(() => { if (find()) observer.disconnect(); });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
   }, []);
 
   const push = useCallback((message, tone = 'info', duration = 3500, action = null) => {
@@ -44,14 +54,19 @@ export function ToastProvider({ children }) {
   const toastList = toasts.map((t) => (
     <div
       key={t.id}
-      className={`pointer-events-auto min-w-[260px] max-w-sm flex items-start gap-3 px-4 py-3 rounded-xl border shadow-card animate-slide-up ${tones[t.tone]}`}
+      className={`pointer-events-auto w-auto min-w-[180px] max-w-[calc(100vw-6rem)] sm:min-w-[220px] sm:max-w-xs flex items-center gap-2.5 pl-3 pr-3.5 py-2 rounded-lg border shadow-lg backdrop-blur-sm animate-slide-up ${tones[t.tone]}`}
       role="status"
     >
-      <span className="w-5 h-5 inline-flex items-center justify-center rounded-full bg-white/70 text-xs font-bold flex-shrink-0">
+      <span className={`w-[18px] h-[18px] inline-flex items-center justify-center rounded-full text-[10px] font-bold flex-shrink-0 ${
+        t.tone === 'success' ? 'bg-emerald-500 text-white'
+        : t.tone === 'error' ? 'bg-red-500 text-white'
+        : t.tone === 'warning' ? 'bg-amber-500 text-white'
+        : 'bg-sky-500 text-white'
+      }`}>
         {icons[t.tone]}
       </span>
-      <div className="min-w-0">
-        <p className="text-sm font-medium leading-snug">{t.message}</p>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium leading-snug">{t.message}</p>
         {t.action && (
           <button
             type="button"
@@ -59,7 +74,7 @@ export function ToastProvider({ children }) {
               setToasts((x) => x.filter((y) => y.id !== t.id));
               t.action.onClick?.();
             }}
-            className="mt-1 text-xs font-bold underline underline-offset-2 hover:opacity-80"
+            className="mt-0.5 text-[11px] font-bold underline underline-offset-2 hover:opacity-80"
           >
             {t.action.label}
           </button>

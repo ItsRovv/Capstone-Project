@@ -85,7 +85,7 @@ router.get('/return-visits', requireStaffOrMidwifeRead, async (req, res) => {
   try {
     const ahead = days(req.query.days, 30);
     const back = days(req.query.pastDays, 30);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     const dayMs = 86400000;
 
     // Latest consultation per patient (any type) — last visit + visit type.
@@ -186,7 +186,7 @@ router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
   try {
     const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : null;
     if (!month) return res.status(400).json({ message: 'month must be in YYYY-MM format' });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     const [my, mm] = month.split('-').map(Number);
     const monthStart = `${month}-01`;
     const monthEnd = mm === 12 ? `${my + 1}-01-01` : `${my}-${String(mm + 1).padStart(2, '0')}-01`;
@@ -196,11 +196,9 @@ router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
     const [consultRows] = await db.execute(
       `SELECT c.id, c.patient_id, c.visit_date, c.consultation_type, c.next_visit, c.prenatal_data,
               pa.first_name, pa.last_name,
-              EXISTS (
-                SELECT 1 FROM consultations c2
-                WHERE c2.patient_id = c.patient_id AND c2.id <> c.id
-                  AND c2.visit_date >= c.visit_date
-              ) AS returned,
+              (SELECT MIN(c2.visit_date) FROM consultations c2
+               WHERE c2.patient_id = c.patient_id AND c2.id <> c.id
+                 AND c2.visit_date >= c.visit_date) AS returned_date,
               preg.trimester, preg.weeks
        FROM consultations c
        JOIN patients pa ON pa.id = c.patient_id
@@ -232,7 +230,8 @@ router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
           last_name: r.last_name,
           due_kind: r.consultation_type || 'normal',
           due_date: due,
-          returned: Boolean(r.returned),
+          returned: Boolean(r.returned_date),
+          returned_date: r.returned_date ? ymd(r.returned_date) : null,
           trimester: r.trimester || null,
           weeks: r.weeks ?? null
         });
@@ -242,7 +241,7 @@ router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
     // Postpartum discharge follow-ups (due_at is a plain timestamp).
     const [followups] = await db.execute(
       `SELECT pa.id AS patient_id, pa.first_name, pa.last_name,
-              f.due_at::date AS due_date, (f.done_at IS NOT NULL) AS returned
+              f.due_at::date AS due_date, f.done_at::date AS returned_date
        FROM postpartum_followups f
        JOIN admissions a ON a.id = f.admission_id
        JOIN patients pa ON pa.id = a.patient_id
@@ -258,7 +257,8 @@ router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
         last_name: r.last_name,
         due_kind: 'postnatal',
         due_date: ymd(r.due_date),
-        returned: Boolean(r.returned),
+        returned: Boolean(r.returned_date),
+        returned_date: r.returned_date ? ymd(r.returned_date) : null,
         trimester: null,
         weeks: null
       }))
@@ -274,9 +274,9 @@ router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-// Administrator-only charting activity: shows every midwife note, who wrote it,
-// when, and which patient/admission it belongs to.
-router.get('/charting-activity', requireRole('admin'), async (req, res) => {
+// Charting activity: shows every midwife note, who wrote it, when, and which
+// patient/admission it belongs to. Visible to admin and doctor.
+router.get('/charting-activity', requireRole('admin', 'doctor'), async (req, res) => {
   try {
     const { from, to } = req.query;
     const rows = await Admission.chartingActivity({ from, to });

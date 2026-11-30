@@ -10,6 +10,7 @@ import { useToast } from '../components/UI/Toast';
 import { clinicService } from '../services/admissionService';
 import { apiError } from '../services/api';
 import { useClinicOptions } from '../lib/admission';
+import { useDraftState } from '../hooks/useFormDraft';
 
 const LISTS = [
   { group: 'item', title: 'Items used during admission', help: 'Medicines, supplies and fees that staff can tap when recording what was used.', price: true, category: true, usage: true },
@@ -82,7 +83,7 @@ function OptionRow({ option, list, onSaved }) {
 function AddRow({ list, onAdded }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ label: '', price: '', category: '', unit: 'pc', charged: true });
+  const [form, setForm, draft] = useDraftState(`settings:add:${list.group}`, { label: '', price: '', category: '', unit: 'pc', charged: true });
   const [busy, setBusy] = useState(false);
 
   async function submit(e) {
@@ -97,7 +98,7 @@ function AddRow({ list, onAdded }) {
         ...(list.usage ? { unit: form.unit, charged: form.charged } : {})
       });
       toast.success('Added');
-      setForm({ label: '', price: '', category: '', unit: 'pc', charged: true });
+      draft.reset();
       setOpen(false);
       await onAdded();
     } catch (err) {
@@ -144,7 +145,7 @@ function AddRow({ list, onAdded }) {
 function RulesCard({ settings, onSaved }) {
   const toast = useToast();
   const days = String(settings.followup_offsets_hours || '').split(',').map((h) => Number(h) / 24).filter((d) => Number.isFinite(d) && d > 0).join(', ');
-  const [form, setForm] = useState({
+  const [form, setForm] = useDraftState('settings:rules', {
     min_stay_hours: settings.min_stay_hours || '24', days, require_consent: settings.require_consent !== 'false',
     ward_name: settings.ward_name || 'Ward', ward_beds: settings.ward_beds || '3', bed_price: settings.bed_price_per_night ?? ''
   });
@@ -210,8 +211,15 @@ export function ClinicSettings() {
   const { onOpenMenu } = useOutletContext();
   const { options, settings, loading, reload } = useClinicOptions();
   const [params] = useSearchParams();
-  const [tab, setTab] = useState(params.get('tab') === 'rules' ? 'rules' : 'lists');
-  const [collapsedSections, setCollapsedSections] = useState({ item: true, vitamin: true, package: true });
+  const [tab, setTab] = useDraftState('settings:tab', params.get('tab') === 'rules' ? 'rules' : 'lists');
+  const [collapsedSections, setCollapsedSections] = useDraftState('settings:collapsed', { item: true, vitamin: true, package: true });
+
+  // An explicit ?tab= link wins over the remembered tab.
+  useEffect(() => {
+    const p = params.get('tab');
+    if (p === 'rules' || p === 'lists') setTab(p);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="h-full flex flex-col">

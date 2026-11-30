@@ -17,6 +17,7 @@ import { queueService } from '../services/queueService';
 import { apiError } from '../services/api';
 import { canRecordClinical, followupState, formatDateTime, formatDay, monthKey, timeAgo, useClinicOptions, useWard } from '../lib/admission';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useDraftState } from '../hooks/useFormDraft';
 
 const TABS = [
   { key: 'now', label: 'Ward' },
@@ -219,7 +220,7 @@ function Stat({ label, value }) {
 function LogbookTab({ labelFor }) {
   const toast = useToast();
   const months = useMemo(() => lastMonths(), []);
-  const [month, setMonth] = useState(months[0].value);
+  const [month, setMonth] = useDraftState('admissions:logbook-month', months[0].value);
   const [rows, setRows] = useState(null);
   const load = useCallback(async (silent = false) => {
     try {

@@ -7,6 +7,7 @@ import { Button } from '../components/UI/Button';
 import { PageLoader } from '../components/UI/Spinner';
 import { Modal } from '../components/UI/Modal';
 import { Icon } from '../components/Icon';
+import { useDraftState } from '../hooks/useFormDraft';
 import { useToast } from '../components/UI/Toast';
 import { patientService } from '../services/patientService';
 import { queueService } from '../services/queueService';
@@ -58,16 +59,16 @@ export function Consultations() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerPatients, setPickerPatients] = useState([]);
   const [pickerLoading, setPickerLoading] = useState(false);
-  const [pickerSearch, setPickerSearch] = useState('');
+  const [pickerSearch, setPickerSearch] = useDraftState('consultations:picker-search', '');
   const [typeTarget, setTypeTarget] = useState(null);
   const [newQueueTarget, setNewQueueTarget] = useState(null);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [followUpRows, setFollowUpRows] = useState([]);
   const [followUpTarget, setFollowUpTarget] = useState(null);
-  const [followupMonth, setFollowupMonth] = useState(() => {
+  const [followupMonth, setFollowupMonth] = useDraftState('consultations:followup-month', (() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+  })());
   const [followupsLoading, setFollowupsLoading] = useState(true);
 
   async function load(silent = false) {

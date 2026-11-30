@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDraftState } from '../../hooks/useFormDraft';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
 import { Input, Select, Textarea } from '../UI/Input';
@@ -36,12 +37,12 @@ const FHR_MAX = 160;
 export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onRefer }) {
   const toast = useToast();
   const [rows, setRows] = useState(null);
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useDraftState(`adm:${admission.id}:labor`, EMPTY);
   const [saving, setSaving] = useState(false);
   const [fhrAlert, setFhrAlert] = useState(null);
   const [alertsHidden, setAlertsHidden] = useState(false);
   const [dismissing, setDismissing] = useState(false);
-  const [dismissReason, setDismissReason] = useState('');
+  const [dismissReason, setDismissReason] = useDraftState(`adm:${admission.id}:labor-dismiss`, '');
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const load = useCallback(async () => {

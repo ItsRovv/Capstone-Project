@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDraftState, clearFormDraft } from '../../hooks/useFormDraft';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
 import { Modal } from '../UI/Modal';
@@ -149,7 +150,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
   const { admission, delivery, items, grandTotal, bed, discharge, followups, referral } = detail;
   const reasons = byGroup.discharge_reason || [];
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useDraftState(`adm:${admission.id}:discharge`, {
     disposition: '',
     // Pre-filled so staff review instead of retyping.
     final_diagnosis: [admission.admitting_diagnosis, delivery ? `${labelFor('delivery_type', delivery.delivery_type) !== '—' ? labelFor('delivery_type', delivery.delivery_type) : 'Delivered'}` : null].filter(Boolean).join('. '),
@@ -160,7 +161,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
   const [needReason, setNeedReason] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [referForm, setReferForm] = useState({ open: false, facility: '', reason: '', transport: '', notes: '' });
+  const [referForm, setReferForm] = useDraftState(`adm:${admission.id}:refer`, { open: false, facility: '', reason: '', transport: '', notes: '' });
   const [referConfirm, setReferConfirm] = useState(false);
   const [doneFor, setDoneFor] = useState(null);
   const [checklist, setChecklist] = useState({
@@ -191,6 +192,8 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
       if (payload.death_at) payload.death_at = fromLocalInput(payload.death_at);
       if (form.disposition !== 'expired') { payload.death_of = null; payload.death_cause = null; payload.death_at = null; }
       const res = await admissionService.discharge(admission.id, payload);
+      clearFormDraft(`adm:${admission.id}:discharge`);
+      clearFormDraft(`adm:${admission.id}:refer`);
       toast.success(res.followups ? `Patient discharged. ${res.followups} follow-up visits were scheduled.` : 'Patient discharged');
       setConfirmOpen(false);
       setNeedReason('');
@@ -213,6 +216,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
     try {
       const payload = Object.fromEntries(Object.entries(referForm).filter(([k]) => k !== 'open').map(([k, v]) => [k, v.trim() === '' ? null : v.trim()]));
       await admissionService.refer(admission.id, payload);
+      clearFormDraft(`adm:${admission.id}:refer`);
       toast.success('Patient referred');
       setReferConfirm(false);
       await onChanged();

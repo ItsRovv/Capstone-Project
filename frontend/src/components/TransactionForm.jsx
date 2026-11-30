@@ -4,6 +4,7 @@ import { Textarea, Select } from './UI/Input';
 import { PHILHEALTH_PACKAGES } from '../constants/philhealthPackages';
 import { VITAMINS } from '../constants/vitamins';
 import { clinicService } from '../services/admissionService';
+import { readFormDraft, writeFormDraft, clearFormDraft } from '../hooks/useFormDraft';
 
 function formatCurrency(n) {
   return `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -19,28 +20,47 @@ export function TransactionForm({
   onCancel,
   submitting
 }) {
-  const [consultationId, setConsultationId] = useState(initial?.consultation_id || '');
-  const [admissionId, setAdmissionId] = useState(initial?.admission_id || '');
+  const draftKey = initial?.id ? null : `tx:${patientId || 'new'}:${mode}`;
+  const savedDraft = draftKey ? readFormDraft(draftKey) : null;
+
+  const [consultationId, setConsultationId] = useState(initial?.consultation_id || savedDraft?.consultationId || '');
+  const [admissionId, setAdmissionId] = useState(initial?.admission_id || savedDraft?.admissionId || '');
   const [selectedCodes, setSelectedCodes] = useState(
-    () => new Set((initial?.packages || []).map((p) => p.code))
+    () => new Set((initial?.packages || savedDraft?.selectedCodes || []).map((p) => (typeof p === 'string' ? p : p.code)))
   );
-  const [recommendations, setRecommendations] = useState(initial?.recommendations || '');
+  const [recommendations, setRecommendations] = useState(initial?.recommendations ?? savedDraft?.recommendations ?? '');
 
   // Vitamins: selected predefined + custom entries (with quantity)
   const initialVitamins = (initial?.vitamins || []);
   const [vitaminLines, setVitaminLines] = useState(() => {
     const map = new Map();
-    for (const v of initialVitamins) {
+    const source = initialVitamins.length ? initialVitamins : (savedDraft?.vitaminLines || []);
+    for (const v of source) {
       map.set(v.id, { ...v, quantity: Number(v.quantity || 1) });
     }
     return map;
   });
   const [customVitamins, setCustomVitamins] = useState(() =>
-    initialVitamins.filter((v) => v.custom).map((v) => ({ ...v, quantity: Number(v.quantity || 1) }))
+    (initialVitamins.length ? initialVitamins.filter((v) => v.custom) : (savedDraft?.customVitamins || [])).map((v) => ({ ...v, quantity: Number(v.quantity || 1) }))
   );
   // New custom vitamin draft
-  const [customName, setCustomName] = useState('');
-  const [customPrice, setCustomPrice] = useState('');
+  const [customName, setCustomName] = useState(savedDraft?.customName || '');
+  const [customPrice, setCustomPrice] = useState(savedDraft?.customPrice || '');
+
+  // Persist the in-progress transaction so a reload doesn't lose it.
+  useEffect(() => {
+    if (!draftKey) return;
+    writeFormDraft(draftKey, {
+      consultationId,
+      admissionId,
+      selectedCodes: [...selectedCodes],
+      recommendations,
+      vitaminLines: [...vitaminLines.values()],
+      customVitamins,
+      customName,
+      customPrice
+    });
+  }, [draftKey, consultationId, admissionId, selectedCodes, recommendations, vitaminLines, customVitamins, customName, customPrice]);
 
   // Vitamin and PhilHealth lists are managed in Clinic Settings; the constants
   // stay as a fallback so the form still works if the lists can't be loaded.
@@ -141,13 +161,13 @@ export function TransactionForm({
     [consultations, consultationId]
   );
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const allVitamins = [
       ...selectedVitamins.map((v) => ({ id: v.id, label: v.label, price: v.price, quantity: v.quantity, custom: false, ...(v.charged !== undefined && { charged: v.charged }), ...(v.no_price !== undefined && { no_price: v.no_price }) })),
       ...customVitamins.map((v) => ({ id: v.id, label: v.label, price: v.price, quantity: v.quantity, custom: true, ...(v.charged !== undefined && { charged: v.charged }), ...(v.no_price !== undefined && { no_price: v.no_price }) }))
     ];
-    onSubmit({
+    const payload = {
       patient_id: patientId,
       consultation_id: mode === 'admission' ? null : consultationId || null,
       admission_id: mode === 'admission' ? admissionId || null : null,
@@ -156,7 +176,13 @@ export function TransactionForm({
       recommendations: recommendations || null,
       total_amount: total,
       philhealth_total: philhealthTotal
-    });
+    };
+    try {
+      await onSubmit(payload);
+      clearFormDraft(draftKey);
+    } catch {
+      // Parent already surfaced the error; keep the draft for retry.
+    }
   }
 
   return (

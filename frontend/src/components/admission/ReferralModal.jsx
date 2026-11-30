@@ -5,16 +5,23 @@ import { Input, Textarea } from '../UI/Input';
 import { useToast } from '../UI/Toast';
 import { admissionService } from '../../services/admissionService';
 import { apiError } from '../../services/api';
+import { useDraftState, readFormDraft } from '../../hooks/useFormDraft';
 
 // One referral form for every step. "context" prefills the reason with what triggered it
 // (a warning sign, a red reading) so staff do not retype it.
 export function ReferralModal({ open, onClose, admission, context = '', riskLabels = [], onReferred }) {
   const toast = useToast();
-  const [form, setForm] = useState({ facility: '', reason: '', transport: '', notes: '' });
+  const draftKey = `adm:${admission.id}:refermodal`;
+  const [form, setForm, draft] = useDraftState(draftKey, { facility: '', reason: '', transport: '', notes: '' });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    const saved = readFormDraft(draftKey);
+    if (saved) {
+      setForm(saved);
+      return;
+    }
     const reason = [context, riskLabels.length ? `Risk flags: ${riskLabels.join(', ')}` : ''].filter(Boolean).join('. ');
     setForm({ facility: '', reason, transport: '', notes: '' });
   }, [open, context, riskLabels.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -26,6 +33,7 @@ export function ReferralModal({ open, onClose, admission, context = '', riskLabe
     try {
       const payload = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim() === '' ? null : v.trim()]));
       await admissionService.refer(admission.id, payload);
+      draft.clear();
       toast.success('Patient referred');
       onClose();
       await onReferred?.();

@@ -22,6 +22,7 @@ export const admissionService = {
   vitals: (id) => api.get(`/admissions/${id}/vitals`).then(data),
   addVitals: (id, payload) => api.post(`/admissions/${id}/vitals`, payload).then(data),
   notes: (id) => api.get(`/admissions/${id}/notes`).then(data),
+  charting: (id) => api.get(`/admissions/${id}/charting`).then(data),
   addNote: (id, description) => api.post(`/admissions/${id}/notes`, { description }).then(data),
   correctNote: (id, noteId, description, reason) => api.put(`/admissions/${id}/notes/${noteId}`, { description, reason }).then(data),
   voidItem: (id, itemId, reason) => api.post(`/admissions/${id}/items/${itemId}/void`, { reason }).then(data),

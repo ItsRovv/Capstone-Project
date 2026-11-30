@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useDraftState } from '../../hooks/useFormDraft';
 import { Link } from 'react-router-dom';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
@@ -60,11 +61,11 @@ export function StepItems({
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
-  const [custom, setCustom] = useState({ open: false, label: '', unit_price: '', unit: 'pc', quantity: '1' });
+  const [custom, setCustom] = useDraftState(`adm:${admission.id}:item-custom`, { open: false, label: '', unit_price: '', unit: 'pc', quantity: '1' });
   const [sent, setSent] = useState(null);
   const [savingPackages, setSavingPackages] = useState(false);
-  const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('all');
+  const [query, setQuery] = useDraftState(`adm:${admission.id}:items-query`, '');
+  const [category, setCategory] = useDraftState(`adm:${admission.id}:items-category`, 'all');
   const [staged, setStaged] = useState([]);
   const [reasonFor, setReasonFor] = useState(null);
   const [correcting, setCorrecting] = useState(null);

@@ -13,6 +13,7 @@ import { consultationService } from '../services/consultationService';
 import { admissionService } from '../services/admissionService';
 import { StatusChip } from '../components/admission/StatusChip';
 import { followupState, formatDay, timeAgo, useWard } from '../lib/admission';
+import { useDraftState } from '../hooks/useFormDraft';
 import { reportService } from '../services/reportService';
 import { monitoringService } from '../services/monitoringService';
 import { consultationTransactionService } from '../services/consultationTransactionService';
@@ -85,7 +86,7 @@ export function Dashboard() {
   const [loading, setLoading] = useState(true);
   const carouselRef = useRef(null);
 
-  const [reportModal, setReportModal] = useState({ open: false, date: todayISO() });
+  const [reportModal, setReportModal] = useDraftState('dashboard:report-modal', { open: false, date: todayISO() }, (m) => ({ ...m, open: false }));
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState(null);
   const [quickDischargeOpen, setQuickDischargeOpen] = useState(false);

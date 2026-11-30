@@ -18,6 +18,7 @@ import { PatientRecordCard } from '../components/admission/PatientRecordCard';
 import { PrintSummary } from '../components/admission/PrintSummary';
 import { HistoryCard } from '../components/admission/HistoryCard';
 import { MedicationsCard } from '../components/admission/MedicationsCard';
+import { ChartingHistoryCard } from '../components/admission/ChartingHistory';
 import { RiskHeader } from '../components/admission/RiskHeader';
 import { RiskAlert } from '../components/admission/RiskAlert';
 import { ReferralModal } from '../components/admission/ReferralModal';
@@ -25,23 +26,23 @@ import { admissionService } from '../services/admissionService';
 import { apiError } from '../services/api';
 import { canRecordClinical, formatDateTime, referralLevelFlags, timeAgo, useClinicOptions, useWard } from '../lib/admission';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { readFormDraft, clearFormDraft, writeFormDraft } from '../hooks/useFormDraft';
 
 const STEPS = [
   { key: 'admission', label: 'Admit' },
-  { key: 'notes', label: 'Notes' },
-  { key: 'vitals', label: 'Vitals' },
-  { key: 'labor', label: 'Labor' },
+  { key: 'midwife-notes', label: "Midwife's notes" },
   { key: 'delivery', label: 'Delivery' },
   { key: 'baby', label: 'Baby' },
-  { key: 'items', label: 'Items' },
   { key: 'discharge', label: 'Discharge' }
 ];
+// The four charting steps were merged into one; old links still land correctly.
+const LEGACY_STEP = { notes: 'midwife-notes', vitals: 'midwife-notes', labor: 'midwife-notes', items: 'midwife-notes' };
 
 function firstStep(detail) {
   const { status } = detail.admission;
   if (status === 'discharged' || status === 'referred') return 'discharge';
-  if (status === 'in_labor') return 'labor';
-  if (status === 'delivered') return detail.delivery?.newborns?.length ? 'items' : 'baby';
+  if (status === 'in_labor') return 'midwife-notes';
+  if (status === 'delivered') return detail.delivery?.newborns?.length ? 'midwife-notes' : 'baby';
   return 'admission';
 }
 
@@ -58,7 +59,8 @@ export function AdmissionDetail() {
   const [detail, setDetail] = useState(null);
   const [missing, setMissing] = useState(false);
   const [step, setStep] = useState(null);
-  const [form, setForm] = useState(emptyAdmissionForm);
+  const formDraftKey = `admission:${id}:form`;
+  const [form, setForm] = useState(() => readFormDraft(formDraftKey) ?? emptyAdmissionForm);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState('');
   const [refer, setRefer] = useState({ open: false, context: '' });
@@ -74,11 +76,12 @@ export function AdmissionDetail() {
       const d = await admissionService.get(id);
       setDetail(d);
       if (resetForms || first) {
-        setForm(admissionToForm(d.admission));
+        // A saved draft (unsaved edits) wins over the server snapshot.
+        setForm(readFormDraft(formDraftKey) ?? admissionToForm(d.admission));
         setDraft(deliveryToDraft(d.delivery));
       }
       if (first) {
-        const wanted = searchParams.get('step');
+        const wanted = LEGACY_STEP[searchParams.get('step')] || searchParams.get('step');
         setStep(STEPS.some((s) => s.key === wanted) ? wanted : firstStep(d));
       }
     } catch (err) {
@@ -92,6 +95,14 @@ export function AdmissionDetail() {
 
   // Silent background refresh — stays live without touching unsaved form edits.
   useAutoRefresh(() => load({ silent: true }), 3000);
+
+  // Persist edits only after the stay has loaded — before that the form is
+  // just the empty placeholder and must not shadow the real draft/server data.
+  // Must stay above the early returns below (rules of hooks).
+  useEffect(() => {
+    if (!detail) return;
+    writeFormDraft(formDraftKey, form);
+  }, [detail, form, formDraftKey]);
 
   if (missing) {
     return (
@@ -136,26 +147,23 @@ export function AdmissionDetail() {
   const babies = delivery?.newborns?.length || 0;
   const done = {
     admission: Boolean(admission.chief_complaint) && (admission.consent_signed || detail.record === null),
-    notes: progress.notes > 0 || !['in_labor', 'delivered', 'discharged'].includes(admission.status),
-    vitals: progress.completeVitals > 0,
-    labor: progress.labor > 0 || admission.status === 'referred',
-    delivery: Boolean(delivery),
-    baby: babies > 0 && delivery.newborns.every((b) => b.birth_status === 'stillbirth' || b.sex),
-    items: items.some((it) => !it.voided_at),
+    'midwife-notes': !['in_labor', 'delivered', 'discharged'].includes(admission.status) ||
+      progress.notes > 0 || progress.completeVitals > 0 || progress.labor > 0 ||
+      admission.status === 'referred' || items.some((it) => !it.voided_at),
     discharge: ['discharged', 'referred'].includes(admission.status)
   };
   const warn = {
     admission: !admission.consent_signed || Boolean(referralLevelFlags(admission.risk_flags).length && !admission.risk_ack_reason),
-    vitals: false,
-    items: Boolean(detail.totalStatus?.incomplete),
+    'midwife-notes': Boolean(detail.totalStatus?.incomplete),
     discharge: Boolean(referralLevelFlags(admission.risk_flags).length && !admission.risk_ack_reason)
   };
 
-  async function run(name, fn, successMessage) {
+  async function run(name, fn, successMessage, draftKeyToClear) {
     setSaving(name);
     try {
       const res = await fn();
       if (successMessage) toast.success(successMessage);
+      if (draftKeyToClear) clearFormDraft(draftKeyToClear);
       await load({ resetForms: true });
       return res;
     } catch (err) {
@@ -167,7 +175,7 @@ export function AdmissionDetail() {
   }
 
   const saveAdmission = async () => {
-    const res = await run('admission', () => admissionService.update(id, formToPayload(form)), 'Admission details saved');
+    const res = await run('admission', () => admissionService.update(id, formToPayload(form)), 'Admission details saved', formDraftKey);
     reloadWard();
     return res;
   };
@@ -273,21 +281,37 @@ export function AdmissionDetail() {
               )}
             </Card>
           )}
-          {step === 'notes' && (canRecord ? (
-            <StepNotes admission={admission} canEdit={canEdit} isAdmin={isAdmin} userName={user?.name} />
-          ) : (
-            <Card><p className="text-sm text-ink-600">Midwives' notes are clinical records. Midwives, nurses and doctors can read and write them.</p></Card>
-          ))}
-          {step === 'vitals' && (canRecord ? (
-            <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} />
-          ) : (
-            <Card><p className="text-sm text-ink-600">Vital signs are clinical records. Midwives, nurses and doctors can read and write them.</p></Card>
-          ))}
-          {step === 'labor' && (canRecord ? (
-            <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer} />
-          ) : (
-            <Card><p className="text-sm text-ink-600">The labor chart is a clinical record. Midwives, nurses and doctors can read and write it.</p></Card>
-          ))}
+          {step === 'midwife-notes' && (
+            <div className="space-y-6">
+              {canRecord ? (
+                <>
+                  <section>
+                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Notes</h3>
+                    <StepNotes admission={admission} canEdit={canEdit} isAdmin={isAdmin} userName={user?.name} hideLog />
+                  </section>
+                  <section>
+                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
+                    <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} />
+                  </section>
+                  <section>
+                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart</h3>
+                    <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer} />
+                  </section>
+                </>
+              ) : (
+                <Card><p className="text-sm text-ink-600">Notes, vital signs and the labor chart are clinical records. Midwives, nurses and doctors can read and write them.</p></Card>
+              )}
+              <section>
+                <h3 className="text-sm font-semibold text-ink-700 mb-2">Items used</h3>
+                <StepItems
+                  admission={admission} items={items} itemsTotal={detail.itemsTotal} totalStatus={detail.totalStatus} babyCount={delivery?.newborns?.length || 0} bed={detail.bed} grandTotal={detail.grandTotal} packages={detail.packages} philhealthTotal={detail.philhealthTotal} byGroup={byGroup}
+                  canEdit={canEditItems} onChanged={() => load()}
+                />
+                {canRecord && <MedicationsCard admission={admission} canEdit={canEdit} />}
+              </section>
+              <ChartingHistoryCard admissionId={admission.id} isAdmin={isAdmin} refreshKey={detail} />
+            </div>
+          )}
           {step === 'delivery' && (
             <StepDelivery
               draft={draft} setDraft={setDraft} byGroup={byGroup}
@@ -297,13 +321,6 @@ export function AdmissionDetail() {
           {step === 'baby' && (
             <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} />
           )}
-          {step === 'items' && (
-            <StepItems
-              admission={admission} items={items} itemsTotal={detail.itemsTotal} totalStatus={detail.totalStatus} babyCount={delivery?.newborns?.length || 0} bed={detail.bed} grandTotal={detail.grandTotal} packages={detail.packages} philhealthTotal={detail.philhealthTotal} byGroup={byGroup}
-              canEdit={canEditItems} onChanged={() => load()}
-            />
-          )}
-          {step === 'items' && canRecord && <MedicationsCard admission={admission} canEdit={canEdit} />}
           {step === 'discharge' && (
             <StepDischarge
               detail={detail} byGroup={byGroup} labelFor={labelFor} canEdit={canEdit} isAdmin={isAdmin}

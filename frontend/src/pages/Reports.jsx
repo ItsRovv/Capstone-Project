@@ -9,6 +9,7 @@ import { EmptyState } from '../components/UI/EmptyState';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
 import { Input } from '../components/UI/Input';
+import { useDraftState } from '../hooks/useFormDraft';
 import { reportService } from '../services/reportService';
 import { apiError } from '../services/api';
 import { ReportDocument } from '../components/ReportDocument';
@@ -54,18 +55,18 @@ export function Reports() {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [modal, setModal] = useState({
+  const [modal, setModal] = useDraftState('reports:generate', {
     open: false,
     date: todayISO(),
     type: 'daily',
     startDate: todayISO(),
     endDate: todayISO(),
     trimester: '1'
-  });
+  }, (m) => ({ ...m, open: false }));
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState(null);
   const [viewing, setViewing] = useState(null);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useDraftState('reports:filter', 'all');
 
   async function load(silent = false) {
     if (!silent) setLoading(true);

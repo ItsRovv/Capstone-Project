@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDraftState } from '../../hooks/useFormDraft';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
 import { Input, Select } from '../UI/Input';
@@ -43,7 +44,7 @@ function Cell({ value, points = 0, children }) {
 export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
   const toast = useToast();
   const [rows, setRows] = useState(null);
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useDraftState(`adm:${admission.id}:vitals`, EMPTY);
   const [saving, setSaving] = useState(false);
   const [alertReasons, setAlertReasons] = useState([]);
   const [babyBeat, setBabyBeat] = useState(null);

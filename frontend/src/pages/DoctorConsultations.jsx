@@ -6,6 +6,7 @@ import { Button } from '../components/UI/Button';
 import { PageLoader } from '../components/UI/Spinner';
 import { Modal } from '../components/UI/Modal';
 import { useToast } from '../components/UI/Toast';
+import { useDraftState } from '../hooks/useFormDraft';
 import { queueService } from '../services/queueService';
 import { consultationService } from '../services/consultationService';
 import { consultationTransactionService } from '../services/consultationTransactionService';
@@ -186,14 +187,14 @@ export function DoctorConsultations() {
   const [patientMap, setPatientMap] = useState({});
   const [pregnancyContext, setPregnancyContext] = useState(null);
   const [serveConfirm, setServeConfirm] = useState({ open: false, queueId: null });
-  const [consultationType, setConsultationType] = useState('normal');
+  const [consultationType, setConsultationType] = useDraftState('doctor:consultation-type', 'normal');
   const [editing, setEditing] = useState(null);
   const [activeAdmission, setActiveAdmission] = useState(null);
   const [followUpRows, setFollowUpRows] = useState([]);
-  const [followUpMonth, setFollowUpMonth] = useState(() => {
+  const [followUpMonth, setFollowUpMonth] = useDraftState('doctor:followup-month', (() => {
     const n = new Date();
     return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
-  });
+  })());
 
   const currentServing = queue.find((q) => q.status === 'serving') || null;
 
@@ -355,6 +356,7 @@ export function DoctorConsultations() {
       load();
     } catch (err) {
       toast.error(apiError(err, 'Could not finish consultation'));
+      throw err;
     } finally {
       setSubmitting(false);
     }
@@ -384,6 +386,7 @@ export function DoctorConsultations() {
       load();
     } catch (err) {
       toast.error(apiError(err, 'Could not update consultation'));
+      throw err;
     } finally {
       setSubmitting(false);
     }

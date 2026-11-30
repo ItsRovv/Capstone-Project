@@ -16,6 +16,7 @@ import { Select } from '../components/UI/Input';
 import { TransactionForm } from '../components/TransactionForm';
 import { apiError } from '../services/api';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useDraftState } from '../hooks/useFormDraft';
 
 function formatDateTime(d) {
   if (!d) return '—';
@@ -57,8 +58,8 @@ export function ConsultationTransactions() {
   const [grouped, setGrouped] = useState([]);
   const [loading, setLoading] = useState(true);
   const [allPatients, setAllPatients] = useState([]);
-  const [patientSearch, setPatientSearch] = useState('');
-  const [ctype, setCtype] = useState('all');
+  const [patientSearch, setPatientSearch] = useDraftState('transactions:patient-search', '');
+  const [ctype, setCtype] = useDraftState('transactions:ctype', 'all');
   const emptyModal = { open: false, patientId: null, patientName: '', consultations: [], admissions: [], mode: null };
   const [addModal, setAddModal] = useState(emptyModal);
   const [submitting, setSubmitting] = useState(false);
@@ -139,6 +140,7 @@ export function ConsultationTransactions() {
       load();
     } catch (err) {
       toast.error(apiError(err, 'Could not save transaction'));
+      throw err;
     } finally {
       setSubmitting(false);
     }

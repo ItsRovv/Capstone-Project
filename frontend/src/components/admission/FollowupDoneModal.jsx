@@ -7,19 +7,24 @@ import { admissionService } from '../../services/admissionService';
 import { queueService } from '../../services/queueService';
 import { apiError } from '../../services/api';
 import { formatDay } from '../../lib/admission';
+import { useDraftState, readFormDraft } from '../../hooks/useFormDraft';
 
 // Marks a postpartum follow-up visit as done, with an optional short note.
 export function FollowupDoneModal({ followup, patientName, onClose, onDone }) {
   const toast = useToast();
-  const [notes, setNotes] = useState('');
+  const draftKey = followup?.id ? `followupdone:${followup.id}` : null;
+  const [notes, setNotes, draft] = useDraftState(draftKey, '');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { setNotes(''); }, [followup?.id]);
+  useEffect(() => {
+    setNotes(draftKey ? (readFormDraft(draftKey) ?? '') : '');
+  }, [followup?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit() {
     setSaving(true);
     try {
       await admissionService.completeFollowup(followup.id, notes.trim() || null);
+      draft.clear();
       try {
         const q = await queueService.add(followup.patient_id, 'postnatal');
         toast.success(`Follow-up recorded — queued for postnatal consultation #${String(q.queue_number).padStart(2, '0')}`);

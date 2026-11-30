@@ -572,6 +572,15 @@ router.get('/:id/notes', requireClinical, loadAdmission(), async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
+// The stay's charting log: notes, vitals, labor chart entries and items used,
+// newest first — the per-admission version of Monitoring's Midwife's notes feed.
+router.get('/:id/charting', requireClinical, loadAdmission(), async (req, res) => {
+  try {
+    const rows = await Admission.chartingFeed({ admissionId: Number(req.params.id), limit: 500 });
+    res.json(rows.map((r) => ({ ...r, initials: svc.initialsOf(r.author_name), shift: svc.shiftOf(r.at) })));
+  } catch (err) { routeError(res, err); }
+});
+
 router.post('/:id/notes', requireClinicalSigner, loadAdmission(), async (req, res) => {
   try {
     const { error, value } = validateMidwifeNote(req.body);

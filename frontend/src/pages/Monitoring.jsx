@@ -8,16 +8,18 @@ import { Modal } from '../components/UI/Modal';
 import { PageLoader } from '../components/UI/Spinner';
 import { useToast } from '../components/UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
+import { useDraftState } from '../hooks/useFormDraft';
 import { admissionService } from '../services/admissionService';
 import api, { apiError } from '../services/api';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { KIND_META, feedSummary, EntryDetails } from '../components/admission/ChartingHistory';
 
 const TABS = [
   // Midwives can't open the consultation module, so the monthly follow-up
   // roster stays here for them; staff see it inside the consultation module.
   { key: 'followups-month', label: 'Follow-ups', midwife: true, midwifeOnly: true, month: true, help: 'Every recorded return visit due this month — normal, prenatal, and postnatal — marked returned, scheduled, or missed.', unit: '', fallback: null },
   { key: 'expected-deliveries', label: 'Expected deliveries in JLMC', help: 'Patients due soon or overdue who plan to deliver at JLMC, from the tracking form and patient profiles.', unit: 'days ahead', fallback: 30 },
-  { key: 'charting-activity', label: 'Charting activity', help: 'Midwife notes across all admissions, with author and timestamp.', unit: '', fallback: null }
+  { key: 'charting-activity', label: "Midwife's notes", help: "Everything the midwives charted — notes, vitals, labor chart, and items used — across all admissions, with author and timestamp.", unit: '', fallback: null }
 ];
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -75,15 +77,15 @@ export function Monitoring() {
     [isAdmin, isDoctor, isMidwife]
   );
 
-  const [tab, setTab] = useState(() => visibleTabs.find((t) => t.key === searchParams.get('tab')) || visibleTabs[0]);
+  const [tab, setTab] = useDraftState('monitoring:tab', visibleTabs.find((t) => t.key === searchParams.get('tab')) || visibleTabs[0]);
   useEffect(() => {
     if (!visibleTabs.some((t) => t.key === tab.key)) setTab(visibleTabs[0]);
   }, [visibleTabs, tab.key]);
-  const [days, setDays] = useState(30);
-  const [mode, setMode] = useState('month'); // day | week | month
-  const [dayValue, setDayValue] = useState(toIso());
-  const [weekValue, setWeekValue] = useState(toIso());
-  const [monthValue, setMonthValue] = useState(lastMonths()[0].value);
+  const [days, setDays] = useDraftState('monitoring:days', 30);
+  const [mode, setMode] = useDraftState('monitoring:mode', 'month'); // day | week | month
+  const [dayValue, setDayValue] = useDraftState('monitoring:day', toIso());
+  const [weekValue, setWeekValue] = useDraftState('monitoring:week', toIso());
+  const [monthValue, setMonthValue] = useDraftState('monitoring:month', lastMonths()[0].value);
   const [rows, setRows] = useState(null);
   const [viewing, setViewing] = useState(null);
 
@@ -186,25 +188,33 @@ export function Monitoring() {
                     <thead className="bg-ink-50 text-ink-600 text-xs uppercase tracking-wider">
                       <tr>
                         <th className="text-left px-4 py-2.5">Date / Time</th>
+                        <th className="text-left px-4 py-2.5">Type</th>
                         <th className="text-left px-4 py-2.5">Patient</th>
                         <th className="text-left px-4 py-2.5">Author</th>
-                        <th className="text-left px-4 py-2.5">Note</th>
+                        <th className="text-left px-4 py-2.5">Details</th>
                         <th className="text-right px-4 py-2.5 w-16"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-ink-100">
                       {rows.map((r) => (
-                        <tr key={r.id}>
-                          <td className="px-4 py-2.5 whitespace-nowrap">{dt(r.noted_at)}</td>
+                        <tr key={`${r.kind}-${r.id}`}>
+                          <td className="px-4 py-2.5 whitespace-nowrap">{dt(r.at)}</td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${KIND_META[r.kind]?.cls || 'bg-ink-100 text-ink-600'}`}>
+                              {KIND_META[r.kind]?.label || r.kind}
+                            </span>
+                          </td>
                           <td className="px-4 py-2.5">
                             <Link className="font-medium text-primary-700 hover:underline" to={`/patients/${r.patient_id}`}>{r.first_name} {r.last_name}</Link>
-                            <p className="text-xs text-ink-500">Admission #{r.admission_id}</p>
+                            <p className="text-xs text-ink-500">{r.bed_number != null ? `Bed ${r.bed_number}` : `Admission #${r.admission_id}`}</p>
                           </td>
                           <td className="px-4 py-2.5 whitespace-nowrap">{r.author_name || '—'}<p className="text-xs text-ink-500 capitalize">{r.author_role || '—'}</p></td>
-                          <td className="px-4 py-2.5 text-ink-700 max-w-md whitespace-pre-wrap">{r.description || '—'}</td>
+                          <td className="px-4 py-2.5 text-ink-700 max-w-md">
+                            <p className="line-clamp-2 whitespace-pre-wrap">{feedSummary(r)}</p>
+                          </td>
                           <td className="px-4 py-2.5 text-right whitespace-nowrap">
                             <Button variant="secondary" size="sm" onClick={() => setViewing(r)}>
-                              View
+                              View more
                             </Button>
                           </td>
                         </tr>
@@ -289,7 +299,7 @@ export function Monitoring() {
         </div>
       </div>
 
-      <Modal open={!!viewing} onClose={() => setViewing(null)} title="Charting note" size="lg">
+      <Modal open={!!viewing} onClose={() => setViewing(null)} title={viewing ? `${KIND_META[viewing.kind]?.label || 'Charting'} details` : 'Details'} size="lg">
         {viewing && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
@@ -298,27 +308,20 @@ export function Monitoring() {
                 <Link className="font-medium text-primary-700 hover:underline" to={`/patients/${viewing.patient_id}`}>
                   {viewing.first_name} {viewing.last_name}
                 </Link>
-                <p className="text-xs text-ink-500">Admission #{viewing.admission_id}</p>
+                <p className="text-xs text-ink-500">{viewing.bed_number != null ? `Bed ${viewing.bed_number}` : `Admission #${viewing.admission_id}`}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide">Written by</p>
+                <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide">Recorded by</p>
                 <p className="font-medium text-ink-900">{viewing.author_name || '—'}</p>
                 <p className="text-xs text-ink-500 capitalize">{viewing.author_role || '—'}</p>
               </div>
               <div>
                 <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide">Date & time</p>
-                <p className="font-medium text-ink-900">{dt(viewing.noted_at)}</p>
+                <p className="font-medium text-ink-900">{dt(viewing.at)}</p>
               </div>
             </div>
-            <div>
-              <p className="text-xs font-semibold text-ink-500 uppercase tracking-wide mb-1">Note</p>
-              <div className="rounded-lg border border-ink-200 bg-ink-50/50 px-4 py-3 text-sm text-ink-800 whitespace-pre-wrap">
-                {viewing.description || '—'}
-              </div>
-            </div>
-            {viewing.corrected_by && (
-              <p className="text-xs text-ink-500">Corrected by {viewing.corrected_by_name || viewing.corrected_by} {viewing.corrected_at ? `on ${dt(viewing.corrected_at)}` : ''}</p>
-            )}
+
+            <EntryDetails row={viewing} />
           </div>
         )}
       </Modal>

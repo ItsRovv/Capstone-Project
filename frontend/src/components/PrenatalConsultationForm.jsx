@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDraftState } from '../hooks/useFormDraft';
 import { Input, Select, Textarea } from './UI/Input';
 import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
@@ -95,11 +96,15 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
   const { user } = useAuth();
   const providerName = user?.name || '';
 
+  const draftBase = initial?.id ? null : `consult:prenatal:${patientId || 'new'}`;
   const [pregnancy, setPregnancy] = useState(null);
   const [loadingPreg, setLoadingPreg] = useState(true);
-  const [baseline, setBaseline] = useState(blankBaseline);
-  const [historyRows, setHistoryRows] = useState([]);
-  const [visit, setVisit] = useState({ ...blankVisit, provider_name: providerName });
+  const [baseline, setBaseline, baselineDraft] = useDraftState(draftBase && `${draftBase}:baseline`, blankBaseline);
+  const [historyRows, setHistoryRows, historyDraft] = useDraftState(draftBase && `${draftBase}:history`, []);
+  const [visit, setVisit, visitDraft] = useDraftState(
+    draftBase && `${draftBase}:visit`,
+    { ...blankVisit, provider_name: providerName }
+  );
 
   const ongoing = useMemo(() => {
     if (!pregnancy) return null;
@@ -246,7 +251,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           baselineCreated = true;
         }
       }
-      onSubmit({
+      const payload = {
         patient_id: patientId,
         consultation_type: 'prenatal',
         visit_date: visit.visit_date || null,
@@ -259,7 +264,15 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           baseline_created: baselineCreated
         },
         ai_summary_used: false
-      });
+      };
+      try {
+        await onSubmit(payload);
+        baselineDraft.clear();
+        historyDraft.clear();
+        visitDraft.clear();
+      } catch {
+        // Parent already surfaced the error; keep the draft for retry.
+      }
     } catch (err) {
       toast.error('Could not save pregnancy record — check the form and try again.');
     }

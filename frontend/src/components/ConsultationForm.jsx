@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useDraftState } from '../hooks/useFormDraft';
 import { Input, Select, Textarea } from './UI/Input';
 import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
@@ -86,18 +87,25 @@ export function ConsultationForm({
   pregnancyContext
 }) {
   const toast = useToast();
-  const [bulletModes, setBulletModes] = useState({ assessment: 'paragraph', plan: 'paragraph' });
-  const [structured, setStructured] = useState({
-    chiefComplaint: initial?.chief_complaint || '',
-    subjective: initial?.subjective || '',
-    objective: initial?.objective || '',
-    assessment: initial?.assessment || '',
-    plan: initial?.plan || '',
-    diagnosis: initial?.diagnosis || '',
-    prescription: initial?.prescription || '',
-    followUp: initial?.next_visit || '',
-    deliveryLocation: initial?.delivery_location || ''
-  });
+  const draftBase = initial?.id ? null : `consult:normal:${patientId || 'new'}`;
+  const [bulletModes, setBulletModes, bulletDraft] = useDraftState(
+    draftBase && `${draftBase}:bulletModes`,
+    { assessment: 'paragraph', plan: 'paragraph' }
+  );
+  const [structured, setStructured, structuredDraft] = useDraftState(
+    draftBase && `${draftBase}:structured`,
+    {
+      chiefComplaint: initial?.chief_complaint || '',
+      subjective: initial?.subjective || '',
+      objective: initial?.objective || '',
+      assessment: initial?.assessment || '',
+      plan: initial?.plan || '',
+      diagnosis: initial?.diagnosis || '',
+      prescription: initial?.prescription || '',
+      followUp: initial?.next_visit || '',
+      deliveryLocation: initial?.delivery_location || ''
+    }
+  );
 
   const update = (k) => (e) => setStructured((s) => ({ ...s, [k]: e.target.value }));
 
@@ -155,7 +163,7 @@ export function ConsultationForm({
     }
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!patientId && !initial?.id) {
       toast.error('Missing patient');
@@ -175,7 +183,13 @@ export function ConsultationForm({
       next_visit: structured.followUp || null,
       ai_summary_used: false
     };
-    onSubmit(payload);
+    try {
+      await onSubmit(payload);
+      structuredDraft.clear();
+      bulletDraft.clear();
+    } catch {
+      // Parent already surfaced the error; keep the draft for retry.
+    }
   }
 
   // Build pregnancy context hint for the doctor

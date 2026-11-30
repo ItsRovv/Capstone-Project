@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDraftState } from '../../hooks/useFormDraft';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
 import { Modal } from '../UI/Modal';
@@ -15,10 +16,10 @@ const EMPTY = { drug: '', dose: '', route: 'oral' };
 export function MedicationsCard({ admission, canEdit }) {
   const toast = useToast();
   const [rows, setRows] = useState([]);
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useDraftState(`adm:${admission.id}:meds`, EMPTY);
   const [busy, setBusy] = useState(false);
   const [allergy, setAllergy] = useState(null);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useDraftState(`adm:${admission.id}:meds-reason`, '');
 
   const load = useCallback(async () => {
     try {

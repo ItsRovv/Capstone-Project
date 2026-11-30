@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDraftState } from '../../hooks/useFormDraft';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
 import { Textarea } from '../UI/Input';
@@ -17,10 +18,10 @@ const SHIFT_STYLE = {
 
 const timeOf = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-export function StepNotes({ admission, canEdit, isAdmin, userName }) {
+export function StepNotes({ admission, canEdit, isAdmin, userName, hideLog = false }) {
   const toast = useToast();
   const [notes, setNotes] = useState(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraftState(`adm:${admission.id}:notes-text`, '');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(null);
 
@@ -34,7 +35,7 @@ export function StepNotes({ admission, canEdit, isAdmin, userName }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [admission.id]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (!hideLog) load(); }, [load, hideLog]);
 
   async function add() {
     if (!text.trim()) return;
@@ -88,7 +89,7 @@ export function StepNotes({ admission, canEdit, isAdmin, userName }) {
         </div>
       )}
 
-      {!notes ? (
+      {!hideLog && (!notes ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : notes.length === 0 ? (
         <p className="text-sm text-ink-500 py-4 text-center">No notes yet.</p>
@@ -149,8 +150,8 @@ export function StepNotes({ admission, canEdit, isAdmin, userName }) {
             </tbody>
           </table>
         </div>
-      )}
-      <p className="text-xs text-ink-500 mt-3">The Shift column repeats the colour in words, so it still reads in print.</p>
+      ))}
+      {!hideLog && <p className="text-xs text-ink-500 mt-3">The Shift column repeats the colour in words, so it still reads in print.</p>}
     </Card>
   );
 }

@@ -7,6 +7,7 @@ import { Modal } from '../components/UI/Modal';
 import { Spinner, PageLoader } from '../components/UI/Spinner';
 import { EmptyState } from '../components/UI/EmptyState';
 import { Icon } from '../components/Icon';
+import { useDraftState } from '../hooks/useFormDraft';
 import { useToast } from '../components/UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { patientService } from '../services/patientService';
@@ -45,7 +46,7 @@ export function Patients() {
   const [patients, setPatients] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useDraftState('patients:search', '');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -113,6 +114,7 @@ export function Patients() {
       load();
     } catch (err) {
       toast.error(apiError(err, 'Could not add patient'));
+      throw err;
     } finally {
       setSubmitting(false);
     }

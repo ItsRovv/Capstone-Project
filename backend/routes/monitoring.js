@@ -274,12 +274,12 @@ router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-// Charting activity: shows every midwife note, who wrote it, when, and which
-// patient/admission it belongs to. Visible to admin and doctor.
+// Charting activity ("Midwife's notes"): unified feed of notes, vitals, labor
+// chart entries and items used across admissions, with author and timestamp.
 router.get('/charting-activity', requireRole('admin', 'doctor'), async (req, res) => {
   try {
     const { from, to } = req.query;
-    const rows = await Admission.chartingActivity({ from, to });
+    const rows = await Admission.chartingFeed({ from, to });
     res.json({ from, to, rows });
   } catch (err) { routeError(res, err); }
 });

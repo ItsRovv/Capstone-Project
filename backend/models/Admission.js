@@ -447,6 +447,109 @@ class Admission {
     return rows.map((r) => dec(r, NOTE_ENC));
   }
 
+  // Unified charting feed for Monitoring: midwife notes, vitals, labor chart
+  // entries and items used — one timestamped stream with author and patient.
+  static async chartingFeed({ from, to, limit = 200, admissionId } = {}) {
+    const cap = Math.min(Math.max(Number(limit), 1), 500);
+    const rangeWhere = (col, alias) => {
+      const values = [];
+      let w = '';
+      if (from && to) { w = `AND ${col} BETWEEN ? AND ?`; values.push(new Date(from), new Date(to)); }
+      else if (from) { w = `AND ${col} >= ?`; values.push(new Date(from)); }
+      else if (to) { w = `AND ${col} <= ?`; values.push(new Date(to)); }
+      if (admissionId) { w += ` AND ${alias}.admission_id = ?`; values.push(admissionId); }
+      return { w, values };
+    };
+    const joins = (alias, userCol) =>
+      `JOIN admissions a ON a.id = ${alias}.admission_id
+       JOIN patients p ON p.id = a.patient_id
+       LEFT JOIN users u ON u.id = ${alias}.${userCol}`;
+    const patientCols = 'p.id AS patient_id, p.first_name, p.last_name, a.bed_number';
+
+    const [notes, vitals, labor, items] = await Promise.all([
+      (async () => {
+        const r = rangeWhere('n.noted_at', 'n');
+        const [rows] = await db.execute(
+          `SELECT n.id, n.admission_id, n.noted_at AS at, n.description, n.original_description, n.correction_reason,
+                  u.name AS author_name, u.role AS author_role, ${patientCols}
+           FROM midwife_notes n ${joins('n', 'user_id')} ${r.w}
+           ORDER BY n.noted_at DESC LIMIT ?`,
+          [...r.values, cap]
+        );
+        return rows.map((x) => ({ ...dec(x, NOTE_ENC), kind: 'note' }));
+      })(),
+      (async () => {
+        const r = rangeWhere('v.recorded_at', 'v');
+        const [rows] = await db.execute(
+          `SELECT v.id, v.admission_id, v.recorded_at AS at, v.phase,
+                  v.bp_systolic, v.bp_diastolic, v.pulse, v.resp_rate, v.temperature, v.spo2, v.fetal_heart_rate,
+                  v.bleeding, v.uterus, v.perineum, u.name AS author_name, u.role AS author_role, ${patientCols}
+           FROM admission_vitals v ${joins('v', 'recorded_by')} ${r.w}
+           ORDER BY v.recorded_at DESC LIMIT ?`,
+          [...r.values, cap]
+        );
+        return rows.map((x) => ({ ...x, kind: 'vitals' }));
+      })(),
+      (async () => {
+        const r = rangeWhere('COALESCE(l.occurred_at, l.recorded_at)', 'l');
+        const [rows] = await db.execute(
+          `SELECT l.id, l.admission_id, COALESCE(l.occurred_at, l.recorded_at) AS at,
+                  l.contractions, l.contraction_freq, l.contraction_secs, l.cervix_cm, l.station,
+                  l.fetal_heart_rate, l.membranes, l.notes, u.name AS author_name, u.role AS author_role, ${patientCols}
+           FROM labor_entries l ${joins('l', 'recorded_by')} ${r.w}
+           ORDER BY at DESC LIMIT ?`,
+          [...r.values, cap]
+        );
+        return rows.map((x) => ({ ...dec(x, LABOR_ENC), kind: 'labor' }));
+      })(),
+      (async () => {
+        const r = rangeWhere('i.given_at', 'i');
+        const [rows] = await db.execute(
+          `SELECT i.id, i.admission_id, i.given_at AS at, i.label, i.quantity, i.unit, i.unit_price,
+                  i.used_for, i.unlisted, i.voided_at, i.note, i.void_reason, u.name AS author_name, u.role AS author_role, ${patientCols}
+           FROM admission_items i ${joins('i', 'given_by')} ${r.w}
+           ORDER BY i.given_at DESC LIMIT ?`,
+          [...r.values, cap]
+        );
+        return rows.map((x) => ({ ...dec(x, ITEM_ENC), kind: 'item' }));
+      })()
+    ]);
+
+    const feed = [...notes, ...vitals, ...labor, ...items];
+
+    // Show the bed the patient actually occupied when each entry was recorded,
+    // not the admission's current bed — patients get moved between beds.
+    const admissionIds = [...new Set(feed.map((r) => r.admission_id))];
+    if (admissionIds.length) {
+      const [moves] = await db.execute(
+        `SELECT admission_id, from_bed, to_bed, moved_at FROM bed_moves
+         WHERE admission_id IN (${admissionIds.map(() => '?').join(',')}) ORDER BY moved_at, id`,
+        admissionIds
+      );
+      const byAdmission = new Map();
+      for (const m of moves) {
+        if (!byAdmission.has(m.admission_id)) byAdmission.set(m.admission_id, []);
+        byAdmission.get(m.admission_id).push(m);
+      }
+      const bedAt = (admissionId, currentBed, t) => {
+        const ms = byAdmission.get(admissionId);
+        if (!ms?.length) return currentBed;
+        const time = new Date(t).getTime();
+        // Before the first recorded move → the bed they were admitted to.
+        let bed = ms[0].from_bed ?? currentBed;
+        for (const m of ms) {
+          if (new Date(m.moved_at).getTime() <= time) bed = m.to_bed ?? bed;
+          else break;
+        }
+        return bed;
+      };
+      for (const r of feed) r.bed_number = bedAt(r.admission_id, r.bed_number, r.at);
+    }
+
+    feed.sort((a, b) => new Date(b.at) - new Date(a.at));
+    return feed.slice(0, cap);
+  }
+
   static async addNote(admissionId, description, userId) {
     const d = enc({ description }, NOTE_ENC);
     const [result] = await db.execute(

@@ -3,6 +3,7 @@ import { Modal } from './UI/Modal';
 import { Button } from './UI/Button';
 import { patientService } from '../services/patientService';
 import { apiError } from '../services/api';
+import { useDraftState, readFormDraft } from '../hooks/useFormDraft';
 
 function ageFromDob(dob) {
   if (!dob) return null;
@@ -14,13 +15,13 @@ function ageFromDob(dob) {
 const blank = { first_name: '', last_name: '', date_of_birth: '', age: '', sex: 'Female' };
 
 export function QuickPatientModal({ open, onClose, onCreated }) {
-  const [form, setForm] = useState(blank);
+  const [form, setForm, draft] = useDraftState('quickpatient', blank);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (open) {
-      setForm(blank);
+      setForm(readFormDraft('quickpatient') ?? blank);
       setError(null);
     }
   }, [open]);
@@ -54,6 +55,7 @@ export function QuickPatientModal({ open, onClose, onCreated }) {
         first_name: form.first_name.trim(),
         last_name: form.last_name.trim()
       });
+      draft.clear();
       onClose();
     } catch (err) {
       setError(apiError(err, 'Could not add patient'));

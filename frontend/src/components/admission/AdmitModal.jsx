@@ -11,9 +11,12 @@ import { admissionService } from '../../services/admissionService';
 import { patientService } from '../../services/patientService';
 import { apiError } from '../../services/api';
 import { formatDay, useWard } from '../../lib/admission';
+import { readFormDraft, writeFormDraft, clearFormDraft, useDraftState } from '../../hooks/useFormDraft';
+
+const ADMIT_DRAFT_KEY = 'admit:active';
 
 function PatientPicker({ onPick }) {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useDraftState('admit:patient-search', '');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -72,13 +75,20 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
 
   useEffect(() => {
     if (open) {
-      setPatient(initialPatient || null);
+      const draft = initialPatient ? null : readFormDraft(ADMIT_DRAFT_KEY);
+      setPatient(draft?.patient || initialPatient || null);
       setPrefill(null);
-      setForm(emptyAdmissionForm);
+      setForm(draft?.form || emptyAdmissionForm);
       reloadWard();
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialPatient]);
+
+  // Persist the in-progress admission so a reload doesn't lose it.
+  useEffect(() => {
+    if (!open) return;
+    writeFormDraft(ADMIT_DRAFT_KEY, { patient, form });
+  }, [open, patient, form]);
 
   // Pre-select the bed that was clicked, or the first free one.
   useEffect(() => {
@@ -110,6 +120,7 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
     setSaving(true);
     try {
       const res = await admissionService.admit({ patient_id: patient.id, ...formToPayload(form) });
+      clearFormDraft(ADMIT_DRAFT_KEY);
       toast.success(`${patient.first_name} ${patient.last_name} is now admitted`);
       onClose();
       navigate(`/admissions/${res.id}`);

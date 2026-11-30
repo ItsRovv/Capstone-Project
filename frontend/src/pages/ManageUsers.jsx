@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { useAuth } from '../contexts/AuthContext';
 import api, { apiError } from '../services/api';
 import { MODULES } from '../lib/modules';
+import { useDraftState } from '../hooks/useFormDraft';
 
 const EMPTY_FORM = { name: '', username: '', email: '', password: '', role: 'staff' };
 
@@ -138,7 +139,8 @@ export function ManageUsers() {
 
   // Create-user modal (reuses /auth/register with admin token sent automatically)
   const [createOpen, setCreateOpen] = useState(false);
-  const [createForm, setCreateForm] = useState(EMPTY_FORM);
+  // Password is kept out of the stored draft — everything else survives reloads.
+  const [createForm, setCreateForm, createDraft] = useDraftState('manageusers:create:form', EMPTY_FORM, (f) => ({ ...f, password: '' }));
   const [creating, setCreating] = useState(false);
 
   // Edit modal
@@ -151,7 +153,7 @@ export function ManageUsers() {
   const [deleting, setDeleting] = useState(false);
 
   // Per-account module access (admin accounts only)
-  const [createModules, setCreateModules] = useState({ ...ALL_EDIT });
+  const [createModules, setCreateModules, createModulesDraft] = useDraftState('manageusers:create:modules', { ...ALL_EDIT });
   const [editModules, setEditModules] = useState({ ...ALL_EDIT });
 
   async function fetchUsers(silent = false) {
@@ -188,12 +190,12 @@ export function ManageUsers() {
           username: createForm.username || null, allowed_modules: createModules
         }).catch(() => {});
       }
-      setCreateModules({ ...ALL_EDIT });
       toast.success(
         `User "${createForm.name}" created. They can now sign in with their password.`
       );
       setCreateOpen(false);
-      setCreateForm(EMPTY_FORM);
+      createDraft.reset();
+      createModulesDraft.reset();
       fetchUsers();
     } catch (err) {
       toast.error(apiError(err, 'Failed to create user'));

@@ -1,4 +1,5 @@
 import { useState, useRef, useMemo, useEffect } from 'react';
+import { useDraftState } from '../hooks/useFormDraft';
 import { Input, Select, Textarea } from './UI/Input';
 import { Button } from './UI/Button';
 import {
@@ -197,9 +198,16 @@ function AddressAutocomplete({ value, onChange, label }) {
 }
 
 export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
-  const [form, setForm] = useState({ ...blank, ...(initial || {}) });
-  const [personalInfo, setPersonalInfo] = useState(mergePersonalInfo(initial?.personal_info, initial));
-  const [medicalInfo, setMedicalInfo] = useState(mergeMedicalInfo(initial?.medical_info));
+  const isNew = !initial?.id;
+  const [form, setForm, formDraft] = useDraftState(isNew ? 'patient:new:form' : null, { ...blank, ...(initial || {}) });
+  const [personalInfo, setPersonalInfo, personalDraft] = useDraftState(
+    isNew ? 'patient:new:personal' : null,
+    mergePersonalInfo(initial?.personal_info, initial)
+  );
+  const [medicalInfo, setMedicalInfo, medicalDraft] = useDraftState(
+    isNew ? 'patient:new:medical' : null,
+    mergeMedicalInfo(initial?.medical_info)
+  );
   const [error, setError] = useState(null);
   const [section, setSection] = useState('personal');
   const [expanded, setExpanded] = useState({
@@ -300,7 +308,7 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
     }));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const patient = personalInfo.mother;
     if (!patient.first_name.trim() || !patient.last_name.trim()) {
@@ -327,7 +335,14 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
       medical_info: medicalInfo
     };
 
-    onSubmit(payload);
+    try {
+      await onSubmit(payload);
+      formDraft.clear();
+      personalDraft.clear();
+      medicalDraft.clear();
+    } catch {
+      // Parent already surfaced the error; keep the draft for retry.
+    }
   }
 
   return (

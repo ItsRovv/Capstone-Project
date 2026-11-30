@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useDraftState } from '../hooks/useFormDraft';
 import { Input, Select, Textarea } from './UI/Input';
 import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
@@ -60,8 +61,12 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
   const [pregnancy, setPregnancy] = useState(null);
   const [delivery, setDelivery] = useState(null);
   const [previousVisits, setPreviousVisits] = useState([]);
-  const [visit, setVisit] = useState({ ...blankVisit, services: blankServices(), provider_name: providerName });
-  const [manualDod, setManualDod] = useState('');
+  const draftBase = initial?.id ? null : `consult:postnatal:${patientId || 'new'}`;
+  const [visit, setVisit, visitDraft] = useDraftState(
+    draftBase && `${draftBase}:visit`,
+    { ...blankVisit, services: blankServices(), provider_name: providerName }
+  );
+  const [manualDod, setManualDod, dodDraft] = useDraftState(draftBase && `${draftBase}:manualDod`, '');
 
   const visitNo = previousVisits.length + 1;
 
@@ -127,7 +132,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
     return [...parts, ...plain].join(', ') || '—';
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (!patientId && !initial?.id) {
       toast.error('Missing patient');
@@ -136,7 +141,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
     const givenSupplements = SUPPLEMENT_SERVICES.filter(({ key }) => visit.services[key]?.given)
       .map(({ key, label }) => `${label}${visit.services[key].qty ? ` x${visit.services[key].qty}` : ''}`)
       .join(', ');
-    onSubmit({
+    const payload = {
       patient_id: patientId,
       consultation_type: 'postnatal',
       chief_complaint: 'Postnatal check-up',
@@ -157,7 +162,14 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
         delivery_date: delivery?.delivered_at || manualDod || null
       },
       ai_summary_used: false
-    });
+    };
+    try {
+      await onSubmit(payload);
+      visitDraft.clear();
+      dodDraft.clear();
+    } catch {
+      // Parent already surfaced the error; keep the draft for retry.
+    }
   }
 
   const patientInfo = patient?.personal_info?.mother || patient?.personal_info?.mommy || {};

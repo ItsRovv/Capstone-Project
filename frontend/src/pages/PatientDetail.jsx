@@ -19,6 +19,7 @@ import { PatientForm } from '../components/PatientForm';
 import { PatientImagesCard } from '../components/PatientImagesCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useDraftState, readFormDraft } from '../hooks/useFormDraft';
 
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -129,6 +130,7 @@ export function PatientDetail() {
       load();
     } catch (err) {
       toast.error(apiError(err, 'Update failed'));
+      throw err;
     } finally {
       setEditSubmitting(false);
     }
@@ -143,6 +145,7 @@ export function PatientDetail() {
       load();
     } catch (err) {
       toast.error(apiError(err, 'Could not save pregnancy record'));
+      throw err;
     } finally {
       setPregnancySubmitting(false);
     }
@@ -159,6 +162,7 @@ export function PatientDetail() {
       load();
     } catch (err) {
       toast.error(apiError(err, 'Could not update pregnancy record'));
+      throw err;
     } finally {
       setPregnancySubmitting(false);
     }
@@ -394,6 +398,7 @@ export function PatientDetail() {
         size="2xl"
       >
         <PregnancyForm
+          draftPrefix={`preg:new:${id}`}
           onSubmit={handleNewPregnancy}
           submitting={pregnancySubmitting}
           onCancel={() => setNewPregnancyOpen(false)}
@@ -1177,7 +1182,7 @@ function HistoryTable({ rows, onChange }) {
   );
 }
 
-function PregnancyForm({ initialData, onSubmit, submitting, onCancel }) {
+function PregnancyForm({ initialData, onSubmit, submitting, onCancel, draftPrefix }) {
   const blank = {
     lmp: '',
     edd: '',
@@ -1195,11 +1200,12 @@ function PregnancyForm({ initialData, onSubmit, submitting, onCancel }) {
     first_visit_date: ''
   };
 
-  const [form, setForm] = useState(blank);
-  const [showBaseline, setShowBaseline] = useState(false);
+  const dk = (suffix) => (draftPrefix && !initialData ? `${draftPrefix}:${suffix}` : null);
+  const [form, setForm, formDraft] = useDraftState(dk('form'), blank);
+  const [showBaseline, setShowBaseline, baselineDraft] = useDraftState(dk('showBaseline'), false);
   // New record: first ask whether this is her first pregnancy (null = not answered yet).
-  const [isFirst, setIsFirst] = useState(initialData ? true : null);
-  const [history, setHistory] = useState([]);
+  const [isFirst, setIsFirst, isFirstDraft] = useDraftState(dk('isFirst'), initialData ? true : null);
+  const [history, setHistory, historyDraft] = useDraftState(dk('history'), []);
   const [formError, setFormError] = useState('');
 
   // Reset form when initialData changes (edit mode)
@@ -1226,10 +1232,11 @@ function PregnancyForm({ initialData, onSubmit, submitting, onCancel }) {
       setHistory(saved.map((r) => ({ ...blankHistoryRow, ...r })));
       setIsFirst(true);
     } else {
-      setForm(blank);
-      setShowBaseline(false);
-      setHistory([]);
-      setIsFirst(null);
+      // Restore any saved draft instead of wiping it on mount.
+      setForm(dk('form') ? (readFormDraft(dk('form')) ?? blank) : blank);
+      setShowBaseline(dk('showBaseline') ? (readFormDraft(dk('showBaseline')) ?? false) : false);
+      setHistory(dk('history') ? (readFormDraft(dk('history')) ?? []) : []);
+      setIsFirst(dk('isFirst') ? (readFormDraft(dk('isFirst')) ?? null) : null);
     }
   }, [initialData]);
 
@@ -1336,7 +1343,7 @@ function PregnancyForm({ initialData, onSubmit, submitting, onCancel }) {
 
   const update = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     const n = parseInt(form.pregnancy_number, 10);
     if (!initialData && isFirst === false && !(n >= 2)) {
@@ -1355,7 +1362,15 @@ function PregnancyForm({ initialData, onSubmit, submitting, onCancel }) {
       const births = history.filter((r) => r.birth_outcome === 'A' || r.birth_outcome === 'S').length;
       payload.gp = `G${n}P${births || n - 1}`;
     }
-    onSubmit(payload);
+    try {
+      await onSubmit(payload);
+      formDraft.clear();
+      baselineDraft.clear();
+      isFirstDraft.clear();
+      historyDraft.clear();
+    } catch {
+      // Parent already surfaced the error; keep the draft for retry.
+    }
   }
 
   if (!initialData && isFirst === null) {

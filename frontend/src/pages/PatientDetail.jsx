@@ -12,8 +12,7 @@ import { consultationService } from '../services/consultationService';
 import { pregnancyService } from '../services/pregnancyService';
 import { admissionService } from '../services/admissionService';
 import { StatusChip } from '../components/admission/StatusChip';
-import { AdmitModal } from '../components/admission/AdmitModal';
-import { canRecordClinical, isActiveStatus, timeAgo, useClinicOptions } from '../lib/admission';
+import { timeAgo } from '../lib/admission';
 import { apiError } from '../services/api';
 import { PatientForm } from '../components/PatientForm';
 import { PatientImagesCard } from '../components/PatientImagesCard';
@@ -61,8 +60,6 @@ export function PatientDetail() {
   const [consultations, setConsultations] = useState([]);
   const [pregnancies, setPregnancies] = useState([]);
   const [admissions, setAdmissions] = useState([]);
-  const [admitOpen, setAdmitOpen] = useState(false);
-  const { byGroup } = useClinicOptions();
   const [loading, setLoading] = useState(true);
   const initialTab = searchParams.get('tab') || 'overview';
   const [tab, setTab] = useState(initialTab);
@@ -102,7 +99,7 @@ export function PatientDetail() {
   // Silent background refresh — skipped while an edit modal is open so it
   // can't overwrite in-progress edits.
   useAutoRefresh(() => {
-    if (!editOpen && !newPregnancyOpen && !editPregnancyOpen && !admitOpen) load(true);
+    if (!editOpen && !newPregnancyOpen && !editPregnancyOpen) load(true);
   }, 3000);
 
   // Deep link: ?tab=consultations&consultation=<id> opens that consultation's
@@ -211,8 +208,6 @@ export function PatientDetail() {
 
   const age = patient.age || ageFromDob(patient.date_of_birth);
   const showAdmissions = patient.sex?.toLowerCase() !== 'male';
-  const canAdmit = canRecordClinical(user?.role);
-  const activeAdmission = admissions.find((x) => isActiveStatus(x.status));
 
   return (
     <div className="h-full flex flex-col">
@@ -228,16 +223,6 @@ export function PatientDetail() {
             >
               <Icon.Chevron width={16} height={16} className="rotate-180" /> Back
             </Button>
-            {canAdmit && showAdmissions && !activeAdmission && (
-              <Button variant="secondary" onClick={() => setAdmitOpen(true)}>
-                Admit
-              </Button>
-            )}
-            {activeAdmission && (
-              <Button variant="secondary" onClick={() => toast.info('Patient is admitted')}>
-                Admitted
-              </Button>
-            )}
             <Button variant="secondary" onClick={() => setEditOpen(true)}>
               <Icon.Edit width={16} height={16} /> Edit
             </Button>
@@ -329,13 +314,8 @@ export function PatientDetail() {
 
         {tab === 'admissions' && showAdmissions && (
           <Card padding="p-0" className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-ink-100">
+            <div className="px-6 py-4 border-b border-ink-100">
               <p className="font-semibold text-ink-900">Recent admissions</p>
-              {canAdmit && !activeAdmission && (
-                <Button onClick={() => setAdmitOpen(true)}>
-                  <Icon.Plus width={16} height={16} /> Admit patient
-                </Button>
-              )}
             </div>
             {admissions.length === 0 ? (
               <p className="px-6 py-10 text-sm text-ink-500 text-center">Not admitted before.</p>
@@ -383,13 +363,6 @@ export function PatientDetail() {
           submitting={editSubmitting}
         />
       </Modal>
-
-      <AdmitModal
-        open={admitOpen}
-        onClose={() => { setAdmitOpen(false); load(); }}
-        patient={patient}
-        byGroup={byGroup}
-      />
 
       <Modal
         open={newPregnancyOpen}

@@ -26,7 +26,7 @@ export function Layout() {
   const modLabel = MODULES.find((m) => m.key === modKey)?.label || 'this module';
 
   return (
-    <div className="h-screen flex flex-col overflow-hidden bg-cream print:h-auto print:overflow-visible">
+    <div className="h-screen supports-[height:100dvh]:h-dvh flex flex-col overflow-hidden bg-cream print:h-auto print:overflow-visible">
       <div className="print:hidden">
         <Header onOpenMenu={() => setMobileOpen(true)} />
       </div>
@@ -52,30 +52,30 @@ export function Layout() {
         )}
 
         <div
-          className={`flex-1 min-w-0 h-full overflow-y-auto print:h-auto print:overflow-visible ${readOnly ? 'module-readonly' : ''}`}
+          className={`flex-1 min-w-0 h-full min-h-0 flex flex-col overflow-hidden print:block print:overflow-visible ${readOnly ? 'module-readonly' : ''}`}
           onClickCapture={readOnly ? blockReadOnlyClick : undefined}
           onSubmitCapture={readOnly ? (e) => e.preventDefault() : undefined}
         >
           <DbStatusBanner />
-          {blocked ? (
-            <div className="flex items-center justify-center h-full p-8">
-              <div className="max-w-sm text-center">
-                <p className="text-lg font-bold text-ink-800">No access</p>
-                <p className="text-sm text-ink-500 mt-2">
-                  Your account doesn't have access to {modLabel}. Ask an administrator to enable it in Manage Users.
-                </p>
-              </div>
+          {readOnly && !blocked && (
+            <div className="print:hidden flex-shrink-0 bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-800 text-center">
+              Read-only access — you can view {modLabel} but not make changes.
             </div>
-          ) : (
-            <>
-              {readOnly && (
-                <div className="print:hidden bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-800 text-center">
-                  Read-only access — you can view {modLabel} but not make changes.
-                </div>
-              )}
-              <Outlet context={{ onOpenMenu: () => setMobileOpen(true) }} />
-            </>
           )}
+          <div className="flex-1 min-h-0 overflow-y-auto print:h-auto print:overflow-visible">
+            {blocked ? (
+              <div className="flex items-center justify-center h-full p-8">
+                <div className="max-w-sm text-center">
+                  <p className="text-lg font-bold text-ink-800">No access</p>
+                  <p className="text-sm text-ink-500 mt-2">
+                    Your account doesn't have access to {modLabel}. Ask an administrator to enable it in Manage Users.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <Outlet context={{ onOpenMenu: () => setMobileOpen(true) }} />
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -13,8 +13,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { patientService } from '../services/patientService';
 import { admissionService } from '../services/admissionService';
 import { StatusChip } from '../components/admission/StatusChip';
-import { AdmitModal } from '../components/admission/AdmitModal';
-import { canRecordClinical, useClinicOptions } from '../lib/admission';
 import { apiError } from '../services/api';
 import { PatientForm } from '../components/PatientForm';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
@@ -54,9 +52,6 @@ export function Patients() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [admitMap, setAdmitMap] = useState(new Map());
-  const [admitTarget, setAdmitTarget] = useState(null);
-  const { byGroup } = useClinicOptions();
-  const canAdmit = canRecordClinical(user?.role);
 
   const LIMIT = 50;
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
@@ -250,26 +245,6 @@ export function Patients() {
                       </td>
                       <td className="px-2 sm:px-6 py-3 text-right align-middle">
                         <div className="inline-flex items-center gap-0.5 sm:gap-1">
-                          {!isConsultMode && canAdmit && p.sex !== 'Male' && (
-                            admitMap.has(p.id) ? (
-                              <Link to={`/admissions/${admitMap.get(p.id).id}`} aria-label="Open admission" title="Open admission">
-                                <Button variant="ghost" size="sm" className="!text-base !w-20 !justify-center !text-red-600 hover:!bg-red-50">
-                                  Admitted
-                                </Button>
-                              </Link>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setAdmitTarget(p)}
-                                className="!text-base !w-20 !justify-center !text-emerald-600 hover:!text-emerald-700 hover:!bg-emerald-50"
-                                title="Admit patient"
-                                aria-label="Admit patient"
-                              >
-                                Admit
-                              </Button>
-                            )
-                          )}
                           <Link to={`/patients/${p.id}`}>
                             <Button variant="ghost" size="sm" className="!text-base">
                               {isConsultMode ? (
@@ -373,12 +348,6 @@ export function Patients() {
         </p>
       </Modal>
 
-      <AdmitModal
-        open={Boolean(admitTarget)}
-        onClose={() => { setAdmitTarget(null); load(); }}
-        patient={admitTarget}
-        byGroup={byGroup}
-      />
     </div>
   );
 }

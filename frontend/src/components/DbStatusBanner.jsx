@@ -28,7 +28,7 @@ export function DbStatusBanner() {
   if (!isFailover) return null;
 
   return (
-    <div className="bg-amber-500 text-white text-center text-sm py-2 px-4 font-medium print:hidden">
+    <div className="flex-shrink-0 bg-amber-500 text-white text-center text-sm py-2 px-4 font-medium print:hidden">
       ⚠ Backup database active — changes will sync automatically when connection is restored.
     </div>
   );

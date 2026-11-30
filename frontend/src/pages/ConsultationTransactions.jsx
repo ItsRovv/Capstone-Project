@@ -15,6 +15,7 @@ import { admissionService } from '../services/admissionService';
 import { Select } from '../components/UI/Input';
 import { TransactionForm } from '../components/TransactionForm';
 import { apiError } from '../services/api';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 function formatDateTime(d) {
   if (!d) return '—';
@@ -31,23 +32,18 @@ function formatCurrency(n) {
   return `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function SummaryCard({ title, value, icon: IconComponent, accent = 'primary', className = '' }) {
-  const styles = {
-    primary: 'bg-primary-50 text-primary-700 border-primary-100',
-    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100',
-    ink: 'bg-ink-50 text-ink-600 border-ink-100'
-  };
+const SUMMARY_ACCENTS = {
+  primary: { card: 'bg-primary-50/60 border-primary-200', value: 'text-primary-700' },
+  violet: { card: 'bg-violet-50/60 border-violet-200', value: 'text-violet-700' },
+  emerald: { card: 'bg-emerald-50/60 border-emerald-200', value: 'text-emerald-700' }
+};
+
+function SummaryCard({ title, value, accent = 'primary', className = '' }) {
+  const a = SUMMARY_ACCENTS[accent] || SUMMARY_ACCENTS.primary;
   return (
-    <Card padding="p-3 sm:p-4" className={`border border-ink-100 ${className}`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[11px] sm:text-xs font-bold text-ink-400 uppercase tracking-wider leading-tight">{title}</p>
-          <p className="text-lg sm:text-2xl font-bold text-ink-900 mt-1 whitespace-nowrap leading-tight">{value}</p>
-        </div>
-        <div className={`hidden sm:flex w-10 h-10 flex-shrink-0 rounded-lg border items-center justify-center ${styles[accent]}`}>
-          <IconComponent width={20} height={20} />
-        </div>
-      </div>
+    <Card padding="p-3 sm:p-4" className={`border ${a.card} ${className}`}>
+      <p className="text-[11px] sm:text-xs font-bold text-ink-400 uppercase tracking-wider leading-tight">{title}</p>
+      <p className={`text-lg sm:text-2xl font-bold mt-1 whitespace-nowrap leading-tight ${a.value}`}>{value}</p>
     </Card>
   );
 }
@@ -69,8 +65,8 @@ export function ConsultationTransactions() {
   const [deletingId, setDeletingId] = useState(null);
   const [expandedPatients, setExpandedPatients] = useState(new Set());
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const [patientsRes, allTransactions] = await Promise.all([
         patientService.list('', { page: 1, limit: 200 }),
@@ -98,17 +94,20 @@ export function ConsultationTransactions() {
         });
       setGrouped(groups);
       const focus = Number(searchParams.get('patient'));
-      if (focus && groups.some((g) => g.patient.id === focus)) setExpandedPatients(new Set([focus]));
+      if (!silent && focus && groups.some((g) => g.patient.id === focus)) setExpandedPatients(new Set([focus]));
     } catch (err) {
-      toast.error(apiError(err, 'Failed to load transactions'));
+      if (!silent) toast.error(apiError(err, 'Failed to load transactions'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
   useEffect(() => {
     load();
   }, []);
+
+  // Silent background refresh — transaction list stays live.
+  useAutoRefresh(() => load(true), 3000);
 
   async function openAddModal(patient) {
     setCtype('all');
@@ -205,8 +204,6 @@ export function ConsultationTransactions() {
                       0
                     )
                   )}
-                  icon={Icon.Receipt}
-                  accent="primary"
                 />
                 <SummaryCard
                   title="PhilHealth Reference"
@@ -216,13 +213,11 @@ export function ConsultationTransactions() {
                       0
                     )
                   )}
-                  icon={Icon.Heart}
-                  accent="ink"
+                  accent="violet"
                 />
                 <SummaryCard
                   title="Total Transactions"
                   value={grouped.reduce((sum, g) => sum + g.transactions.length, 0)}
-                  icon={Icon.FileText}
                   accent="emerald"
                   className="col-span-2 md:col-span-1"
                 />

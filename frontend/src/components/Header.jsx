@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
-import { useAuth } from '../contexts/AuthContext';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import { JLMCLogo } from './JLMCLogo';
 import { NotificationBell } from './NotificationBell';
+import { useAuth } from '../contexts/AuthContext';
 
 export function Header({ onOpenMenu }) {
   const { user, logout } = useAuth();
@@ -10,14 +10,23 @@ export function Header({ onOpenMenu }) {
   const menuRef = useRef(null);
 
   useEffect(() => {
-    function onClickOutside(e) {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
-  }, []);
+    if (!menuOpen) return undefined;
+    const onClick = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+    };
+    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('mousedown', onClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const signOut = async () => {
+    setMenuOpen(false);
+    await logout();
+  };
 
   return (
     <header className="h-14 flex-shrink-0 bg-primary-700 border-b border-primary-800 flex items-center justify-between px-3 md:px-4 z-30">
@@ -40,7 +49,7 @@ export function Header({ onOpenMenu }) {
         </div>
       </div>
 
-      <div className="flex items-center flex-shrink-0">
+      <div className="flex items-center flex-shrink-0 gap-3">
         <div className="relative">
           <NotificationBell />
           {/* Toasts portal in here so notifications drop down beside the bell. */}
@@ -49,37 +58,33 @@ export function Header({ onOpenMenu }) {
             className="pointer-events-none absolute right-full top-1/2 -translate-y-1/2 mr-2 z-[100] flex w-max max-w-[calc(100vw-6rem)] flex-col items-end gap-2 print:hidden"
           />
         </div>
-        <div className="relative" ref={menuRef}>
-          <button
-            onClick={() => setMenuOpen((v) => !v)}
-            className="flex items-center gap-2 pl-2 pr-1 py-1 rounded-md hover:bg-white/10"
-            aria-label="Account menu"
-            type="button"
-          >
-            <span className="w-7 h-7 rounded-full bg-white/15 text-white text-xs font-semibold inline-flex items-center justify-center flex-shrink-0">
-              {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-            </span>
-            <span className="hidden md:block text-white text-sm font-medium whitespace-nowrap">
-              {user?.name}
-            </span>
-          </button>
-
-          {menuOpen && (
-            <div className="absolute right-0 mt-1 w-44 bg-white rounded-lg border border-ink-100 shadow-card py-1 animate-fade-in">
-              <div className="px-3 py-2 border-b border-ink-100">
-                <p className="text-sm font-medium text-ink-900 truncate">{user?.name}</p>
-                <p className="text-xs text-ink-500 truncate capitalize">{user?.role}</p>
+        {user?.name && (
+          <div className="relative hidden md:block" ref={menuRef}>
+            <button
+              onClick={() => setMenuOpen((o) => !o)}
+              className="text-white/90 hover:text-white text-sm font-medium whitespace-nowrap max-w-[10rem] truncate px-2 py-1 rounded-md hover:bg-white/10 transition-colors"
+            >
+              {user.name}
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-50">
+                <div className="px-3 py-2 border-b border-slate-100">
+                  <p className="text-sm font-semibold text-slate-800 truncate">{user.name}</p>
+                  {user.role && (
+                    <p className="text-xs text-slate-500 capitalize">{String(user.role).replace(/_/g, ' ')}</p>
+                  )}
+                </div>
+                <button
+                  onClick={signOut}
+                  className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                >
+                  <Icon.Logout width={14} height={14} />
+                  Sign out
+                </button>
               </div>
-              <button
-                onClick={logout}
-                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-ink-600 hover:bg-red-50 hover:text-red-600"
-              >
-                <Icon.Logout width={16} height={16} />
-                Sign out
-              </button>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );

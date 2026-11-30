@@ -12,6 +12,7 @@ import { Input } from '../components/UI/Input';
 import { reportService } from '../services/reportService';
 import { apiError } from '../services/api';
 import { ReportDocument } from '../components/ReportDocument';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 function formatDate(d) {
   if (!d) return '—';
@@ -66,21 +67,24 @@ export function Reports() {
   const [viewing, setViewing] = useState(null);
   const [filter, setFilter] = useState('all');
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const data = await reportService.list();
       setReports(data);
     } catch (err) {
-      toast.error(apiError(err, 'Failed to load reports'));
+      if (!silent) toast.error(apiError(err, 'Failed to load reports'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
   useEffect(() => {
     load();
   }, []);
+
+  // Silent background refresh — generated reports list stays live.
+  useAutoRefresh(() => load(true), 3000);
 
   function openGenerateModal() {
     setModal({

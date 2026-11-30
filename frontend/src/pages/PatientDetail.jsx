@@ -18,6 +18,7 @@ import { apiError } from '../services/api';
 import { PatientForm } from '../components/PatientForm';
 import { PatientImagesCard } from '../components/PatientImagesCard';
 import { useAuth } from '../contexts/AuthContext';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -73,8 +74,8 @@ export function PatientDetail() {
   const [editingPregnancy, setEditingPregnancy] = useState(null);
   const [viewConsult, setViewConsult] = useState(null);
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const [p, c, pr, ad] = await Promise.all([
         patientService.get(id),
@@ -87,15 +88,21 @@ export function PatientDetail() {
       setPregnancies(pr);
       setAdmissions(ad);
     } catch (err) {
-      toast.error(apiError(err, 'Failed to load patient'));
+      if (!silent) toast.error(apiError(err, 'Failed to load patient'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
   useEffect(() => {
     load();
   }, [id]);
+
+  // Silent background refresh — skipped while an edit modal is open so it
+  // can't overwrite in-progress edits.
+  useAutoRefresh(() => {
+    if (!editOpen && !newPregnancyOpen && !editPregnancyOpen && !admitOpen) load(true);
+  }, 3000);
 
   // Deep link: ?tab=consultations&consultation=<id> opens that consultation's
   // details once the list has loaded. Consumed once, then stripped from the URL.

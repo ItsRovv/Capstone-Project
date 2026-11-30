@@ -19,6 +19,9 @@ const icons = {
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
+  // Persistent activity feed — every toast is also recorded here so the
+  // notification bell can show a history of what happened.
+  const [activity, setActivity] = useState([]);
   // Header renders an empty viewport next to the notification bell; toasts
   // portal into it so they appear beside the bell instead of floating top-right.
   const [anchor, setAnchor] = useState(null);
@@ -38,7 +41,18 @@ export function ToastProvider({ children }) {
 
   const push = useCallback((message, tone = 'info', duration = 3500, action = null) => {
     const tid = ++id;
-    setToasts((t) => [...t, { id: tid, message, tone, action }]);
+    const entry = { id: tid, message, tone, action, at: Date.now() };
+    setActivity((a) => [entry, ...a].slice(0, 30));
+    setToasts((t) => {
+      // Never let toasts pile up off-screen: transient tones (success/info/
+      // warning) replace each other so only the latest shows — a new save
+      // makes the previous popup vanish instantly. Errors are kept (max 2)
+      // because they shouldn't disappear silently.
+      const kept = tone === 'error'
+        ? t.filter((x) => x.tone === 'error').slice(-1)
+        : t.filter((x) => x.tone === 'error');
+      return [...kept, entry];
+    });
     setTimeout(() => {
       setToasts((t) => t.filter((x) => x.id !== tid));
     }, duration);
@@ -48,7 +62,8 @@ export function ToastProvider({ children }) {
     success: (m, opts) => push(m, 'success', opts?.duration ?? 3500, opts?.action),
     error: (m, opts) => push(m, 'error', opts?.duration ?? 3500, opts?.action),
     info: (m, opts) => push(m, 'info', opts?.duration ?? 3500, opts?.action),
-    warning: (m, opts) => push(m, 'warning', opts?.duration ?? 3500, opts?.action)
+    warning: (m, opts) => push(m, 'warning', opts?.duration ?? 3500, opts?.action),
+    activity
   };
 
   const toastList = toasts.map((t) => (

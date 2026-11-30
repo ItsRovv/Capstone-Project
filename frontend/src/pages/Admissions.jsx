@@ -16,6 +16,7 @@ import { admissionService } from '../services/admissionService';
 import { queueService } from '../services/queueService';
 import { apiError } from '../services/api';
 import { canRecordClinical, followupState, formatDateTime, formatDay, monthKey, timeAgo, useClinicOptions, useWard } from '../lib/admission';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 const TABS = [
   { key: 'now', label: 'Ward' },
@@ -108,17 +109,18 @@ function FollowupsTab({ canRecord }) {
   const [rows, setRows] = useState(null);
   const [queuedIds, setQueuedIds] = useState(new Set());
   const [queueing, setQueueing] = useState(null);
-  const load = useCallback(() => {
+  const load = useCallback((silent = false) => {
     Promise.all([
       admissionService.followups('all'),
       queueService.listToday().catch(() => [])
     ]).then(([followups, queue]) => {
       setRows(followups);
       setQueuedIds(new Set((queue || []).filter((q) => q.status === 'waiting' || q.status === 'serving').map((q) => q.patient_id)));
-    }).catch((err) => { toast.error(apiError(err, 'Could not load follow-ups')); setRows([]); });
+    }).catch((err) => { if (!silent) { toast.error(apiError(err, 'Could not load follow-ups')); setRows([]); } });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { load(); }, [load]);
+  useAutoRefresh(() => load(true), 3000);
 
   async function queueForPostnatal(f) {
     setQueueing(f.id);
@@ -219,11 +221,16 @@ function LogbookTab({ labelFor }) {
   const months = useMemo(() => lastMonths(), []);
   const [month, setMonth] = useState(months[0].value);
   const [rows, setRows] = useState(null);
-  useEffect(() => {
-    setRows(null);
-    admissionService.logbook(month).then(setRows).catch((err) => { toast.error(apiError(err, 'Could not load the logbook')); setRows([]); });
+  const load = useCallback(async (silent = false) => {
+    try {
+      setRows(await admissionService.logbook(month));
+    } catch (err) {
+      if (!silent) { toast.error(apiError(err, 'Could not load the logbook')); setRows([]); }
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month]);
+  useEffect(() => { setRows(null); load(); }, [load]);
+  useAutoRefresh(() => load(true), 3000);
 
   const stats = rows && {
     admitted: rows.filter((r) => r.in_admitted).length,

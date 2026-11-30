@@ -16,6 +16,7 @@ import { AdmitModal } from '../components/admission/AdmitModal';
 import { canRecordClinical, useClinicOptions } from '../lib/admission';
 import { apiError } from '../services/api';
 import { PatientForm } from '../components/PatientForm';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 function ageFromDob(dob) {
   if (!dob) return null;
@@ -59,8 +60,8 @@ export function Patients() {
   const LIMIT = 50;
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
 
-  async function load(q = search, p = page) {
-    setLoading(true);
+  async function load(q = search, p = page, silent = false) {
+    if (!silent) setLoading(true);
     try {
       const [res, admittedRes] = await Promise.all([
         patientService.list(q, { page: p, limit: LIMIT }),
@@ -70,11 +71,14 @@ export function Patients() {
       setTotal(res.total || 0);
       setAdmitMap(new Map((admittedRes || []).map((a) => [a.patient_id, a])));
     } catch (err) {
-      toast.error(apiError(err, 'Failed to load patients'));
+      if (!silent) toast.error(apiError(err, 'Failed to load patients'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
+
+  // Silent background refresh — list and admission badges stay live.
+  useAutoRefresh(() => load(search, page, true), 3000);
 
   // Reset to page 1 whenever the search term changes (debounced).
   useEffect(() => {

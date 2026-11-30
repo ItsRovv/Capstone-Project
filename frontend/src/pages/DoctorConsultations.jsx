@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext, Link, useNavigate } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card, CardHeader } from '../components/UI/Card';
@@ -19,6 +19,7 @@ import { PostnatalConsultationForm } from '../components/PostnatalConsultationFo
 import { matchPrescriptionToVitamins, calculateVitaminsTotal } from '../utils/prescriptionMatcher';
 import { apiError } from '../services/api';
 import { formatDay } from '../lib/admission';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 const FOLLOWUP_TYPE_META = {
   prenatal: { label: 'Prenatal', cls: 'bg-violet-100 text-violet-800' },
@@ -218,16 +219,21 @@ export function DoctorConsultations() {
   const skippedList = queue.filter((q) => q.status === 'skipped');
 
   // Monthly follow-up roster — same data the staff Daily Queue shows.
-  useEffect(() => {
-    let cancelled = false;
-    monitoringService.followupsMonth({ month: followUpMonth })
-      .then((r) => { if (!cancelled) setFollowUpRows(r.rows || []); })
-      .catch(() => { if (!cancelled) setFollowUpRows([]); });
-    return () => { cancelled = true; };
+  const loadFollowUps = useCallback(async (silent = false) => {
+    try {
+      const r = await monitoringService.followupsMonth({ month: followUpMonth });
+      setFollowUpRows(r.rows || []);
+    } catch {
+      if (!silent) setFollowUpRows([]);
+    }
   }, [followUpMonth]);
 
-  async function load() {
-    setLoading(true);
+  useEffect(() => {
+    loadFollowUps();
+  }, [loadFollowUps]);
+
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const [queueRes, consultRes] = await Promise.all([
         queueService.listToday().catch(() => []),
@@ -251,15 +257,18 @@ export function DoctorConsultations() {
       }
       setPatientMap(map);
     } catch (err) {
-      toast.error(apiError(err, 'Failed to load doctor console'));
+      if (!silent) toast.error(apiError(err, 'Failed to load doctor console'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
   useEffect(() => {
     load();
   }, []);
+
+  // Silent background refresh — queue and roster update without pressing reload.
+  useAutoRefresh(() => { load(true); loadFollowUps(true); }, 3000);
 
   // Fetch pregnancy data for the current serving patient
   useEffect(() => {

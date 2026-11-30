@@ -10,6 +10,7 @@ import { useToast } from '../components/UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { admissionService } from '../services/admissionService';
 import api, { apiError } from '../services/api';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 const TABS = [
   // Midwives can't open the consultation module, so the monthly follow-up
@@ -94,8 +95,8 @@ export function Monitoring() {
     return { from: dayStartIso(monthStart(new Date(y, m - 1, 1))), to: dayEndIso(monthEnd(new Date(y, m - 1, 1))) };
   }, [mode, dayValue, weekValue, monthValue]);
 
-  const load = useCallback(async () => {
-    setRows(null);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setRows(null);
     try {
       if (tab.key === 'charting-activity') {
         const data = await admissionService.chartingActivity(range);
@@ -106,12 +107,17 @@ export function Monitoring() {
         setRows(data.rows);
       }
     } catch (err) {
-      toast.error(apiError(err, 'Could not load this list'));
-      setRows([]);
+      if (!silent) {
+        toast.error(apiError(err, 'Could not load this list'));
+        setRows([]);
+      }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.key, days, range.from, range.to, monthValue]);
   useEffect(() => { load(); }, [load]);
+
+  // Silent background refresh — monitoring lists stay live.
+  useAutoRefresh(() => load(true), 3000);
 
   return (
     <div className="h-full flex flex-col">

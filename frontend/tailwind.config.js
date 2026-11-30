@@ -68,13 +68,24 @@ export default {
         shimmer: {
           '0%': { backgroundPosition: '-200% 0' },
           '100%': { backgroundPosition: '200% 0' }
+        },
+        /* Bell wiggle when a new activity notification arrives */
+        'bell-ring': {
+          '0%': { transform: 'rotate(0)' },
+          '15%': { transform: 'rotate(16deg)' },
+          '30%': { transform: 'rotate(-13deg)' },
+          '45%': { transform: 'rotate(9deg)' },
+          '60%': { transform: 'rotate(-6deg)' },
+          '75%': { transform: 'rotate(3deg)' },
+          '100%': { transform: 'rotate(0)' }
         }
       },
       animation: {
         'fade-in':  'fade-in  0.22s cubic-bezier(0.25, 1, 0.5, 1)',
         'slide-up': 'slide-up 0.32s cubic-bezier(0.25, 1, 0.5, 1)',
         'scale-in': 'scale-in 0.26s cubic-bezier(0.34, 1.56, 0.64, 1)',
-        shimmer:    'shimmer  1.6s linear infinite'
+        shimmer:    'shimmer  1.6s linear infinite',
+        'bell-ring': 'bell-ring 0.7s ease-in-out'
       }
     }
   },

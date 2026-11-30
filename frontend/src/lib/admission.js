@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { admissionService, clinicService } from '../services/admissionService';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 // Plain-language names for every stage of a stay.
 export const STATUS_META = {
@@ -78,6 +79,7 @@ export function useWard() {
     }
   }, []);
   useEffect(() => { reload(); }, [reload]);
+  useAutoRefresh(() => { reload(); }, 3000);
   return { ward, error, reload, loading: !ward && !error };
 }
 

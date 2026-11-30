@@ -24,6 +24,7 @@ import { ReferralModal } from '../components/admission/ReferralModal';
 import { admissionService } from '../services/admissionService';
 import { apiError } from '../services/api';
 import { canRecordClinical, formatDateTime, referralLevelFlags, timeAgo, useClinicOptions, useWard } from '../lib/admission';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 const STEPS = [
   { key: 'admission', label: 'Admit' },
@@ -68,7 +69,7 @@ export function AdmissionDetail() {
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
 
-  const load = useCallback(async ({ resetForms = false, first = false } = {}) => {
+  const load = useCallback(async ({ resetForms = false, first = false, silent = false } = {}) => {
     try {
       const d = await admissionService.get(id);
       setDetail(d);
@@ -82,12 +83,15 @@ export function AdmissionDetail() {
       }
     } catch (err) {
       if (err?.response?.status === 404) setMissing(true);
-      else toast.error(apiError(err, 'Could not load this stay'));
+      else if (!silent) toast.error(apiError(err, 'Could not load this stay'));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   useEffect(() => { load({ first: true }); }, [load]);
+
+  // Silent background refresh — stays live without touching unsaved form edits.
+  useAutoRefresh(() => load({ silent: true }), 3000);
 
   if (missing) {
     return (

@@ -166,11 +166,11 @@ export function ManageUsers() {
     }
   }
 
-  // Refresh the list silently every 30 s so activity changes (log-ins,
+  // Refresh the list silently every 3 s so activity changes (log-ins,
   // log-outs, idles) appear without a page reload.
   useEffect(() => {
     fetchUsers();
-    const timer = setInterval(() => fetchUsers(true), 30000);
+    const timer = setInterval(() => fetchUsers(true), 3000);
     return () => clearInterval(timer);
   }, []);
 

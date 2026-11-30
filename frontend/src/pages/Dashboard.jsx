@@ -20,6 +20,7 @@ import { queueService } from '../services/queueService';
 import { apiError } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { ReportDocument } from '../components/ReportDocument';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 function StatCard({ icon, label, value, hint, tone = 'primary' }) {
   const tones = {
@@ -92,8 +93,8 @@ export function Dashboard() {
   const [admitted, setAdmitted] = useState([]);
   const [followups, setFollowups] = useState([]);
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const [patientsRes, reports, active, todayRes, recent, transactions, queueRes, admittedRes, followupRes] = await Promise.all([
         patientService.list('', { page: 1, limit: 50 }),
@@ -123,15 +124,18 @@ export function Dashboard() {
       setAdmitted(admittedRes || []);
       setFollowups(followupRes || []);
     } catch (err) {
-      toast.error(apiError(err, 'Failed to load dashboard'));
+      if (!silent) toast.error(apiError(err, 'Failed to load dashboard'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
   useEffect(() => {
     load();
   }, []);
+
+  // Silent background refresh — dashboard stats stay live for all roles.
+  useAutoRefresh(() => load(true), 3000);
 
   async function generateReport() {
     setGenerating(true);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card, CardHeader } from '../components/UI/Card';
@@ -15,6 +15,7 @@ import { ConsultationTypeModal } from '../components/ConsultationTypeModal';
 import { QuickPatientModal } from '../components/QuickPatientModal';
 import { apiError } from '../services/api';
 import { formatDay } from '../lib/admission';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
 const TYPE_LABELS = { normal: 'Normal', prenatal: 'Prenatal', postnatal: 'Postnatal' };
 const TRIMESTER_LABELS = { '1': '1st', '2': '2nd', '3': '3rd' };
@@ -69,15 +70,15 @@ export function Consultations() {
   });
   const [followupsLoading, setFollowupsLoading] = useState(true);
 
-  async function load() {
-    setLoading(true);
+  async function load(silent = false) {
+    if (!silent) setLoading(true);
     try {
       const data = await queueService.listToday().catch(() => []);
       setQueue(data);
     } catch (err) {
-      toast.error(apiError(err, 'Failed to load queue'));
+      if (!silent) toast.error(apiError(err, 'Failed to load queue'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 
@@ -85,16 +86,25 @@ export function Consultations() {
     load();
   }, []);
 
+  // Silent background refresh — queue and roster update without pressing reload.
+  useAutoRefresh(() => { load(true); loadFollowUps(true); }, 3000);
+
+  const loadFollowUps = useCallback(async (silent = false) => {
+    if (!silent) setFollowupsLoading(true);
+    try {
+      const r = await monitoringService.followupsMonth({ month: followupMonth });
+      setFollowUpRows(r.rows || []);
+    } catch {
+      if (!silent) setFollowUpRows([]);
+    } finally {
+      if (!silent) setFollowupsLoading(false);
+    }
+  }, [followupMonth]);
+
   // Monthly follow-up roster — refetches whenever the month changes.
   useEffect(() => {
-    let cancelled = false;
-    setFollowupsLoading(true);
-    monitoringService.followupsMonth({ month: followupMonth })
-      .then((r) => { if (!cancelled) setFollowUpRows(r.rows || []); })
-      .catch(() => { if (!cancelled) setFollowUpRows([]); })
-      .finally(() => { if (!cancelled) setFollowupsLoading(false); });
-    return () => { cancelled = true; };
-  }, [followupMonth]);
+    loadFollowUps();
+  }, [loadFollowUps]);
 
   async function openPatientPicker() {
     setPickerOpen(true);

@@ -24,6 +24,9 @@ const apiLimiter = rateLimit({
   max: isDev ? 10000 : 600,
   standardHeaders: true,
   legacyHeaders: false,
+  // Read-only polling (live refresh) must not count — a clinic shares one IP
+  // and every console polls every few seconds. Writes stay limited.
+  skip: (req) => ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
   message: { message: 'Too many requests. Please slow down.' }
 });
 

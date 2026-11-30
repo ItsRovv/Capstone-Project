@@ -66,7 +66,7 @@ export function Login() {
   }
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-cream">
+    <div className="min-h-screen flex flex-col lg:grid lg:grid-cols-2 bg-cream">
       {/* Clinic side */}
       <div className="hidden lg:flex flex-col justify-between p-12 bg-gradient-to-br from-primary-500 via-primary-600 to-primary-700 text-white relative overflow-hidden">
         <div className="absolute inset-0 opacity-20" aria-hidden="true">
@@ -94,18 +94,35 @@ export function Login() {
         </p>
       </div>
 
-      {/* Form side */}
-      <div className="flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-md">
-          <div className="lg:hidden flex items-center gap-3 mb-8">
-            <JLMCLogo size={40} className="rounded-xl flex-shrink-0" />
-            <div>
-              <p className="font-display font-bold text-ink-900">Jean Lying-in Maternity Clinic</p>
-              <p className="text-xs text-ink-500">Tughan, Juban, Sorsogon</p>
-            </div>
-          </div>
+      {/* Form side — full teal-to-cream gradient on mobile, plain on desktop */}
+      <div className="relative flex flex-1 flex-col items-center justify-center px-6 sm:px-10 py-10 overflow-hidden bg-gradient-to-b from-primary-600 via-primary-500/80 to-cream lg:bg-none">
+        {/* Polka dots + decor, mobile only */}
+        <div className="absolute inset-0 opacity-20 lg:hidden" aria-hidden="true">
+          <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <pattern id="dots-mobile" x="0" y="0" width="32" height="32" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1.2" fill="white" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#dots-mobile)" />
+          </svg>
+        </div>
+        <div className="absolute -right-16 -top-10 w-52 h-52 rounded-full bg-white/10 lg:hidden" aria-hidden="true" />
+        <div className="absolute -left-12 bottom-10 w-36 h-36 rounded-full bg-white/10 lg:hidden" aria-hidden="true" />
 
-          <div className="bg-white rounded-2xl border border-ink-100 shadow-sm px-7 sm:px-9 py-9">
+        {/* Mobile brand header — same width as the card */}
+        <div className="lg:hidden w-full max-w-md flex items-center gap-4 mb-9 relative z-10">
+          <div className="bg-white/15 backdrop-blur-sm rounded-2xl p-2.5 border border-white/25 flex-shrink-0">
+            <JLMCLogo size={52} className="rounded-xl" />
+          </div>
+          <div className="min-w-0">
+            <p className="font-display font-bold text-xl leading-tight text-white drop-shadow-sm">Jean Lying-in Maternity Clinic</p>
+            <p className="text-primary-100 text-sm mt-1">Tughan, Juban, Sorsogon</p>
+          </div>
+        </div>
+
+        <div className="relative z-10 w-full max-w-md">
+          <div className="bg-white rounded-2xl border border-ink-100 shadow-lg px-7 sm:px-9 py-9">
             <h1 className="text-3xl font-display font-bold text-ink-900">Welcome</h1>
             <p className="text-ink-500 mt-1.5 text-sm">Sign in to your account to continue.</p>
 

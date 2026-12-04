@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext, Link, useNavigate } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
-import { Card, CardHeader } from '../components/UI/Card';
+import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
 import { PageLoader } from '../components/UI/Spinner';
 import { Modal } from '../components/UI/Modal';
@@ -119,9 +119,9 @@ function FollowUpMiniRow({ r, inQueue, onQueue }) {
         </p>
       </div>
       {r.status === 'returned' ? (
-        <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 rounded-full px-2 py-0.5 flex-shrink-0">Done</span>
+        <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 rounded-full px-3 py-1.5 flex-shrink-0">Done</span>
       ) : inQueue ? (
-        <span className="text-xs font-semibold text-amber-700 bg-amber-100 rounded-full px-2 py-0.5 flex-shrink-0">In queue</span>
+        <span className="text-xs font-semibold text-amber-700 bg-amber-100 rounded-full px-3 py-1.5 flex-shrink-0">In queue</span>
       ) : onQueue ? (
         <Button size="sm" onClick={onQueue}>Queue</Button>
       ) : null}
@@ -129,7 +129,64 @@ function FollowUpMiniRow({ r, inQueue, onQueue }) {
   );
 }
 
-function FollowUpSections({ rows, month, onMonthChange, queuedIds, onQueue }) {
+// Same row language as FollowUpMiniRow, for patients with a next expected
+// visit rather than a dated follow-up.
+function UpcomingMiniRow({ p, inQueue, onQueue }) {
+  const overdue = p.days_until != null && p.days_until < 0;
+  const dueToday = p.days_until === 0;
+  const type = p.due_kind === 'postnatal' || p.latest_type === 'postnatal' ? 'postnatal'
+    : p.due_kind === 'prenatal' || p.latest_type === 'prenatal' ? 'prenatal' : 'normal';
+  const meta = FOLLOWUP_TYPE_META[type];
+  const status = p.returned_today
+    ? { label: 'Returned', cls: 'bg-emerald-100 text-emerald-800' }
+    : overdue
+      ? { label: 'Overdue', cls: 'bg-red-100 text-red-800' }
+      : null;
+  const row = p.returned_today
+    ? 'border-emerald-200 bg-emerald-50/40'
+    : overdue
+      ? 'border-red-200 bg-red-50/40'
+      : 'border-ink-100';
+  const dueText = p.returned_today
+    ? 'Returned today'
+    : p.due_date
+      ? overdue
+        ? `${-p.days_until}d overdue · was due ${formatDay(p.due_date)}`
+        : dueToday
+          ? `Due today · ${formatDay(p.due_date)}`
+          : `Due ${formatDay(p.due_date)} · in ${p.days_until}d`
+      : `Last visit ${formatDay(p.last_visit)}`;
+  return (
+    <div className={`flex items-center gap-2 p-2 rounded-lg border ${row}`}>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <Link
+            to={`/patients/${p.patient_id}`}
+            className="text-sm font-medium text-ink-900 hover:text-primary-700 hover:underline truncate"
+          >
+            {p.first_name} {p.last_name}
+          </Link>
+          <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${meta.cls}`}>{meta.label}</span>
+          {status && <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${status.cls}`}>{status.label}</span>}
+        </div>
+        <p className="text-xs text-ink-500 truncate">
+          {meta.label}{p.trimester ? ` · ${p.trimester}` : ''}{p.weeks != null && p.weeks !== '' ? ` · ${p.weeks}wks` : ''} · {dueText}
+        </p>
+      </div>
+      {inQueue ? (
+        <span className="text-xs font-semibold text-amber-700 bg-amber-100 rounded-full px-3 py-1.5 flex-shrink-0">In queue</span>
+      ) : p.returned_today ? (
+        <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 rounded-full px-3 py-1.5 flex-shrink-0">Done</span>
+      ) : onQueue ? (
+        <Button size="sm" onClick={onQueue}>Queue</Button>
+      ) : null}
+    </div>
+  );
+}
+
+// One container for everyone coming back: this month's dated follow-ups plus
+// returning patients whose next visit is still ahead.
+function ReturningPatientsCard({ rows, month, onMonthChange, upcoming, queuedIds, onQueue }) {
   const groups = ['normal', 'prenatal', 'postnatal'].map((kind) => ({
     kind,
     meta: FOLLOWUP_TYPE_META[kind],
@@ -140,12 +197,13 @@ function FollowUpSections({ rows, month, onMonthChange, queuedIds, onQueue }) {
         return (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || a.due_date.localeCompare(b.due_date);
       })
   }));
-  const total = rows.length;
   return (
-    <div>
-      <div className="border-t border-ink-100 my-3" />
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
-        <p className="text-sm font-bold text-ink-700 uppercase tracking-wider">Follow-ups</p>
+    <Card>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-3">
+        <div>
+          <h3 className="text-base sm:text-lg font-semibold text-ink-900">Returning patients</h3>
+          <p className="text-sm text-ink-500">Follow-up schedule and next expected visits — queue them right here.</p>
+        </div>
         <input
           type="month"
           value={month}
@@ -154,7 +212,9 @@ function FollowUpSections({ rows, month, onMonthChange, queuedIds, onQueue }) {
           aria-label="Follow-up month"
         />
       </div>
-      {total === 0 ? (
+
+      <p className="text-xs font-bold text-ink-500 uppercase tracking-wider mb-1.5">This month's follow-ups</p>
+      {rows.length === 0 ? (
         <p className="text-sm text-ink-400 text-center py-2">No follow-ups this month.</p>
       ) : (
         groups.map((g) => (
@@ -166,7 +226,7 @@ function FollowUpSections({ rows, month, onMonthChange, queuedIds, onQueue }) {
             {g.items.length === 0 ? (
               <p className="text-xs text-ink-400 text-center py-1.5">None.</p>
             ) : (
-              <div className="space-y-1.5 max-h-44 overflow-y-auto">
+              <div className="space-y-1.5">
                 {g.items.map((r) => (
                   <FollowUpMiniRow
                     key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
@@ -180,7 +240,29 @@ function FollowUpSections({ rows, month, onMonthChange, queuedIds, onQueue }) {
           </div>
         ))
       )}
-    </div>
+
+      {upcoming.length > 0 && (
+        <>
+          <div className="border-t border-ink-100 my-3" />
+          <p className="text-xs font-bold text-ink-500 uppercase tracking-wider mb-1.5">Next expected visits</p>
+          <div className="space-y-1.5">
+            {upcoming.map((p) => (
+              <UpcomingMiniRow
+                key={p.patient_id}
+                p={p}
+                inQueue={queuedIds.has(p.patient_id)}
+                onQueue={onQueue ? () => onQueue({
+                  id: p.patient_id,
+                  first_name: p.first_name,
+                  last_name: p.last_name,
+                  due_kind: p.due_kind || p.latest_type || 'normal'
+                }) : undefined}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -952,76 +1034,27 @@ export function DoctorConsultations() {
                           </div>
                         )}
 
-                        <FollowUpSections
-                          rows={followUpRows}
-                          month={followUpMonth}
-                          onMonthChange={setFollowUpMonth}
-                          queuedIds={queuedPatientIds}
-                          onQueue={(r) => setFollowUpTarget({
-                            id: r.patient_id,
-                            first_name: r.first_name,
-                            last_name: r.last_name,
-                            due_kind: r.due_kind
-                          })}
-                        />
                       </Card>
                     </div>
                 </div>
                 </div>
               )}
 
-              {/* Returning patients — next expected visit, queueable right here */}
-              {!editing && upcomingVisits.length > 0 && (
-                <Card>
-                  <CardHeader
-                    title="Upcoming visits"
-                    subtitle="Returning patients — next expected visit"
-                  />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:px-4 sm:pb-4">
-                    {upcomingVisits.slice(0, 9).map((p) => {
-                      const overdue = p.days_until != null && p.days_until < 0;
-                      const dueToday = p.days_until === 0;
-                      const typeLabel =
-                        p.due_kind === 'postnatal' || p.latest_type === 'postnatal' ? 'Postnatal'
-                        : p.due_kind === 'prenatal' || p.latest_type === 'prenatal' ? 'Prenatal'
-                        : 'Normal';
-                      const inQueue = queuedPatientIds.has(p.patient_id);
-                      return (
-                        <div key={p.patient_id} className="rounded-lg border border-ink-100 p-3 flex flex-col">
-                          <Link to={`/patients/${p.patient_id}`} className="font-medium text-sm text-ink-900 hover:text-primary-700 hover:underline truncate">
-                            {p.first_name} {p.last_name}
-                          </Link>
-                          <p className="text-xs text-ink-500 truncate mt-0.5">
-                            {typeLabel}{p.trimester ? ` · ${p.trimester}` : ''}{p.weeks != null && p.weeks !== '' ? ` ${p.weeks}wks` : ''}
-                          </p>
-                          <p className={`text-xs mt-1 font-medium ${p.returned_today ? 'text-emerald-600' : overdue ? 'text-red-600' : 'text-primary-700'}`}>
-                            {p.returned_today
-                              ? 'Returned today'
-                              : p.due_date
-                                ? overdue
-                                  ? `${-p.days_until}d overdue · was due ${formatDay(p.due_date)}`
-                                  : dueToday
-                                    ? `Due today · ${formatDay(p.due_date)}`
-                                    : `Due ${formatDay(p.due_date)} · in ${p.days_until}d`
-                                : `Last visit ${formatDay(p.last_visit)}`}
-                          </p>
-                          <div className="mt-2">
-                            {inQueue ? (
-                              <span className="text-xs font-semibold text-amber-700 bg-amber-100 rounded-full px-2 py-0.5">In queue</span>
-                            ) : p.returned_today ? null : (
-                              <Button size="sm" onClick={() => setFollowUpTarget({
-                                id: p.patient_id,
-                                first_name: p.first_name,
-                                last_name: p.last_name,
-                                due_kind: p.due_kind || p.latest_type || 'normal'
-                              })}>Queue</Button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </Card>
+              {/* Returning patients — follow-ups + next expected visits, one container */}
+              {!editing && (
+                <ReturningPatientsCard
+                  rows={followUpRows}
+                  month={followUpMonth}
+                  onMonthChange={setFollowUpMonth}
+                  upcoming={upcomingVisits}
+                  queuedIds={queuedPatientIds}
+                  onQueue={(r) => setFollowUpTarget({
+                    id: r.patient_id ?? r.id,
+                    first_name: r.first_name,
+                    last_name: r.last_name,
+                    due_kind: r.due_kind
+                  })}
+                />
               )}
             </>
           )}

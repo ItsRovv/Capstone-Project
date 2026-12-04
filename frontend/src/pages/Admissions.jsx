@@ -103,6 +103,15 @@ function WardTab({ ward, loading, onAdmit, canRecord }) {
   );
 }
 
+function Stat({ label, value }) {
+  return (
+    <Card padding="p-3 sm:p-4">
+      <p className="text-[11px] sm:text-xs font-bold text-ink-400 uppercase tracking-wider leading-tight">{label}</p>
+      <p className="text-xl sm:text-2xl font-bold text-ink-900 mt-1">{value}</p>
+    </Card>
+  );
+}
+
 function LogbookTab({ labelFor }) {
   const toast = useToast();
   const months = useMemo(() => lastMonths(), []);

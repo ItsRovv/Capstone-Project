@@ -7,7 +7,6 @@ import { Input, Select } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
 import { PageLoader } from '../components/UI/Spinner';
 import { useToast } from '../components/UI/Toast';
-import { useAuth } from '../contexts/AuthContext';
 import { useDraftState } from '../hooks/useFormDraft';
 import { admissionService } from '../services/admissionService';
 import api, { apiError } from '../services/api';
@@ -15,9 +14,6 @@ import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { KIND_META, feedSummary, EntryDetails } from '../components/admission/ChartingHistory';
 
 const TABS = [
-  // Midwives can't open the consultation module, so the monthly follow-up
-  // roster stays here for them; staff see it inside the consultation module.
-  { key: 'followups-month', label: 'Follow-ups', midwife: true, midwifeOnly: true, month: true },
   { key: 'charting-activity', label: "Midwife's notes" }
 ];
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -63,19 +59,8 @@ function lastMonths(count = 12) {
 export function Monitoring() {
   const { onOpenMenu } = useOutletContext();
   const toast = useToast();
-  const { user } = useAuth();
-  // Monitoring is the owner's oversight module — midwife_staff only.
-  const isAdmin = user?.role === 'midwife_staff';
-  const isDoctor = user?.role === 'midwife_staff';
-  const isMidwife = user?.role === 'midwife_staff';
   const [searchParams] = useSearchParams();
-  const visibleTabs = useMemo(
-    () => TABS.filter((t) =>
-      (t.key !== 'charting-activity' || isAdmin || isDoctor) &&
-      (isMidwife ? Boolean(t.midwife) : !t.midwifeOnly || (isDoctor && t.key === 'followups-month'))
-    ),
-    [isAdmin, isDoctor, isMidwife]
-  );
+  const visibleTabs = TABS;
 
   const [tab, setTab] = useDraftState('monitoring:tab', visibleTabs.find((t) => t.key === searchParams.get('tab')) || visibleTabs[0]);
   useEffect(() => {

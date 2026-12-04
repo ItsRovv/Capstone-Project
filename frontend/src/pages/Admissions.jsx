@@ -3,7 +3,6 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
-import { Badge } from '../components/UI/Badge';
 import { Select } from '../components/UI/Input';
 import { PageLoader } from '../components/UI/Spinner';
 import { EmptyState } from '../components/UI/EmptyState';
@@ -13,15 +12,13 @@ import { useAuth } from '../contexts/AuthContext';
 import { StatusChip } from '../components/admission/StatusChip';
 import { AdmitModal } from '../components/admission/AdmitModal';
 import { admissionService } from '../services/admissionService';
-import { queueService } from '../services/queueService';
 import { apiError } from '../services/api';
-import { canManageAdmission, followupState, formatDateTime, formatDay, monthKey, timeAgo, useClinicOptions, useWard } from '../lib/admission';
+import { canManageAdmission, formatDateTime, formatDay, monthKey, timeAgo, useClinicOptions, useWard } from '../lib/admission';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDraftState } from '../hooks/useFormDraft';
 
 const TABS = [
   { key: 'now', label: 'Ward' },
-  { key: 'followups', label: 'Follow-ups' },
   { key: 'logbook', label: 'Logbook' }
 ];
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -35,6 +32,7 @@ function lastMonths(count = 12) {
 }
 
 function WardTab({ ward, loading, onAdmit, canRecord }) {
+  const { user } = useAuth();
   if (loading) return <PageLoader />;
   if (!ward) return <Card><EmptyState icon={<Icon.Users width={40} height={40} />} title="Could not load the ward" description="Please refresh the page." /></Card>;
   const used = ward.totalBeds - ward.freeBeds.length;
@@ -52,7 +50,7 @@ function WardTab({ ward, loading, onAdmit, canRecord }) {
         <p className="text-sm text-ink-700">
           <span className="font-semibold text-ink-900">{used} of {ward.totalBeds}</span> beds in use in the {wardName}
         </p>
-        {ward.bedPrice === null && (
+        {ward.bedPrice === null && user?.role === 'it_staff' && (
           <Link to="/admin/settings?tab=rules" className="text-xs font-medium text-amber-700 hover:underline">Bed price per night is not set</Link>
         )}
       </div>
@@ -102,118 +100,6 @@ function WardTab({ ward, loading, onAdmit, canRecord }) {
         </Card>
       )}
     </div>
-  );
-}
-
-function FollowupsTab({ canRecord }) {
-  const toast = useToast();
-  const [rows, setRows] = useState(null);
-  const [queuedIds, setQueuedIds] = useState(new Set());
-  const [queueing, setQueueing] = useState(null);
-  const load = useCallback((silent = false) => {
-    Promise.all([
-      admissionService.followups('all'),
-      queueService.listToday().catch(() => [])
-    ]).then(([followups, queue]) => {
-      setRows(followups);
-      setQueuedIds(new Set((queue || []).filter((q) => q.status === 'waiting' || q.status === 'serving').map((q) => q.patient_id)));
-    }).catch((err) => { if (!silent) { toast.error(apiError(err, 'Could not load follow-ups')); setRows([]); } });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => { load(); }, [load]);
-  useAutoRefresh(() => load(true), 3000);
-
-  async function queueForPostnatal(f) {
-    setQueueing(f.id);
-    try {
-      const q = await queueService.add(f.patient_id, 'postnatal');
-      toast.success(`${f.first_name} queued for postnatal consultation #${String(q.queue_number).padStart(2, '0')}`);
-      setQueuedIds((prev) => new Set(prev).add(f.patient_id));
-    } catch (err) {
-      toast.error(apiError(err, 'Could not add to queue'));
-    } finally {
-      setQueueing(null);
-    }
-  }
-
-  async function markMissed(f) {
-    setQueueing(f.id);
-    try {
-      await admissionService.missFollowup(f.id);
-      toast.success(`${f.first_name}'s follow-up marked as missed`);
-      load();
-    } catch (err) {
-      toast.error(apiError(err, 'Could not mark as missed'));
-    } finally {
-      setQueueing(null);
-    }
-  }
-
-  if (!rows) return <PageLoader />;
-  const pending = rows.filter((f) => !f.done_at && !f.missed_at);
-  const done = rows.filter((f) => f.done_at || f.missed_at);
-  return (
-    <>
-      {pending.length === 0 ? (
-        <Card><EmptyState icon={<Icon.Check width={40} height={40} />} title="No follow-ups waiting" description="Check-ups after going home will show here, 3 and 7 days after discharge." /></Card>
-      ) : (
-        <Card padding="p-0" className="overflow-hidden">
-          <ul className="divide-y divide-ink-100">
-            {pending.map((f) => {
-              const state = followupState(f);
-              const queued = queuedIds.has(f.patient_id);
-              return (
-                <li key={f.id} className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center gap-3">
-                  <div className="flex-1 min-w-[12rem]">
-                    <Link to={`/admissions/${f.admission_id}`} className="font-medium text-ink-900 hover:text-primary-700 break-words">{f.first_name} {f.last_name}</Link>
-                    <p className="text-xs text-ink-500">Due {formatDay(f.due_at)}{f.contact_number ? ` · ${f.contact_number}` : ''}</p>
-                  </div>
-                  <Badge tone={state === 'overdue' ? 'danger' : 'info'}>{state === 'overdue' ? 'Overdue' : 'Coming up'}</Badge>
-                  {queued && <Badge tone="success">In queue</Badge>}
-                  {canRecord && (
-                    <>
-                      <Button size="sm" variant="secondary" loading={queueing === f.id} disabled={queued} onClick={() => queueForPostnatal(f)}>
-                        Queue
-                      </Button>
-                      <Button size="sm" variant="ghost" disabled={queueing === f.id} onClick={() => markMissed(f)} className="!text-red-600 hover:!bg-red-50">
-                        Missed
-                      </Button>
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
-      {done.length > 0 && (
-        <Card padding="p-0" className="overflow-hidden">
-          <div className="px-4 sm:px-6 py-3 border-b border-ink-100">
-            <h3 className="text-sm font-semibold text-ink-800">Recent follow-ups</h3>
-          </div>
-          <ul className="divide-y divide-ink-100">
-            {done.map((f) => (
-              <li key={f.id} className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center gap-3">
-                <div className="flex-1 min-w-[12rem]">
-                  <Link to={`/admissions/${f.admission_id}`} className="font-medium text-ink-900 hover:text-primary-700 break-words">{f.first_name} {f.last_name}</Link>
-                  <p className="text-xs text-ink-500">Due {formatDay(f.due_at)} · {f.missed_at ? `Missed ${formatDay(f.missed_at)}` : `Done ${formatDay(f.done_at)}`}{f.notes ? ` — ${f.notes}` : ''}</p>
-                </div>
-                <Badge tone={f.missed_at ? 'danger' : 'success'}>{f.missed_at ? 'Missed' : 'Done'}</Badge>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-    </>
-  );
-}
-
-function Stat({ label, value }) {
-  return (
-    <Card padding="p-3 sm:p-4">
-      <p className="text-[11px] sm:text-xs font-bold text-ink-400 uppercase tracking-wider leading-tight">{label}</p>
-      <p className="text-xl sm:text-2xl font-bold text-ink-900 mt-1">{value}</p>
-    </Card>
   );
 }
 
@@ -348,7 +234,6 @@ export function Admissions() {
             ))}
           </div>
           {tab === 'now' && <WardTab ward={ward} loading={wardLoading} canRecord={canRecord} onAdmit={(bed) => { setAdmitBed(bed); setAdmitOpen(true); }} />}
-          {tab === 'followups' && <FollowupsTab canRecord={canRecord} />}
           {tab === 'logbook' && <LogbookTab labelFor={labelFor} />}
         </div>
       </div>

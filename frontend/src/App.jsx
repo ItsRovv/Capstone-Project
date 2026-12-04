@@ -8,7 +8,6 @@ import { VerifyEmail } from './pages/VerifyEmail';
 import { Dashboard } from './pages/Dashboard';
 import { Patients } from './pages/Patients';
 import { PatientDetail } from './pages/PatientDetail';
-import { Consultations } from './pages/Consultations';
 import { ConsultationTransactions } from './pages/ConsultationTransactions';
 import { DoctorConsultations } from './pages/DoctorConsultations';
 import { Reports } from './pages/Reports';
@@ -19,16 +18,6 @@ import { AdmissionDetail } from './pages/AdmissionDetail';
 import { ClinicSettings } from './pages/ClinicSettings';
 import { Monitoring } from './pages/Monitoring';
 import { NotFound } from './pages/NotFound';
-import { useAuth } from './contexts/AuthContext';
-
-// One Consultation module: clinical roles get the consult workspace,
-// front-desk staff get the daily queue board. Both live at /consultations.
-function ConsultationModule() {
-  const { user } = useAuth();
-  return ['clinical_consultant', 'midwife_staff'].includes(user?.role)
-    ? <DoctorConsultations />
-    : <Consultations />;
-}
 
 export default function App() {
   return (
@@ -72,7 +61,7 @@ export default function App() {
         <Route index element={<ProtectedRoute roles={STAFF_ROLES}><Dashboard /></ProtectedRoute>} />
         <Route path="patients" element={<ProtectedRoute roles={STAFF_ROLES}><Patients /></ProtectedRoute>} />
         <Route path="patients/:id" element={<ProtectedRoute roles={STAFF_ROLES}><PatientDetail /></ProtectedRoute>} />
-        <Route path="consultations" element={<ProtectedRoute roles={['clinical_staff', 'clinical_consultant', 'midwife_staff']}><ConsultationModule /></ProtectedRoute>} />
+        <Route path="consultations" element={<ProtectedRoute roles={['clinical_staff', 'clinical_consultant', 'midwife_staff']}><DoctorConsultations /></ProtectedRoute>} />
         <Route path="doctor/consultations" element={<Navigate to="/consultations" replace />} />
         <Route path="transactions" element={<ProtectedRoute roles={[...CLINICAL_ROLES, 'admission_staff']}><ConsultationTransactions /></ProtectedRoute>} />
         <Route path="consultation-transactions" element={<Navigate to="/transactions" replace />} />

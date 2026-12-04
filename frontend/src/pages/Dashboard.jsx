@@ -254,7 +254,7 @@ export function Dashboard() {
                     <h2 className="text-sm font-semibold text-ink-800">Follow-up visits</h2>
                     <p className="text-xs text-ink-500">Check-ups after going home</p>
                   </div>
-                  <Link to="/admissions?tab=followups" className="text-xs font-medium text-primary-700 hover:text-primary-800">View all</Link>
+                  <Link to="/consultations" className="text-xs font-medium text-primary-700 hover:text-primary-800">View all</Link>
                 </div>
                 {followups.length === 0 ? (
                   <div className="text-sm text-ink-500 py-6 text-center">No follow-ups waiting.</div>
@@ -264,7 +264,7 @@ export function Dashboard() {
                       const overdue = followupState(f) === 'overdue';
                       return (
                         <li key={f.id}>
-                          <Link to="/admissions?tab=followups" className="flex items-center justify-between gap-3 py-2.5 hover:bg-ink-50/60 px-2 rounded-lg">
+                          <Link to="/consultations" className="flex items-center justify-between gap-3 py-2.5 hover:bg-ink-50/60 px-2 rounded-lg">
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-ink-900 break-words">{f.first_name} {f.last_name}</p>
                               <p className="text-xs text-ink-500">due {formatDay(f.due_at)}</p>

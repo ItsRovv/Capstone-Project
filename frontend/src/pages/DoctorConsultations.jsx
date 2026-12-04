@@ -202,7 +202,7 @@ function ReturningPatientsCard({ rows, month, onMonthChange, upcoming, queuedIds
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-3">
         <div>
           <h3 className="text-base sm:text-lg font-semibold text-ink-900">Returning patients</h3>
-          <p className="text-sm text-ink-500">Follow-up schedule and next expected visits — queue them right here.</p>
+          <p className="text-sm text-ink-500">Follow-up schedule and next expected visits.</p>
         </div>
         <input
           type="month"

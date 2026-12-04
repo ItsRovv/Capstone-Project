@@ -135,8 +135,10 @@ export function AdmissionDetail() {
   const canRecord = canRecordClinical(user?.role);
   const canManage = canManageAdmission(user?.role);
   const canEdit = canRecord && (!detail.locked || isClinical);
-  // Admission paperwork (fields, bed, items, checklist) is admission-staff work too.
-  const canAdmitEdit = canManage && (!detail.locked || isClinical);
+  // Admission paperwork (fields, bed) is admission-staff work — and clinical
+  // staff may update the Admit step only (clinical fields stay hidden/stripped).
+  const canAdmitPaperwork = canManage || user?.role === 'clinical_staff';
+  const canAdmitEdit = canAdmitPaperwork && (!detail.locked || isClinical);
   const canEditItems = canManage && (admission.status !== 'referred' || isClinical);
   const canReverse = isClinical;
   const canEditPatient = canEditModule(user, 'patients');
@@ -173,7 +175,7 @@ export function AdmissionDetail() {
   // The default birth time moves every minute, so it is left out until a delivery is saved.
   const stripTime = (payload) => (delivery ? payload : { ...payload, delivered_at: null });
   const savedDraft = JSON.stringify(stripTime(draftToPayload(deliveryToDraft(delivery))));
-  const dirty = canEdit && (JSON.stringify(formToPayload(form)) !== savedForm || JSON.stringify(stripTime(draftToPayload(draft))) !== savedDraft);
+  const dirty = (canEdit || canAdmitEdit) && (JSON.stringify(formToPayload(form)) !== savedForm || JSON.stringify(stripTime(draftToPayload(draft))) !== savedDraft);
   dirtyRef.current = dirty;
   const goToStep = (key) => {
     if (key === step || !dirty || window.confirm('You have unsaved changes on this step. Leave without saving?')) setStep(key);
@@ -265,7 +267,7 @@ export function AdmissionDetail() {
               This stay is closed. Only a consultant or the owner midwife can change it.
             </div>
           )}
-          {!canManage && (
+          {!canAdmitEdit && (
             <div className="rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900">
               You can look at this stay. Consultants, the owner midwife and admission staff update it.
             </div>
@@ -316,6 +318,7 @@ export function AdmissionDetail() {
               <AdmissionFields
                 form={form} setForm={setForm} byGroup={byGroup} disabled={!canAdmitEdit}
                 ward={detail.locked ? null : ward} currentAdmissionId={admission.id}
+                hideClinical={user?.role === 'clinical_staff'}
               />
               {canAdmitEdit && (
                 <div className="mt-5 flex justify-end">

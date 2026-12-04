@@ -41,7 +41,7 @@ export function moduleForPath(pathname) {
 // account has no allowed_modules override. Mirrors backend/middleware/moduleAccess.js.
 export const ROLE_MODULES = {
   clinical_staff: {
-    dashboard: 'edit', patients: 'edit', consultations: 'edit', admissions: 'view',
+    dashboard: 'edit', patients: 'edit', consultations: 'edit', admissions: 'edit',
     transactions: 'off', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
     'clinic-settings': 'view'
   },

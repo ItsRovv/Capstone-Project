@@ -61,6 +61,25 @@ describe('who can do what', () => {
     expect(Admission.create).not.toHaveBeenCalled();
   });
 
+  test('clinical staff can update admission paperwork but clinical fields are stripped', async () => {
+    Admission.findById.mockResolvedValue(stay());
+    Admission.update.mockResolvedValue(true);
+    const res = await as('clinical_staff', 'put', '/admissions/10').send({
+      informant_name: 'Juan Santos',
+      chief_complaint: 'should not save',
+      bp: '999/99',
+      risk_flags: ['diabetes'],
+      notes: 'should not save'
+    });
+    expect(res.status).toBe(200);
+    const sent = Admission.update.mock.calls[0][1];
+    expect(sent.informant_name).toBe('Juan Santos');
+    expect(sent.chief_complaint).toBeUndefined();
+    expect(sent.bp).toBeUndefined();
+    expect(sent.risk_flags).toBeUndefined();
+    expect(sent.notes).toBeUndefined();
+  });
+
   test('admission staff can look patients up and register new ones; IT staff cannot see patient data', async () => {
     Patient.findAll.mockResolvedValue([]);
     Patient.count.mockResolvedValue(0);

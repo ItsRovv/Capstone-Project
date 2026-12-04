@@ -10,7 +10,7 @@ const ConsultationTransaction = require('../models/ConsultationTransaction');
 const AuditLog = require('../models/AuditLog');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireAdmissionAccess, requireClinical, requireClinicalSigner, requireAdmissionOps, isClinical } = require('../middleware/role');
+const { requireAdmissionAccess, requireStaff, requireClinical, requireClinicalSigner, requireAdmissionOps, isClinical } = require('../middleware/role');
 const {
   validateAdmission, validateAdmissionUpdate, validateDelivery, validateAdmissionItem,
   validateDischarge, validateReferral, validatePackages, validateMidwifeNote, validateVitals, validateLaborEntry, validateChecklist,
@@ -451,10 +451,20 @@ router.get('/:id', loadAdmission(), async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-router.put('/:id', requireAdmissionOps, loadAdmission(), async (req, res) => {
+// Clinical chart fields live on the Admit form too, but only clinical roles may
+// change them — front desk updates admission paperwork without touching these.
+const CLINICAL_ONLY_ADMIT_FIELDS = [
+  'chief_complaint', 'admitting_diagnosis', 'bp', 'pulse', 'resp_rate', 'temperature',
+  'labor_notes', 'risk_flags', 'notes'
+];
+
+router.put('/:id', requireStaff, loadAdmission(), async (req, res) => {
   try {
     const { error, value } = validateAdmissionUpdate(req.body);
     if (error) return bad(res, error);
+    if (req.user?.role === 'clinical_staff') {
+      for (const f of CLINICAL_ONLY_ADMIT_FIELDS) delete value[f];
+    }
     if (value.bed_number !== undefined) {
       const wantsMove = value.bed_number !== '' && value.bed_number !== null && Number(value.bed_number) !== req.admission.bed_number;
       if (!svc.isActiveStatus(req.admission.status) || !wantsMove) {

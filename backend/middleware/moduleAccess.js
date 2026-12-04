@@ -38,7 +38,7 @@ const LABELS = {
 // modules its job needs. 'manage-users' is guarded by requireRole, not here.
 const ROLE_MODULES = {
   clinical_staff: {
-    dashboard: 'edit', patients: 'edit', consultations: 'edit', admissions: 'view',
+    dashboard: 'edit', patients: 'edit', consultations: 'edit', admissions: 'edit',
     transactions: 'off', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
     'clinic-settings': 'view'
   },

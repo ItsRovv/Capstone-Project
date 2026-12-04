@@ -141,7 +141,7 @@ export function formToPayload(form) {
   };
 }
 
-export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false }) {
+export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false }) {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const toggleFlag = (code) =>
     setForm((f) => ({
@@ -241,39 +241,43 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
         </div>
       </details>
 
-      <Textarea
-        label="Why did the patient come in?"
-        rows={2}
-        value={form.chief_complaint}
-        onChange={set('chief_complaint')}
-        placeholder="Example: contractions every 5 minutes since morning"
-      />
+      {!hideClinical && (
+        <>
+          <Textarea
+            label="Why did the patient come in?"
+            rows={2}
+            value={form.chief_complaint}
+            onChange={set('chief_complaint')}
+            placeholder="Example: contractions every 5 minutes since morning"
+          />
 
-      <div>
-        <p className="text-sm font-medium text-ink-700 mb-2">Check-up on arrival</p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Input label="Blood pressure" placeholder="e.g. 110/70" value={form.bp} onChange={set('bp')} />
-          <Input label="Pulse (per min)" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
-          <Input label="Breathing (per min)" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
-          <Input label="Temperature (°C)" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
-        </div>
-      </div>
+          <div>
+            <p className="text-sm font-medium text-ink-700 mb-2">Check-up on arrival</p>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <Input label="Blood pressure" placeholder="e.g. 110/70" value={form.bp} onChange={set('bp')} />
+              <Input label="Pulse (per min)" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
+              <Input label="Breathing (per min)" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
+              <Input label="Temperature (°C)" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
+            </div>
+          </div>
 
-      <Textarea
-        label="Labor notes"
-        rows={2}
-        hint="Contractions, how far open the cervix is, baby's heartbeat."
-        value={form.labor_notes}
-        onChange={set('labor_notes')}
-      />
+          <Textarea
+            label="Labor notes"
+            rows={2}
+            hint="Contractions, how far open the cervix is, baby's heartbeat."
+            value={form.labor_notes}
+            onChange={set('labor_notes')}
+          />
 
-      <Input
-        label="Admitting diagnosis (if known)"
-        value={form.admitting_diagnosis}
-        onChange={set('admitting_diagnosis')}
-      />
+          <Input
+            label="Admitting diagnosis (if known)"
+            value={form.admitting_diagnosis}
+            onChange={set('admitting_diagnosis')}
+          />
+        </>
+      )}
 
-      {flags.length > 0 && (
+      {!hideClinical && flags.length > 0 && (
         <div className="space-y-3">
           <div>
             <p className="text-sm font-medium text-ink-700">Any warning signs?</p>
@@ -344,7 +348,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
         )}
       </div>
 
-      <Textarea label="Other notes" rows={2} value={form.notes} onChange={set('notes')} />
+      {!hideClinical && <Textarea label="Other notes" rows={2} value={form.notes} onChange={set('notes')} />}
     </fieldset>
   );
 }

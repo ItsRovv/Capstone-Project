@@ -83,3 +83,23 @@ export function canViewModule(user, key) {
 export function canEditModule(user, key) {
   return level(user, key) === 'edit';
 }
+
+const MODULE_ROUTES = {
+  dashboard: '/',
+  patients: '/patients',
+  consultations: '/consultations',
+  transactions: '/transactions',
+  admissions: '/admissions',
+  reports: '/reports',
+  'pregnancy-tracking': '/pregnancy-tracking',
+  monitoring: '/monitoring',
+  'clinic-settings': '/admin/settings',
+  'manage-users': '/admin/users'
+};
+
+// First module the account can open, in sidebar order — used to bounce users
+// off pages their role/modules don't allow instead of showing a dead end.
+export function firstAvailableModule(user) {
+  const mod = MODULES.find((m) => canViewModule(user, m.key));
+  return mod ? MODULE_ROUTES[mod.key] : null;
+}

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, Navigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { DbStatusBanner } from './DbStatusBanner';
 import { useAuth } from '../contexts/AuthContext';
-import { MODULES, canViewModule, canEditModule, moduleForPath } from '../lib/modules';
+import { MODULES, canViewModule, canEditModule, moduleForPath, firstAvailableModule } from '../lib/modules';
 
 // Read-only modules: swallow clicks (mouse and keyboard) on any button unless it
 // sits inside an element marked data-readonly-ok (e.g. "show more" toggles).
@@ -64,14 +64,18 @@ export function Layout() {
           )}
           <div className="flex-1 min-h-0 overflow-y-auto print:h-auto print:overflow-visible">
             {blocked ? (
-              <div className="flex items-center justify-center h-full p-8">
-                <div className="max-w-sm text-center">
-                  <p className="text-lg font-bold text-ink-800">No access</p>
-                  <p className="text-sm text-ink-500 mt-2">
-                    Your account doesn't have access to {modLabel}. Ask an administrator to enable it in Manage Users.
-                  </p>
+              firstAvailableModule(user) ? (
+                <Navigate to={firstAvailableModule(user)} replace />
+              ) : (
+                <div className="flex items-center justify-center h-full p-8">
+                  <div className="max-w-sm text-center">
+                    <p className="text-lg font-bold text-ink-800">No access</p>
+                    <p className="text-sm text-ink-500 mt-2">
+                      Your account doesn't have access to any module. Ask an administrator to enable one in Manage Users.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )
             ) : (
               <Outlet context={{ onOpenMenu: () => setMobileOpen(true) }} />
             )}

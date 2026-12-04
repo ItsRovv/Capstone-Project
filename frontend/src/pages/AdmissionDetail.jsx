@@ -175,10 +175,20 @@ export function AdmissionDetail() {
   // The default birth time moves every minute, so it is left out until a delivery is saved.
   const stripTime = (payload) => (delivery ? payload : { ...payload, delivered_at: null });
   const savedDraft = JSON.stringify(stripTime(draftToPayload(deliveryToDraft(delivery))));
-  const dirty = (canEdit || canAdmitEdit) && (JSON.stringify(formToPayload(form)) !== savedForm || JSON.stringify(stripTime(draftToPayload(draft))) !== savedDraft);
+  // Admit paperwork auto-saves on step change; the delivery/baby draft still
+  // asks before leaving because saving it early would create a real record.
+  const admitDirty = canAdmitEdit && JSON.stringify(formToPayload(form)) !== savedForm;
+  const deliveryDirty = canEdit && JSON.stringify(stripTime(draftToPayload(draft))) !== savedDraft;
+  const dirty = admitDirty || deliveryDirty;
   dirtyRef.current = dirty;
-  const goToStep = (key) => {
-    if (key === step || !dirty || window.confirm('You have unsaved changes on this step. Leave without saving?')) setStep(key);
+  const goToStep = async (key) => {
+    if (key === step) return;
+    if (deliveryDirty && !window.confirm('You have unsaved changes on this step. Leave without saving?')) return;
+    if (admitDirty) {
+      await run('admission', () => admissionService.update(id, formToPayload(form)), null, formDraftKey);
+      reloadWard();
+    }
+    setStep(key);
   };
 
   // A check mark means the required data for that step is in. An amber "!" means it has a warning.

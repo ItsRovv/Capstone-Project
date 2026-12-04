@@ -68,7 +68,7 @@ export function AdmissionDetail() {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState('');
   const [refer, setRefer] = useState({ open: false, context: '' });
-  const [patientEdit, setPatientEdit] = useState(null); // full patient object while the edit modal is open
+  const [patientEdit, setPatientEdit] = useState({ open: false, patient: null, submitting: false }); // full patient object while the edit modal is open
   const [patientEditSubmitting, setPatientEditSubmitting] = useState(false);
   const [patientEditLoading, setPatientEditLoading] = useState(false);
   const dirtyRef = useRef(false);

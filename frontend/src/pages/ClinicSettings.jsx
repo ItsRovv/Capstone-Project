@@ -186,7 +186,7 @@ function RulesCard({ settings, onSaved }) {
       <div className="grid sm:grid-cols-3 gap-4">
         <Input label="Name of the room" hint="Example: Ward" value={form.ward_name} onChange={(e) => setForm((f) => ({ ...f, ward_name: e.target.value }))} />
         <Input label="Number of beds" inputMode="numeric" hint="You cannot go below a bed that is in use." value={form.ward_beds} onChange={(e) => setForm((f) => ({ ...f, ward_beds: e.target.value }))} />
-        <Input label="Price per bed per night (₱)" inputMode="decimal" placeholder="Not set" hint="Added to the bill automatically. A price change applies to new stays only." value={form.bed_price} onChange={(e) => setForm((f) => ({ ...f, bed_price: e.target.value }))} />
+        <Input label="Price per bed per night (₱)" inputMode="decimal" placeholder="Not set" hint="Added to the bill automatically. A price change applies to all stays, including ones already admitted." value={form.bed_price} onChange={(e) => setForm((f) => ({ ...f, bed_price: e.target.value }))} />
       </div>
       <div className="mt-5 flex justify-end"><Button onClick={save} loading={busy}>Save</Button></div>
     </Card>

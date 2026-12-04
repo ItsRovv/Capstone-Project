@@ -104,7 +104,7 @@ describe('who can do what', () => {
     Admission.create.mockResolvedValue(10);
     const res = await as(role, 'post', '/admissions').send({ patient_id: 1, bp: '110/70' });
     expect(res.status).toBe(201);
-    expect(Admission.create).toHaveBeenCalledWith(expect.objectContaining({ patient_id: 1, pregnancy_id: 3, bed_number: 1, bed_price: 500 }), 5);
+    expect(Admission.create).toHaveBeenCalledWith(expect.objectContaining({ patient_id: 1, pregnancy_id: 3, bed_number: 1 }), 5);
     expect(AuditLog.create).toHaveBeenCalled();
   });
 
@@ -346,9 +346,11 @@ describe('ward with 3 beds', () => {
     expect(res.body.bed_number).toBe(2);
   });
 
-  test('keeps the price per night that applied on the day she was admitted', async () => {
+  test('does not snapshot the bed price — it always comes from Clinic Settings', async () => {
     await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1, bed_number: 3 });
-    expect(Admission.create).toHaveBeenCalledWith(expect.objectContaining({ bed_number: 3, bed_price: 500 }), 5);
+    const saved = Admission.create.mock.calls[0][0];
+    expect(saved.bed_number).toBe(3);
+    expect(saved.bed_price ?? null).toBeNull();
   });
 
   test('refuses a bed that is taken and says who is in it', async () => {

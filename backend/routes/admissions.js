@@ -72,10 +72,12 @@ async function resolvePackages(codes) {
 }
 
 // Charge for the bed so far (or for the whole stay once it has ended).
-function stayBed(admission, discharge, referral) {
+// The price always comes from Clinic Settings — one source of truth, so a
+// price change applies to every stay, old and new.
+function stayBed(admission, discharge, referral, settings) {
   const end = discharge?.discharged_at || referral?.referred_at || new Date();
   return svc.bedCharge({
-    bedNumber: admission.bed_number, pricePerNight: admission.bed_price, start: admission.admitted_at, end
+    bedNumber: admission.bed_number, pricePerNight: priceOrNull(settings?.bed_price_per_night), start: admission.admitted_at, end
   });
 }
 
@@ -375,7 +377,6 @@ router.post('/', requireAdmissionOps, async (req, res) => {
         });
       }
     }
-    value.bed_price = ward.bedPrice;
     if (!value.admission_type) {
       const [priorStays, consultations] = await Promise.all([
         Admission.list({ patientId: value.patient_id }), Consultation.findByPatientId(value.patient_id)
@@ -421,7 +422,7 @@ router.get('/:id', loadAdmission(), async (req, res) => {
         message: `Only ${stay.hoursStayed} hour(s) since delivery. The usual minimum stay is ${stay.requiredHours} hours.`
       });
     }
-    const bed = stayBed(a, discharge, referral);
+    const bed = stayBed(a, discharge, referral, settings);
     const itemsSum = svc.itemsTotal(items);
     const totalStatus = svc.incompleteTotal(items, bed);
     const packages = await resolvePackages(a.philhealth_packages);
@@ -809,8 +810,10 @@ router.put('/:id/packages', requireClinical, loadAdmission({ allowLockedFor: ['*
 router.post('/:id/transaction', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
   try {
     const a = req.admission;
-    const [items, discharge, referral] = await Promise.all([Admission.listItems(a.id), Admission.getDischarge(a.id), Admission.getReferral(a.id)]);
-    const bed = stayBed(a, discharge, referral);
+    const [items, discharge, referral, settings] = await Promise.all([
+      Admission.listItems(a.id), Admission.getDischarge(a.id), Admission.getReferral(a.id), ClinicOption.getSettingsMap()
+    ]);
+    const bed = stayBed(a, discharge, referral, settings);
     const packages = await resolvePackages(a.philhealth_packages);
     if (!items.length && !packages.length && bed.amount <= 0) {
       return res.status(400).json({ message: 'Add at least one item used (or choose a PhilHealth package, or set the bed price) first.' });

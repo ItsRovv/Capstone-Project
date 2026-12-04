@@ -7,6 +7,7 @@ const Patient = require('../models/Patient');
 const Pregnancy = require('../models/Pregnancy');
 const PregnancyTrackingForm = require('../models/PregnancyTrackingForm');
 const ConsultationTransaction = require('../models/ConsultationTransaction');
+const Queue = require('../models/Queue');
 const AuditLog = require('../models/AuditLog');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
@@ -215,8 +216,17 @@ router.post('/followups/:id/done', requireAdmissionOps, async (req, res) => {
     const notes = typeof req.body?.notes === 'string' ? req.body.notes.slice(0, 1000) : null;
     const ok = await Admission.markFollowupDone(req.params.id, req.user.id, notes);
     if (!ok) return res.status(404).json({ message: 'Follow-up not found or already done' });
+    // Recording the visit queues the patient for a postnatal consult. Done
+    // here (not via POST /queue) so clinical roles don't need queue-write access.
+    let queued = null;
+    try {
+      const patientId = await Admission.followupPatientId(req.params.id);
+      if (patientId) queued = await Queue.add(patientId, 'postnatal');
+    } catch (e) {
+      console.warn('[admissions] could not queue postnatal consult:', e.message);
+    }
     await audit(req, 'UPDATE', Number(req.params.id), undefined, { done: true }, 'postpartum_followups');
-    res.json({ message: 'Follow-up marked as done' });
+    res.json({ message: 'Follow-up marked as done', queued });
   } catch (err) { routeError(res, err); }
 });
 

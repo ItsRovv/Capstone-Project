@@ -47,8 +47,9 @@ router.get('/today/count', requireStaff, async (req, res) => {
   }
 });
 
-// POST /api/queue — add a patient to today's queue (front desk and clinical roles)
-const QUEUE_WRITERS = ['clinical_staff', 'clinical_consultant', 'midwife_staff'];
+// POST /api/queue — add a patient to today's queue (front desk only;
+// clinicians serve the queue but don't manage it)
+const QUEUE_WRITERS = ['clinical_staff'];
 router.post('/', requireRole(...QUEUE_WRITERS), async (req, res) => {
   try {
     const { patient_id, consultation_type, trimester } = req.body;
@@ -86,7 +87,7 @@ router.patch('/:id/status', requireClinical, async (req, res) => {
   }
 });
 
-// DELETE /api/queue/:id — remove from queue (front desk and clinical roles)
+// DELETE /api/queue/:id — remove from queue (front desk only)
 router.delete('/:id', requireRole(...QUEUE_WRITERS), async (req, res) => {
   try {
     const entry = await Queue.findById(req.params.id);

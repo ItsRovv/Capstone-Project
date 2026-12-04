@@ -340,6 +340,14 @@ class Admission {
     return rows.map((r) => dec(r, [...FOLLOWUP_ENC, 'contact_number']));
   }
 
+  static async followupPatientId(id) {
+    const [rows] = await db.execute(
+      'SELECT a.patient_id FROM postpartum_followups f JOIN admissions a ON a.id = f.admission_id WHERE f.id = ?',
+      [id]
+    );
+    return rows[0]?.patient_id ?? null;
+  }
+
   static async markFollowupDone(id, userId, notes) {
     const d = enc({ notes }, FOLLOWUP_ENC);
     const [result] = await db.execute(

@@ -4,7 +4,6 @@ import { Button } from '../UI/Button';
 import { Textarea } from '../UI/Input';
 import { useToast } from '../UI/Toast';
 import { admissionService } from '../../services/admissionService';
-import { queueService } from '../../services/queueService';
 import { apiError } from '../../services/api';
 import { formatDay } from '../../lib/admission';
 import { useDraftState, readFormDraft } from '../../hooks/useFormDraft';
@@ -23,13 +22,14 @@ export function FollowupDoneModal({ followup, patientName, onClose, onDone }) {
   async function submit() {
     setSaving(true);
     try {
-      await admissionService.completeFollowup(followup.id, notes.trim() || null);
+      // The server queues the patient for a postnatal consult as part of
+      // marking the visit done — clinical roles can't write to the queue.
+      const res = await admissionService.completeFollowup(followup.id, notes.trim() || null);
       draft.clear();
-      try {
-        const q = await queueService.add(followup.patient_id, 'postnatal');
-        toast.success(`Follow-up recorded — queued for postnatal consultation #${String(q.queue_number).padStart(2, '0')}`);
-      } catch {
-        toast.success('Follow-up visit recorded (could not add to queue)');
+      if (res?.queued?.queue_number != null) {
+        toast.success(`Follow-up recorded — queued for postnatal consultation #${String(res.queued.queue_number).padStart(2, '0')}`);
+      } else {
+        toast.success('Follow-up visit recorded');
       }
       onClose();
       onDone?.();

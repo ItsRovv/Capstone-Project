@@ -274,6 +274,8 @@ export function DoctorConsultations() {
   // Clinical roles record consults and work the queue; front-desk staff
   // manage the queue and follow-ups but can't open the consult form.
   const canConsult = ['clinical_consultant', 'midwife_staff'].includes(user?.role);
+  // Queue management belongs to the front desk; clinicians only serve.
+  const canQueue = user?.role === 'clinical_staff';
 
   const [queue, setQueue] = useState([]);
   const [consultations, setConsultations] = useState([]);
@@ -618,7 +620,7 @@ export function DoctorConsultations() {
         title="Consultation"
         subtitle="Today's queue, follow-ups, and returning patients."
         onMenuClick={onOpenMenu}
-        right={
+        right={canQueue ? (
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
@@ -631,7 +633,7 @@ export function DoctorConsultations() {
               <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Queue</span><span className="hidden sm:inline">Add to queue</span>
             </Button>
           </div>
-        }
+        ) : null}
       />
 
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-4 md:pb-8">
@@ -734,7 +736,7 @@ export function DoctorConsultations() {
                                 <QueueChip
                                   key={q.id}
                                   q={q}
-                                  onClick={canConsult ? () => handleServeById(q.id) : () => handleRemoveFromQueue(q.id)}
+                                  onClick={canConsult ? () => handleServeById(q.id) : canQueue ? () => handleRemoveFromQueue(q.id) : undefined}
                                   actionLabel={canConsult ? 'Serve' : 'Remove'}
                                 />
                               ))}
@@ -805,19 +807,6 @@ export function DoctorConsultations() {
                         </div>
                       </div>
 
-                      {/* Monthly follow-up roster — same as staff Daily Queue */}
-                      <FollowUpSections
-                        rows={followUpRows}
-                        month={followUpMonth}
-                        onMonthChange={setFollowUpMonth}
-                        queuedIds={queuedPatientIds}
-                        onQueue={(r) => setFollowUpTarget({
-                          id: r.patient_id,
-                          first_name: r.first_name,
-                          last_name: r.last_name,
-                          due_kind: r.due_kind
-                        })}
-                      />
                     </Card>
                                         {/* Next patient mini-card */}
                     {nextWaiting && (
@@ -908,6 +897,20 @@ export function DoctorConsultations() {
                     )}
                   </div>
                 </div>
+
+                <ReturningPatientsCard
+                  rows={followUpRows}
+                  month={followUpMonth}
+                  onMonthChange={setFollowUpMonth}
+                  upcoming={upcomingVisits}
+                  queuedIds={queuedPatientIds}
+                  onQueue={canQueue ? (r) => setFollowUpTarget({
+                    id: r.patient_id ?? r.id,
+                    first_name: r.first_name,
+                    last_name: r.last_name,
+                    due_kind: r.due_kind
+                  }) : undefined}
+                />
                 </div>
               ) : (
                 /* ── No one being served ── */
@@ -986,7 +989,7 @@ export function DoctorConsultations() {
                                 <QueueChip
                                   key={q.id}
                                   q={q}
-                                  onClick={!canConsult ? () => handleRemoveFromQueue(q.id) : undefined}
+                                  onClick={!canConsult && canQueue ? () => handleRemoveFromQueue(q.id) : undefined}
                                   actionLabel="Remove"
                                 />
                               ))}
@@ -1048,12 +1051,12 @@ export function DoctorConsultations() {
                   onMonthChange={setFollowUpMonth}
                   upcoming={upcomingVisits}
                   queuedIds={queuedPatientIds}
-                  onQueue={(r) => setFollowUpTarget({
+                  onQueue={canQueue ? (r) => setFollowUpTarget({
                     id: r.patient_id ?? r.id,
                     first_name: r.first_name,
                     last_name: r.last_name,
                     due_kind: r.due_kind
-                  })}
+                  }) : undefined}
                 />
               )}
             </>

@@ -99,7 +99,7 @@ export function Dashboard() {
     try {
       const [patientsRes, reports, active, todayRes, recent, transactions, queueRes, admittedRes, followupRes] = await Promise.all([
         patientService.list('', { page: 1, limit: 50 }),
-        reportService.list(),
+        reportService.list().catch(() => []),
         monitoringService.returnVisits().then((r) => r.rows).catch(() => []),
         consultationService.today().catch(() => ({ count: 0 })),
         consultationService.recent(8).catch(() => []),

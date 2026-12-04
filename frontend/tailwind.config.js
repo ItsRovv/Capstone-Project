@@ -60,6 +60,11 @@ export default {
           '0%': { opacity: '0', transform: 'translateY(10px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' }
         },
+        /* Toast exit: fade while sweeping left, away from the bell */
+        'slide-out-left': {
+          '0%': { opacity: '1', transform: 'translateX(0)' },
+          '100%': { opacity: '0', transform: 'translateX(-28px)' }
+        },
         /* Modal / popover entry: scale + subtle rise */
         'scale-in': {
           '0%': { opacity: '0', transform: 'scale(0.96) translateY(6px)' },
@@ -83,6 +88,7 @@ export default {
       animation: {
         'fade-in':  'fade-in  0.22s cubic-bezier(0.25, 1, 0.5, 1)',
         'slide-up': 'slide-up 0.32s cubic-bezier(0.25, 1, 0.5, 1)',
+        'slide-out-left': 'slide-out-left 0.28s cubic-bezier(0.4, 0, 1, 1) forwards',
         'scale-in': 'scale-in 0.26s cubic-bezier(0.34, 1.56, 0.64, 1)',
         shimmer:    'shimmer  1.6s linear infinite',
         'bell-ring': 'bell-ring 0.7s ease-in-out'

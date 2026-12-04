@@ -367,12 +367,12 @@ export function Dashboard() {
             </div>
             )}
 
-            {/* Today's schedule — returning patients and their next expected visit */}
+            {/* Upcoming visits — returning patients and their next expected visit */}
             {canMonitoring && (
             <div className="bg-white rounded-lg border border-ink-200 p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h2 className="text-sm font-semibold text-ink-800">Today's schedule</h2>
+                  <h2 className="text-sm font-semibold text-ink-800">Upcoming visits</h2>
                   <p className="text-xs text-ink-500">Returning patients — next expected visit</p>
                 </div>
                 <Link to="/consultations" className="text-xs font-medium text-primary-700 hover:text-primary-800">

@@ -20,6 +20,7 @@ import { consultationTransactionService } from '../services/consultationTransact
 import { queueService } from '../services/queueService';
 import { apiError } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { canViewModule } from '../lib/modules';
 import { ReportDocument } from '../components/ReportDocument';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 
@@ -94,19 +95,28 @@ export function Dashboard() {
   const [admitted, setAdmitted] = useState([]);
   const [followups, setFollowups] = useState([]);
 
+  // Widgets and fetches follow module access — no Reports card or Daily
+  // Report for accounts without the reports module, etc.
+  const canPatients = canViewModule(user, 'patients');
+  const canConsultations = canViewModule(user, 'consultations');
+  const canTransactions = canViewModule(user, 'transactions');
+  const canReports = canViewModule(user, 'reports');
+  const canAdmissions = canViewModule(user, 'admissions');
+  const canMonitoring = canViewModule(user, 'monitoring');
+
   async function load(silent = false) {
     if (!silent) setLoading(true);
     try {
       const [patientsRes, reports, active, todayRes, recent, transactions, queueRes, admittedRes, followupRes] = await Promise.all([
-        patientService.list('', { page: 1, limit: 50 }),
-        reportService.list().catch(() => []),
-        monitoringService.returnVisits().then((r) => r.rows).catch(() => []),
-        consultationService.today().catch(() => ({ count: 0 })),
-        consultationService.recent(8).catch(() => []),
-        consultationTransactionService.listAll().catch(() => []),
-        queueService.listToday().catch(() => []),
-        admissionService.current().catch(() => []),
-        admissionService.followups('pending').catch(() => [])
+        canPatients ? patientService.list('', { page: 1, limit: 50 }) : Promise.resolve({ total: 0 }),
+        canReports ? reportService.list().catch(() => []) : Promise.resolve([]),
+        canMonitoring ? monitoringService.returnVisits().then((r) => r.rows).catch(() => []) : Promise.resolve([]),
+        canConsultations ? consultationService.today().catch(() => ({ count: 0 })) : Promise.resolve({ count: 0 }),
+        canConsultations ? consultationService.recent(8).catch(() => []) : Promise.resolve([]),
+        canTransactions ? consultationTransactionService.listAll().catch(() => []) : Promise.resolve([]),
+        canConsultations ? queueService.listToday().catch(() => []) : Promise.resolve([]),
+        canAdmissions ? admissionService.current().catch(() => []) : Promise.resolve([]),
+        canAdmissions ? admissionService.followups('pending').catch(() => []) : Promise.resolve([])
       ]);
 
       const patientTotal = patientsRes.total ?? patientsRes.data?.length ?? 0;
@@ -180,41 +190,19 @@ export function Dashboard() {
               </div>
 
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-              <Link to="/patients" className="block cursor-pointer">
-                <StatCard
-                  icon={<Icon.Users />}
-                  label="Total patients"
-                  value={stats.patients}
-                  tone="primary"
-                />
-              </Link>
-              <Link to="/consultations" className="block cursor-pointer">
-                <StatCard
-                  icon={<Icon.Stethoscope />}
-                  label="Today's consultations"
-                  value={stats.todayConsultations}
-                  tone="info"
-                />
-              </Link>
-              <Link to="/transactions" className="block cursor-pointer">
-                <StatCard
-                  icon={<Icon.Receipt />}
-                  label="Total transactions"
-                  value={stats.transactions}
-                  tone="success"
-                />
-              </Link>
-              <Link to="/reports" className="block cursor-pointer">
-                <StatCard
-                  icon={<Icon.Report />}
-                  label="Reports generated"
-                  value={stats.reports}
-                  tone="warning"
-                />
-              </Link>
+              {[
+                canPatients && { to: '/patients', icon: <Icon.Users />, label: 'Total patients', value: stats.patients, tone: 'primary' },
+                canConsultations && { to: '/consultations', icon: <Icon.Stethoscope />, label: "Today's consultations", value: stats.todayConsultations, tone: 'info' },
+                canTransactions && { to: '/transactions', icon: <Icon.Receipt />, label: 'Total transactions', value: stats.transactions, tone: 'success' },
+                canReports && { to: '/reports', icon: <Icon.Report />, label: 'Reports generated', value: stats.reports, tone: 'warning' }
+              ].filter(Boolean).map((s) => (
+                <Link key={s.to} to={s.to} className="block cursor-pointer">
+                  <StatCard icon={s.icon} label={s.label} value={s.value} tone={s.tone} />
+                </Link>
+              ))}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className={`grid grid-cols-1 gap-4 ${canAdmissions ? 'lg:grid-cols-2' : ''}`}>
               {/* Quick actions */}
               <Card>
                 <CardHeader
@@ -222,6 +210,7 @@ export function Dashboard() {
                   subtitle="Common workflows to get you started."
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {canPatients && (
                   <Link to="/patients?action=add" className="block">
                     <div className="rounded-xl border border-ink-100 p-4 hover:border-primary-300 hover:bg-primary-50/40 transition-colors">
                       <div className="w-9 h-9 rounded-lg bg-primary-100 text-primary-600 inline-flex items-center justify-center mb-3">
@@ -231,6 +220,8 @@ export function Dashboard() {
                       <p className="text-xs text-ink-500 mt-0.5">Register a new patient</p>
                     </div>
                   </Link>
+                  )}
+                  {canConsultations && (
                   <Link to="/patients?action=consult" className="block">
                     <div className="rounded-xl border border-ink-100 p-4 hover:border-primary-300 hover:bg-primary-50/40 transition-colors">
                       <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-600 inline-flex items-center justify-center mb-3">
@@ -240,6 +231,8 @@ export function Dashboard() {
                       <p className="text-xs text-ink-500 mt-0.5">Record a visit</p>
                     </div>
                   </Link>
+                  )}
+                  {canAdmissions && (
                   <button
                     type="button"
                     onClick={() => setQuickDischargeOpen(true)}
@@ -253,9 +246,11 @@ export function Dashboard() {
                       <p className="text-xs text-ink-500 mt-0.5">Check before going home</p>
                     </div>
                   </button>
+                  )}
                 </div>
               </Card>
 
+              {canAdmissions && (
               <div className="bg-white rounded-lg border border-ink-200 p-4">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -287,10 +282,13 @@ export function Dashboard() {
                   </ul>
                 )}
               </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {(canConsultations || canAdmissions) && (
+            <div className={`grid grid-cols-1 gap-4 ${canConsultations && canAdmissions ? 'lg:grid-cols-2' : ''}`}>
               {/* Today's queue */}
+              {canConsultations && (
               <div className="bg-white rounded-lg border border-ink-200 p-4">
                 {(() => {
                   const activeQueue = queue.filter((q) => q.status === 'waiting' || q.status === 'serving');
@@ -343,7 +341,9 @@ export function Dashboard() {
                   );
                 })()}
               </div>
+              )}
 
+              {canAdmissions && (
               <div className="bg-white rounded-lg border border-ink-200 p-4">
                 <div className="flex items-center justify-between mb-3">
                   <div>
@@ -372,9 +372,12 @@ export function Dashboard() {
                   </ul>
                 )}
               </div>
+              )}
             </div>
+            )}
 
             {/* Today's schedule — returning patients and their next expected visit */}
+            {canMonitoring && (
             <div className="bg-white rounded-lg border border-ink-200 p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
@@ -428,9 +431,12 @@ export function Dashboard() {
                 </div>
               )}
             </div>
+            )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {(canReports || canConsultations) && (
+            <div className={`grid grid-cols-1 gap-4 ${canReports && canConsultations ? 'lg:grid-cols-2' : ''}`}>
             {/* Daily report */}
+            {canReports && (
             <Card className="flex flex-col">
               <div className="flex items-center gap-3 mb-3">
                 <div className="w-10 h-10 rounded-xl bg-primary-100 text-primary-600 inline-flex items-center justify-center">
@@ -458,8 +464,10 @@ export function Dashboard() {
                 Generate report
               </Button>
             </Card>
+            )}
 
             {/* Recently accessed — consultations carousel */}
+            {canConsultations && (
             <div className="bg-white rounded-lg border border-ink-200 p-4">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-semibold text-ink-800">Recent consultations</h2>
@@ -509,7 +517,9 @@ export function Dashboard() {
                 </div>
               )}
             </div>
+            )}
             </div>
+            )}
           </>
         )}
         </div>

@@ -413,12 +413,12 @@ export function Consultations() {
                   );
                 })
                 .map((p) => (
-                  <li key={p.id}>
+                  <li key={p.id} className="flex items-center gap-2 px-3 py-2">
                     <button
                       type="button"
                       disabled={adding}
                       onClick={() => handlePickPatient(p)}
-                      className="w-full text-left px-3 py-3 flex items-center gap-3 hover:bg-ink-50 rounded-md transition-colors disabled:opacity-50"
+                      className="flex-1 min-w-0 text-left flex items-center gap-3 hover:bg-ink-50 rounded-md transition-colors disabled:opacity-50"
                     >
                       <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-600 inline-flex items-center justify-center text-xs font-bold flex-shrink-0">
                         {p.first_name?.charAt(0)?.toUpperCase()}
@@ -431,10 +431,14 @@ export function Consultations() {
                           {p.age || '—'} yrs · {p.contact_number || '—'}
                         </p>
                       </div>
-                      <div className="ml-auto text-ink-400">
-                        <Icon.Chevron width={14} height={14} />
-                      </div>
                     </button>
+                    <Button
+                      size="sm"
+                      disabled={adding}
+                      onClick={() => handlePickPatient(p)}
+                    >
+                      Queue
+                    </Button>
                   </li>
                 ))}
               {pickerPatients.filter((p) => {

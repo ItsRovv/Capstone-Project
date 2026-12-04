@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import { Card, CardHeader } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
-import { RoleBadge } from '../components/UI/Badge';
 import { Spinner, PageLoader } from '../components/UI/Spinner';
 import { Modal } from '../components/UI/Modal';
 import { Icon } from '../components/Icon';
@@ -200,7 +199,6 @@ export function Dashboard() {
                     {user?.name || 'Staff'}
                   </h1>
                   <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <RoleBadge role={user?.role} />
                     <span className="text-sm text-ink-500">
                       Good {greet()} — here's what's happening at JLMC today.
                     </span>

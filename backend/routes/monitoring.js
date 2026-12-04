@@ -151,6 +151,14 @@ router.get('/return-visits', requireStaff, async (req, res) => {
       consider(c.patient_id, c.next_visit, 'normal');
     }
 
+    // Patients queued today have returned — the dashboard shows them as
+    // returned instead of still listing their visit as upcoming.
+    const [queuedRows] = await db.execute(
+      `SELECT DISTINCT patient_id FROM queue_entries WHERE entry_date = ? AND status <> 'skipped'`,
+      [today]
+    );
+    const queuedToday = new Set(queuedRows.map((r) => r.patient_id));
+
     const rows = [];
     for (const [pid, p] of patients) {
       const d = due.get(pid);
@@ -163,7 +171,7 @@ router.get('/return-visits', requireStaff, async (req, res) => {
       }
       const daysUntil = d ? Math.round((new Date(d.due_date) - new Date(today)) / dayMs) : null;
       if (d && (daysUntil > ahead || daysUntil < -back)) continue;
-      rows.push({ ...p, due_date: d?.due_date || null, due_kind: d?.kind || null, days_until: daysUntil });
+      rows.push({ ...p, due_date: d?.due_date || null, due_kind: d?.kind || null, days_until: daysUntil, returned_today: queuedToday.has(pid) });
     }
 
     rows.sort((a, b) => {
@@ -199,6 +207,9 @@ router.get('/followups-month', requireStaff, async (req, res) => {
               (SELECT MIN(c2.visit_date) FROM consultations c2
                WHERE c2.patient_id = c.patient_id AND c2.id <> c.id
                  AND c2.visit_date >= c.visit_date) AS returned_date,
+              (SELECT MIN(q.entry_date) FROM queue_entries q
+               WHERE q.patient_id = c.patient_id
+                 AND q.entry_date > c.visit_date::date) AS returned_queue_date,
               preg.trimester, preg.weeks
        FROM consultations c
        JOIN patients pa ON pa.id = c.patient_id
@@ -230,8 +241,10 @@ router.get('/followups-month', requireStaff, async (req, res) => {
           last_name: r.last_name,
           due_kind: r.consultation_type || 'normal',
           due_date: due,
-          returned: Boolean(r.returned_date),
-          returned_date: r.returned_date ? ymd(r.returned_date) : null,
+          returned: Boolean(r.returned_date || r.returned_queue_date),
+          returned_date: r.returned_date
+            ? ymd(r.returned_date)
+            : r.returned_queue_date ? ymd(r.returned_queue_date) : null,
           trimester: r.trimester || null,
           weeks: r.weeks ?? null
         });

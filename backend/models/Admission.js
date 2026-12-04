@@ -357,6 +357,18 @@ class Admission {
     return result.affectedRows > 0;
   }
 
+  // Queueing a patient means they showed up — close out any pending
+  // postpartum follow-ups for them so rosters stop listing them as due.
+  static async markFollowupsDoneForPatient(patientId, userId) {
+    await db.execute(
+      `UPDATE postpartum_followups f
+       SET done_at = NOW(), done_by = ?
+       FROM admissions a
+       WHERE f.admission_id = a.id AND a.patient_id = ? AND f.done_at IS NULL`,
+      [userId ?? null, patientId]
+    );
+  }
+
   // ── Referral ───────────────────────────────────────────────────────────
   static async getReferral(admissionId) {
     const [rows] = await db.execute('SELECT * FROM referrals WHERE admission_id = ?', [admissionId]);

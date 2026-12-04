@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 const CLINICAL_NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/patients', label: 'Patients' },
-  { to: '/doctor/consultations', label: 'Consultation' },
+  { to: '/consultations', label: 'Consultation' },
   { to: '/transactions', label: 'Transactions' },
   { to: '/admissions', label: 'Admission and Discharge' },
   { to: '/reports', label: 'Reports' },
@@ -22,7 +22,7 @@ const OWNER_NAV = [...CLINICAL_NAV, { to: '/monitoring', label: 'Monitoring' }];
 const CLINICAL_STAFF_NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/patients', label: 'Patients' },
-  { to: '/consultations', label: 'Daily Queue' },
+  { to: '/consultations', label: 'Consultation' },
   { to: '/admissions', label: 'Admission and Discharge' }
 ];
 

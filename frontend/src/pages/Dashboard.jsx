@@ -105,6 +105,9 @@ export function Dashboard() {
   // Returning-patient schedule is shared consultation data — visible to
   // anyone with consultations or monitoring access.
   const canReturnVisits = canConsultations || canMonitoring;
+  // One Consultation module for every role — /consultations renders the
+  // consult workspace for clinical roles and the queue board for staff.
+  const consultHome = '/consultations';
 
   async function load(silent = false) {
     if (!silent) setLoading(true);
@@ -378,7 +381,7 @@ export function Dashboard() {
                   <h2 className="text-sm font-semibold text-ink-800">Upcoming visits</h2>
                   <p className="text-xs text-ink-500">Returning patients — next expected visit</p>
                 </div>
-                <Link to="/consultations" className="text-xs font-medium text-primary-700 hover:text-primary-800">
+                <Link to={consultHome} className="text-xs font-medium text-primary-700 hover:text-primary-800">
                   View all
                 </Link>
               </div>
@@ -409,14 +412,16 @@ export function Dashboard() {
                           <p className="text-xs text-ink-500 truncate mt-0.5">
                             {typeLabel}{p.trimester ? ` · ${p.trimester}${p.weeks != null && p.weeks !== '' ? ` ${p.weeks}wks` : ''}` : ''}
                           </p>
-                          <p className={`text-xs mt-1 font-medium ${overdue ? 'text-red-600' : 'text-primary-700'}`}>
-                            {p.due_date
-                              ? overdue
-                                ? `${-p.days_until}d overdue · was due ${formatDate(p.due_date)}`
-                                : dueToday
-                                  ? `Due today · ${formatDate(p.due_date)}`
-                                  : `Due ${formatDate(p.due_date)} · in ${p.days_until}d`
-                              : `Last visit ${formatDate(p.last_visit)}`}
+                          <p className={`text-xs mt-1 font-medium ${p.returned_today ? 'text-emerald-600' : overdue ? 'text-red-600' : 'text-primary-700'}`}>
+                            {p.returned_today
+                              ? 'Returned today'
+                              : p.due_date
+                                ? overdue
+                                  ? `${-p.days_until}d overdue · was due ${formatDate(p.due_date)}`
+                                  : dueToday
+                                    ? `Due today · ${formatDate(p.due_date)}`
+                                    : `Due ${formatDate(p.due_date)} · in ${p.days_until}d`
+                                : `Last visit ${formatDate(p.last_visit)}`}
                           </p>
                         </div>
                       </Link>

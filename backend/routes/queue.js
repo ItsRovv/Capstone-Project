@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Queue = require('../models/Queue');
+const Admission = require('../models/Admission');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
 const { requireStaff, requireClinical } = require('../middleware/role');
@@ -58,6 +59,8 @@ router.post('/', requireRole(...QUEUE_WRITERS), async (req, res) => {
       return res.status(400).json({ message: 'consultation_type must be normal, prenatal, or postnatal' });
     }
     const result = await Queue.add(patient_id, consultation_type || 'normal', trimester);
+    // Being queued means the patient returned — close pending follow-ups.
+    await Admission.markFollowupsDoneForPatient(patient_id, req.user.id).catch(() => {});
     res.status(201).json(result);
   } catch (err) {
     routeError(res, err);

@@ -148,6 +148,25 @@ export function Dashboard() {
   // Silent background refresh — dashboard stats stay live for all roles.
   useAutoRefresh(() => load(true), 3000);
 
+  const statCards = [
+    canPatients && { to: '/patients', icon: <Icon.Users />, label: 'Total patients', value: stats.patients, tone: 'primary' },
+    canConsultations && { to: '/consultations', icon: <Icon.Stethoscope />, label: "Today's consultations", value: stats.todayConsultations, tone: 'info' },
+    canTransactions && { to: '/transactions', icon: <Icon.Receipt />, label: 'Total transactions', value: stats.transactions, tone: 'success' },
+    canReports && { to: '/reports', icon: <Icon.Report />, label: 'Reports generated', value: stats.reports, tone: 'warning' }
+  ].filter(Boolean);
+
+  const quickActions = [
+    canPatients && { to: '/patients?action=add', iconCls: 'bg-primary-100 text-primary-600', icon: <Icon.Plus />, title: 'Add patient', sub: 'Register a new patient' },
+    canConsultations && { to: '/patients?action=consult', iconCls: 'bg-emerald-100 text-emerald-600', icon: <Icon.Stethoscope />, title: 'New consultation', sub: 'Record a visit' },
+    canAdmissions && { onClick: () => setQuickDischargeOpen(true), iconCls: 'bg-amber-100 text-amber-600', icon: <Icon.Clipboard />, title: 'Pre-discharge checklist', sub: 'Check before going home' }
+  ].filter(Boolean);
+
+  // Column counts follow how many widgets the account can actually see.
+  const statCols = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' }[statCards.length] || 'lg:grid-cols-4';
+  const statMobileCols = statCards.length === 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2';
+  const actionCols = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2' }[quickActions.length] || 'sm:grid-cols-3';
+  const pairCols = (a, b) => (a && b ? 'lg:grid-cols-2' : '');
+
   async function generateReport() {
     setGenerating(true);
     setGenerated(null);
@@ -189,64 +208,38 @@ export function Dashboard() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-              {[
-                canPatients && { to: '/patients', icon: <Icon.Users />, label: 'Total patients', value: stats.patients, tone: 'primary' },
-                canConsultations && { to: '/consultations', icon: <Icon.Stethoscope />, label: "Today's consultations", value: stats.todayConsultations, tone: 'info' },
-                canTransactions && { to: '/transactions', icon: <Icon.Receipt />, label: 'Total transactions', value: stats.transactions, tone: 'success' },
-                canReports && { to: '/reports', icon: <Icon.Report />, label: 'Reports generated', value: stats.reports, tone: 'warning' }
-              ].filter(Boolean).map((s) => (
+              <div className={`grid ${statMobileCols} ${statCols} gap-2.5 sm:gap-4`}>
+              {statCards.map((s) => (
                 <Link key={s.to} to={s.to} className="block cursor-pointer">
                   <StatCard icon={s.icon} label={s.label} value={s.value} tone={s.tone} />
                 </Link>
               ))}
             </div>
 
-            <div className={`grid grid-cols-1 gap-4 ${canAdmissions ? 'lg:grid-cols-2' : ''}`}>
+            <div className={`grid grid-cols-1 gap-4 ${pairCols(canAdmissions, true)}`}>
               {/* Quick actions */}
               <Card>
                 <CardHeader
                   title="Quick actions"
                   subtitle="Common workflows to get you started."
                 />
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {canPatients && (
-                  <Link to="/patients?action=add" className="block">
-                    <div className="rounded-xl border border-ink-100 p-4 hover:border-primary-300 hover:bg-primary-50/40 transition-colors">
-                      <div className="w-9 h-9 rounded-lg bg-primary-100 text-primary-600 inline-flex items-center justify-center mb-3">
-                        <Icon.Plus />
+                <div className={`grid grid-cols-1 ${actionCols} gap-3`}>
+                  {quickActions.map((a) => {
+                    const inner = (
+                      <div className="rounded-xl border border-ink-100 p-4 h-full hover:border-primary-300 hover:bg-primary-50/40 transition-colors">
+                        <div className={`w-9 h-9 rounded-lg inline-flex items-center justify-center mb-3 ${a.iconCls}`}>
+                          {a.icon}
+                        </div>
+                        <p className="font-medium text-ink-900">{a.title}</p>
+                        <p className="text-xs text-ink-500 mt-0.5">{a.sub}</p>
                       </div>
-                      <p className="font-medium text-ink-900">Add patient</p>
-                      <p className="text-xs text-ink-500 mt-0.5">Register a new patient</p>
-                    </div>
-                  </Link>
-                  )}
-                  {canConsultations && (
-                  <Link to="/patients?action=consult" className="block">
-                    <div className="rounded-xl border border-ink-100 p-4 hover:border-primary-300 hover:bg-primary-50/40 transition-colors">
-                      <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-600 inline-flex items-center justify-center mb-3">
-                        <Icon.Stethoscope />
-                      </div>
-                      <p className="font-medium text-ink-900">New consultation</p>
-                      <p className="text-xs text-ink-500 mt-0.5">Record a visit</p>
-                    </div>
-                  </Link>
-                  )}
-                  {canAdmissions && (
-                  <button
-                    type="button"
-                    onClick={() => setQuickDischargeOpen(true)}
-                    className="block w-full text-left"
-                  >
-                    <div className="rounded-xl border border-ink-100 p-4 hover:border-primary-300 hover:bg-primary-50/40 transition-colors">
-                      <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-600 inline-flex items-center justify-center mb-3">
-                        <Icon.Clipboard />
-                      </div>
-                      <p className="font-medium text-ink-900">Pre-discharge checklist</p>
-                      <p className="text-xs text-ink-500 mt-0.5">Check before going home</p>
-                    </div>
-                  </button>
-                  )}
+                    );
+                    return a.to ? (
+                      <Link key={a.to} to={a.to} className="block">{inner}</Link>
+                    ) : (
+                      <button key={a.title} type="button" onClick={a.onClick} className="block w-full text-left">{inner}</button>
+                    );
+                  })}
                 </div>
               </Card>
 

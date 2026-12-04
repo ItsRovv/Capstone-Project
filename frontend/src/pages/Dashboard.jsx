@@ -11,7 +11,7 @@ import { patientService } from '../services/patientService';
 import { consultationService } from '../services/consultationService';
 import { admissionService } from '../services/admissionService';
 import { StatusChip } from '../components/admission/StatusChip';
-import { followupState, formatDay, timeAgo, useWard } from '../lib/admission';
+import { formatDay, timeAgo, useWard } from '../lib/admission';
 import { useDraftState } from '../hooks/useFormDraft';
 import { reportService } from '../services/reportService';
 import { monitoringService } from '../services/monitoringService';
@@ -92,7 +92,6 @@ export function Dashboard() {
   const [quickDischargeOpen, setQuickDischargeOpen] = useState(false);
   const { ward } = useWard();
   const [admitted, setAdmitted] = useState([]);
-  const [followups, setFollowups] = useState([]);
 
   // Widgets and fetches follow module access — no Reports card or Daily
   // Report for accounts without the reports module, etc.
@@ -112,7 +111,7 @@ export function Dashboard() {
   async function load(silent = false) {
     if (!silent) setLoading(true);
     try {
-      const [patientsRes, reports, active, todayRes, recent, transactions, queueRes, admittedRes, followupRes] = await Promise.all([
+      const [patientsRes, reports, active, todayRes, recent, transactions, queueRes, admittedRes] = await Promise.all([
         canPatients ? patientService.list('', { page: 1, limit: 50 }) : Promise.resolve({ total: 0 }),
         canReports ? reportService.list().catch(() => []) : Promise.resolve([]),
         canReturnVisits ? monitoringService.returnVisits().then((r) => r.rows).catch(() => []) : Promise.resolve([]),
@@ -120,8 +119,7 @@ export function Dashboard() {
         canConsultations ? consultationService.recent(8).catch(() => []) : Promise.resolve([]),
         canTransactions ? consultationTransactionService.listAll().catch(() => []) : Promise.resolve([]),
         canConsultations ? queueService.listToday().catch(() => []) : Promise.resolve([]),
-        canAdmissions ? admissionService.current().catch(() => []) : Promise.resolve([]),
-        canAdmissions ? admissionService.followups('pending').catch(() => []) : Promise.resolve([])
+        canAdmissions ? admissionService.current().catch(() => []) : Promise.resolve([])
       ]);
 
       const patientTotal = patientsRes.total ?? patientsRes.data?.length ?? 0;
@@ -138,7 +136,6 @@ export function Dashboard() {
       setRecentConsultations(recent);
       setQueue(queueRes || []);
       setAdmitted(admittedRes || []);
-      setFollowups(followupRes || []);
     } catch (err) {
       if (!silent) toast.error(apiError(err, 'Failed to load dashboard'));
     } finally {
@@ -170,7 +167,7 @@ export function Dashboard() {
   const statCols = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' }[statCards.length] || 'lg:grid-cols-4';
   const statMobileCols = statCards.length === 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2';
   const actionCols = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2' }[quickActions.length] || 'sm:grid-cols-3';
-  const pairCols = (a, b) => (a && b ? 'lg:grid-cols-2' : '');
+
 
   async function generateReport() {
     setGenerating(true);
@@ -220,7 +217,7 @@ export function Dashboard() {
               ))}
             </div>
 
-            <div className={`grid grid-cols-1 gap-4 ${pairCols(canAdmissions, true)}`}>
+            <div className="grid grid-cols-1 gap-4">
               {/* Quick actions */}
               <Card>
                 <CardHeader
@@ -247,39 +244,6 @@ export function Dashboard() {
                 </div>
               </Card>
 
-              {canAdmissions && (
-              <div className="bg-white rounded-lg border border-ink-200 p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <h2 className="text-sm font-semibold text-ink-800">Follow-up visits</h2>
-                    <p className="text-xs text-ink-500">Check-ups after going home</p>
-                  </div>
-                  <Link to="/consultations" className="text-xs font-medium text-primary-700 hover:text-primary-800">View all</Link>
-                </div>
-                {followups.length === 0 ? (
-                  <div className="text-sm text-ink-500 py-6 text-center">No follow-ups waiting.</div>
-                ) : (
-                  <ul className="divide-y divide-ink-100">
-                    {followups.slice(0, 5).map((f) => {
-                      const overdue = followupState(f) === 'overdue';
-                      return (
-                        <li key={f.id}>
-                          <Link to="/consultations" className="flex items-center justify-between gap-3 py-2.5 hover:bg-ink-50/60 px-2 rounded-lg">
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium text-ink-900 break-words">{f.first_name} {f.last_name}</p>
-                              <p className="text-xs text-ink-500">due {formatDay(f.due_at)}</p>
-                            </div>
-                            <span className={`text-xs font-medium px-2 py-1 rounded-md whitespace-nowrap ${overdue ? 'bg-red-50 text-red-700' : 'bg-sky-50 text-sky-700'}`}>
-                              {overdue ? 'Overdue' : 'Coming up'}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-              )}
             </div>
 
             {(canConsultations || canAdmissions) && (

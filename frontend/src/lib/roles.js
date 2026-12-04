@@ -1,25 +1,29 @@
 // Shared role helpers used across routing, redirects, and navigation.
+//
+// Roles:
+//   midwife_staff       — clinic owner: everything clinical + reports + monitoring
+//   clinical_consultant — consultations (pre/post-natal/normal) + billing + reports
+//   clinical_staff      — front desk: queues patients and lists basic info
+//   admission_staff     — Admission & Discharge records and item checklists
+//   it_staff            — system admin: Manage Users + Clinic Settings, no patient data
 
-export const STAFF_ROLES = ['admin', 'doctor', 'nurse', 'staff'];
+export const STAFF_ROLES = ['clinical_staff', 'clinical_consultant', 'admission_staff', 'midwife_staff'];
+export const IT_STAFF_ROLE = 'it_staff';
+export const CLINIC_APP_ROLES = [...STAFF_ROLES, IT_STAFF_ROLE];
 
-// The admission midwife only works in Admission and Discharge.
-export const MIDWIFE_ROLE = 'midwife';
-export const CLINIC_APP_ROLES = [...STAFF_ROLES, MIDWIFE_ROLE];
+// Roles that perform clinical work (consultations, charting, signing).
+export const CLINICAL_ROLES = ['clinical_consultant', 'midwife_staff'];
 
 export function isStaff(role) {
   return STAFF_ROLES.includes(role);
 }
 
-export function isMidwife(role) {
-  return role === MIDWIFE_ROLE;
-}
-
 /**
  * The landing route a user should be sent to after login.
- * Staff roles land on the clinic app at '/', the admission midwife on Admission and Discharge.
+ * IT staff land on Manage Users; everyone else lands on the dashboard.
  * Unknown / legacy roles are sent back to login.
  */
 export function roleHome(role) {
-  if (role === MIDWIFE_ROLE) return '/admissions';
+  if (role === IT_STAFF_ROLE) return '/admin/users';
   return STAFF_ROLES.includes(role) ? '/' : '/login';
 }

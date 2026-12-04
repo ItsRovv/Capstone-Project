@@ -15,7 +15,7 @@ import { AdmitModal } from '../components/admission/AdmitModal';
 import { admissionService } from '../services/admissionService';
 import { queueService } from '../services/queueService';
 import { apiError } from '../services/api';
-import { canRecordClinical, followupState, formatDateTime, formatDay, monthKey, timeAgo, useClinicOptions, useWard } from '../lib/admission';
+import { canManageAdmission, followupState, formatDateTime, formatDay, monthKey, timeAgo, useClinicOptions, useWard } from '../lib/admission';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDraftState } from '../hooks/useFormDraft';
 
@@ -315,7 +315,7 @@ export function Admissions() {
   const [admitBed, setAdmitBed] = useState(null);
   const { byGroup, labelFor } = useClinicOptions();
   const { ward, loading: wardLoading, reload: reloadWard } = useWard();
-  const canRecord = canRecordClinical(user?.role);
+  const canRecord = canManageAdmission(user?.role);
 
   return (
     <div className="h-full flex flex-col">

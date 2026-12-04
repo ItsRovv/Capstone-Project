@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const Pregnancy = require('../models/Pregnancy');
 const AuditLog = require('../models/AuditLog');
-const { requireStaff } = require('../middleware/role');
+const { requireStaff, requireClinical } = require('../middleware/role');
 const auth = require('../middleware/auth');
 const { routeError } = require('../utils/routeError');
 const { syncPregnancyToTracking } = require('../services/pregnancySyncService');
@@ -23,7 +23,7 @@ router.get('/', async (req, res) => {
 // Create a pregnancy record for a patient. If the patient already has an
 // active pregnancy, the incoming "Ongoing" record is merged into it instead —
 // prevents duplicates when a form is submitted twice.
-router.post('/', async (req, res) => {
+router.post('/', requireClinical, async (req, res) => {
   try {
     const patientId = req.params.patientId;
     if (String(req.body?.status || '').toLowerCase() === 'ongoing') {
@@ -69,7 +69,7 @@ router.post('/', async (req, res) => {
 });
 
 // Update a pregnancy record
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireClinical, async (req, res) => {
   try {
     const oldPregnancy = await Pregnancy.findById(req.params.id);
     // Merge with the existing record so partial updates (e.g. status-only)
@@ -104,7 +104,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete a pregnancy record
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireClinical, async (req, res) => {
   try {
     const oldPregnancy = await Pregnancy.findById(req.params.id);
     const deleted = await Pregnancy.delete(req.params.id);

@@ -17,9 +17,8 @@ import { KIND_META, feedSummary, EntryDetails } from '../components/admission/Ch
 const TABS = [
   // Midwives can't open the consultation module, so the monthly follow-up
   // roster stays here for them; staff see it inside the consultation module.
-  { key: 'followups-month', label: 'Follow-ups', midwife: true, midwifeOnly: true, month: true, help: 'Every recorded return visit due this month — normal, prenatal, and postnatal — marked returned, scheduled, or missed.', unit: '', fallback: null },
-  { key: 'expected-deliveries', label: 'Expected deliveries in JLMC', help: 'Patients due soon or overdue who plan to deliver at JLMC, from the tracking form and patient profiles.', unit: 'days ahead', fallback: 30 },
-  { key: 'charting-activity', label: "Midwife's notes", help: "Everything the midwives charted — notes, vitals, labor chart, and items used — across all admissions, with author and timestamp.", unit: '', fallback: null }
+  { key: 'followups-month', label: 'Follow-ups', midwife: true, midwifeOnly: true, month: true },
+  { key: 'charting-activity', label: "Midwife's notes" }
 ];
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -65,9 +64,10 @@ export function Monitoring() {
   const { onOpenMenu } = useOutletContext();
   const toast = useToast();
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
-  const isDoctor = user?.role === 'doctor';
-  const isMidwife = user?.role === 'midwife';
+  // Monitoring is the owner's oversight module — midwife_staff only.
+  const isAdmin = user?.role === 'midwife_staff';
+  const isDoctor = user?.role === 'midwife_staff';
+  const isMidwife = user?.role === 'midwife_staff';
   const [searchParams] = useSearchParams();
   const visibleTabs = useMemo(
     () => TABS.filter((t) =>
@@ -81,7 +81,6 @@ export function Monitoring() {
   useEffect(() => {
     if (!visibleTabs.some((t) => t.key === tab.key)) setTab(visibleTabs[0]);
   }, [visibleTabs, tab.key]);
-  const [days, setDays] = useDraftState('monitoring:days', 30);
   const [mode, setMode] = useDraftState('monitoring:mode', 'month'); // day | week | month
   const [dayValue, setDayValue] = useDraftState('monitoring:day', toIso());
   const [weekValue, setWeekValue] = useDraftState('monitoring:week', toIso());
@@ -104,7 +103,7 @@ export function Monitoring() {
         const data = await admissionService.chartingActivity(range);
         setRows(data.rows);
       } else {
-        const params = tab.month ? { month: monthValue } : { days };
+        const params = { month: monthValue };
         const { data } = await api.get(`/monitoring/${tab.key}`, { params });
         setRows(data.rows);
       }
@@ -115,7 +114,7 @@ export function Monitoring() {
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab.key, days, range.from, range.to, monthValue]);
+  }, [tab.key, range.from, range.to, monthValue]);
   useEffect(() => { load(); }, [load]);
 
   // Silent background refresh — monitoring lists stay live.
@@ -129,7 +128,7 @@ export function Monitoring() {
           <div className="flex gap-1 border-b border-ink-100 overflow-x-auto">
             {visibleTabs.map((t) => (
               <button
-                key={t.key} type="button" onClick={() => { setTab(t); setDays(t.fallback); }}
+                key={t.key} type="button" onClick={() => setTab(t)}
                 className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 ${tab.key === t.key ? 'border-primary-500 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800'}`}
               >
                 {t.label}
@@ -137,8 +136,7 @@ export function Monitoring() {
             ))}
           </div>
           <Card>
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <p className="text-sm text-ink-600 max-w-xl">{tab.help}</p>
+            <div className="flex flex-wrap items-end justify-start gap-3">
               {tab.key === 'charting-activity' ? (
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex bg-ink-100 rounded-lg p-1">
@@ -170,13 +168,10 @@ export function Monitoring() {
                   )}
                   {mode === 'all' && <p className="text-sm text-ink-500 self-center">Showing all charting records.</p>}
                 </div>
-              ) : tab.month ? (
-                <div className="w-full sm:w-48"><Input label="Month" type="month" value={monthValue} onChange={(e) => setMonthValue(e.target.value)} /></div>
               ) : (
-                <div className="w-full sm:w-48"><Input label={`Window (${tab.unit})`} inputMode="numeric" value={days} onChange={(e) => setDays(Math.min(365, Math.max(1, Number(e.target.value.replace(/[^0-9]/g, '')) || 1)))} /></div>
+                <div className="w-full sm:w-48"><Input label="Month" type="month" value={monthValue} onChange={(e) => setMonthValue(e.target.value)} /></div>
               )}
             </div>
-            {!tab.month && tab.key !== 'charting-activity' && <p className="text-xs text-ink-500 mt-2">Default window is 30 days, to be confirmed by the clinic.</p>}
           </Card>
           {!rows ? <PageLoader /> : rows.length === 0 ? (
             <Card><p className="text-sm text-ink-500 text-center py-6">Nothing in this list.</p></Card>
@@ -221,7 +216,7 @@ export function Monitoring() {
                       ))}
                     </tbody>
                   </table>
-                ) : tab.key === 'followups-month' ? (
+                ) : (
                   <table className="w-full text-sm">
                     <thead className="bg-ink-50 text-ink-600 text-xs uppercase tracking-wider">
                       <tr>
@@ -267,29 +262,6 @@ export function Monitoring() {
                           </tr>
                         );
                       })}
-                    </tbody>
-                  </table>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead className="bg-ink-50 text-ink-600 text-xs uppercase tracking-wider">
-                      <tr>
-                        <th className="text-left px-4 py-2.5">Patient</th>
-                        <th className="text-left px-4 py-2.5">Contact</th>
-                        <th className="text-left px-4 py-2.5">EDD</th>
-                        <th className="text-left px-4 py-2.5">Age of gestation</th>
-                        <th className="text-left px-4 py-2.5">Last consultation</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-ink-100">
-                      {rows.map((r) => (
-                        <tr key={`${r.patient_id}-${r.pregnancy_id || ''}`}>
-                          <td className="px-4 py-2.5"><Link className="font-medium text-primary-700 hover:underline" to={`/patients/${r.patient_id}`}>{r.first_name} {r.last_name}</Link></td>
-                          <td className="px-4 py-2.5 whitespace-nowrap">{r.contact_number || '—'}</td>
-                          <td className="px-4 py-2.5 whitespace-nowrap">{day(r.edd)}{r.overdue && <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-800">Overdue</span>}</td>
-                          <td className="px-4 py-2.5">{r.weeks || '—'}</td>
-                          <td className="px-4 py-2.5 whitespace-nowrap">{day(r.last_consultation)}</td>
-                        </tr>
-                      ))}
                     </tbody>
                   </table>
                 )}

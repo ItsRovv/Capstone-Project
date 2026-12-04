@@ -37,11 +37,43 @@ export function moduleForPath(pathname) {
   return null;
 }
 
+// Default module access per role — the least-privilege baseline used when an
+// account has no allowed_modules override. Mirrors backend/middleware/moduleAccess.js.
+export const ROLE_MODULES = {
+  clinical_staff: {
+    dashboard: 'edit', patients: 'edit', consultations: 'edit', admissions: 'view',
+    transactions: 'off', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
+    'clinic-settings': 'view'
+  },
+  clinical_consultant: {
+    dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
+    admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'off',
+    'clinic-settings': 'view'
+  },
+  admission_staff: {
+    dashboard: 'edit', patients: 'edit', consultations: 'view', transactions: 'view',
+    admissions: 'edit', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
+    'clinic-settings': 'view'
+  },
+  midwife_staff: {
+    dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
+    admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'edit',
+    'clinic-settings': 'view', 'manage-users': 'off'
+  },
+  it_staff: {
+    'clinic-settings': 'edit', 'manage-users': 'edit'
+  }
+};
+
 function level(user, key) {
   if (!user) return 'edit';
   const mods = user.allowed_modules;
-  if (!mods || typeof mods !== 'object' || Array.isArray(mods)) return 'edit';
-  return mods[key] === 'view' || mods[key] === 'edit' ? mods[key] : 'off';
+  // Per-account overrides win; otherwise the role's defaults apply.
+  const effective = (mods && typeof mods === 'object' && !Array.isArray(mods))
+    ? mods
+    : ROLE_MODULES[user.role];
+  if (!effective) return 'edit';
+  return effective[key] === 'view' || effective[key] === 'edit' ? effective[key] : 'off';
 }
 
 export function canViewModule(user, key) {

@@ -55,25 +55,30 @@ beforeEach(() => {
 describe('who can do what', () => {
   test('front-desk staff can view but not admit', async () => {
     Admission.listActive.mockResolvedValue([]);
-    expect((await as('staff', 'get', '/admissions/current')).status).toBe(200);
-    const res = await as('staff', 'post', '/admissions').send({ patient_id: 1 });
+    expect((await as('clinical_staff', 'get', '/admissions/current')).status).toBe(200);
+    const res = await as('clinical_staff', 'post', '/admissions').send({ patient_id: 1 });
     expect(res.status).toBe(403);
     expect(Admission.create).not.toHaveBeenCalled();
   });
 
-  test('admission midwife can look patients up but not create or change them', async () => {
+  test('admission staff can look patients up and register new ones; IT staff cannot see patient data', async () => {
     Patient.findAll.mockResolvedValue([]);
     Patient.count.mockResolvedValue(0);
     Patient.findById.mockResolvedValue({ id: 1, first_name: 'Maria', last_name: 'Santos' });
-    expect((await as('midwife', 'get', '/patients')).status).toBe(200);
-    expect((await as('midwife', 'get', '/patients/1')).status).toBe(200);
-    expect((await as('midwife', 'post', '/patients').send({ first_name: 'A', last_name: 'B' })).status).toBe(403);
-    expect((await as('midwife', 'put', '/patients/1').send({ first_name: 'A', last_name: 'B' })).status).toBe(403);
-    expect((await as('midwife', 'get', '/queue/today')).status).toBe(403);
-    expect((await as('midwife', 'get', '/reports')).status).toBe(403);
+    Patient.create.mockResolvedValue(5);
+    Patient.update.mockResolvedValue(true);
+    expect((await as('admission_staff', 'get', '/patients')).status).toBe(200);
+    expect((await as('admission_staff', 'get', '/patients/1')).status).toBe(200);
+    expect((await as('admission_staff', 'post', '/patients').send({ first_name: 'A', last_name: 'B' })).status).toBe(201);
+    expect((await as('admission_staff', 'put', '/patients/1').send({ first_name: 'A', last_name: 'B' })).status).toBe(200);
+    expect((await as('admission_staff', 'get', '/queue/today')).status).toBe(200);
+    expect((await as('admission_staff', 'post', '/queue').send({ patient_id: 1 })).status).toBe(403);
+    expect((await as('admission_staff', 'get', '/reports')).status).toBe(403);
+    expect((await as('it_staff', 'get', '/patients')).status).toBe(403);
+    expect((await as('it_staff', 'get', '/patients/1')).status).toBe(403);
   });
 
-  test.each(['nurse', 'midwife', 'doctor', 'admin'])('%s can admit', async (role) => {
+  test.each(['clinical_consultant', 'admission_staff', 'midwife_staff'])('%s can admit', async (role) => {
     Patient.findById.mockResolvedValue({ id: 1, first_name: 'Maria', last_name: 'Santos' });
     Admission.findActiveByPatient.mockResolvedValue(null);
     Pregnancy.findByPatientId.mockResolvedValue([{ id: 3, status: 'Ongoing' }]);
@@ -84,24 +89,24 @@ describe('who can do what', () => {
     expect(AuditLog.create).toHaveBeenCalled();
   });
 
-  test('only the administrator changes lists and settings, everyone on staff can read', async () => {
+  test('only IT staff changes lists and settings, everyone on staff can read', async () => {
     ClinicOption.list.mockResolvedValue([]);
     ClinicOption.getSettings.mockResolvedValue([]);
-    expect((await as('staff', 'get', '/clinic/options?group=item')).status).toBe(200);
-    expect((await as('staff', 'get', '/clinic/settings')).status).toBe(200);
-    for (const role of ['nurse', 'doctor', 'staff']) {
+    expect((await as('clinical_staff', 'get', '/clinic/options?group=item')).status).toBe(200);
+    expect((await as('clinical_staff', 'get', '/clinic/settings')).status).toBe(200);
+    for (const role of ['clinical_consultant', 'admission_staff', 'clinical_staff', 'midwife_staff']) {
       expect((await as(role, 'post', '/clinic/options').send({ option_group: 'item', label: 'x' })).status).toBe(403);
       expect((await as(role, 'put', '/clinic/settings').send({ min_stay_hours: 12 })).status).toBe(403);
     }
     ClinicOption.create.mockResolvedValue(9);
-    expect((await as('admin', 'post', '/clinic/options').send({ option_group: 'item', label: 'Gloves', price: 12 })).status).toBe(201);
+    expect((await as('it_staff', 'post', '/clinic/options').send({ option_group: 'item', label: 'Gloves', price: 12 })).status).toBe(201);
   });
 
   test('hidden list choices are only returned when asked for, so old records keep their wording', async () => {
     ClinicOption.list.mockResolvedValue([]);
-    await as('nurse', 'get', '/clinic/options?group=item');
+    await as('clinical_consultant', 'get', '/clinic/options?group=item');
     expect(ClinicOption.list).toHaveBeenLastCalledWith({ group: 'item', includeInactive: false });
-    await as('nurse', 'get', '/clinic/options?group=item&all=1');
+    await as('clinical_consultant', 'get', '/clinic/options?group=item&all=1');
     expect(ClinicOption.list).toHaveBeenLastCalledWith({ group: 'item', includeInactive: true });
   });
 });
@@ -110,14 +115,14 @@ describe('admitting', () => {
   test('refuses a second open stay for the same patient and points to the current one', async () => {
     Patient.findById.mockResolvedValue({ id: 1, first_name: 'Maria', last_name: 'Santos' });
     Admission.findActiveByPatient.mockResolvedValue({ id: 77 });
-    const res = await as('nurse', 'post', '/admissions').send({ patient_id: 1 });
+    const res = await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1 });
     expect(res.status).toBe(409);
     expect(res.body.admissionId).toBe(77);
     expect(Admission.create).not.toHaveBeenCalled();
   });
 
   test('rejects bad vitals with a readable message', async () => {
-    const res = await as('nurse', 'post', '/admissions').send({ patient_id: 1, pulse: 900 });
+    const res = await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1, pulse: 900 });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/pulse/);
   });
@@ -128,7 +133,7 @@ describe('discharge', () => {
 
   test('cannot discharge a patient who is in labor', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'in_labor' }));
-    const res = await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
+    const res = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
     expect(res.status).toBe(409);
   });
 
@@ -138,12 +143,12 @@ describe('discharge', () => {
     Admission.getDelivery.mockResolvedValue({ delivered_at: new Date(Date.now() - 2 * 3600000), newborns: [{ id: 1 }] });
     Admission.discharge.mockResolvedValue(4);
 
-    const early = await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
+    const early = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
     expect(early.status).toBe(409);
     expect(early.body.code).toBe('MIN_STAY');
     expect(Admission.discharge).not.toHaveBeenCalled();
 
-    const ok = await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved', override_reason: 'Patient insisted, stable' });
+    const ok = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved', override_reason: 'Patient insisted, stable' });
     expect(ok.status).toBe(201);
     expect(ok.body.followups).toBe(2);
     expect(Admission.discharge.mock.calls[0][3]).toHaveLength(2);
@@ -154,40 +159,40 @@ describe('discharge', () => {
     ClinicOption.findByGroupCode.mockResolvedValue({ code: 'transferred', active: true });
     Admission.getDelivery.mockResolvedValue({ delivered_at: new Date(Date.now() - 48 * 3600000) });
     Admission.discharge.mockResolvedValue(4);
-    expect((await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'transferred' })).body.followups).toBe(0);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'transferred' })).body.followups).toBe(0);
 
     Admission.findById.mockResolvedValue(stay({ status: 'admitted' }));
     Admission.getDelivery.mockResolvedValue(null);
     ClinicOption.findByGroupCode.mockResolvedValue(reason);
-    expect((await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved' })).body.followups).toBe(0);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' })).body.followups).toBe(0);
   });
 
   test('rejects a reason that is not in the clinic list', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'delivered' }));
     ClinicOption.findByGroupCode.mockResolvedValue(null);
-    expect((await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'made_up' })).status).toBe(400);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'made_up' })).status).toBe(400);
   });
 });
 
 describe('closed stays are locked', () => {
-  test('nurse cannot edit a discharged stay, administrator can', async () => {
+  test('front-desk staff cannot edit a discharged stay, clinical staff can', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'discharged' }));
     Admission.update.mockResolvedValue(true);
-    const denied = await as('nurse', 'put', '/admissions/10').send({ notes: 'late edit' });
+    const denied = await as('admission_staff', 'put', '/admissions/10').send({ notes: 'late edit' });
     expect(denied.status).toBe(403);
     expect(denied.body.message).toMatch(/administrator/);
-    expect((await as('admin', 'put', '/admissions/10').send({ notes: 'late edit' })).status).toBe(200);
+    expect((await as('midwife_staff', 'put', '/admissions/10').send({ notes: 'late edit' })).status).toBe(200);
   });
 
   test('items can still be added after discharge, but not to a referred stay by a nurse', async () => {
     ClinicOption.findById.mockResolvedValue({ id: 3, option_group: 'item', active: true, label: 'Room', price: '500.00' });
     Admission.addItem.mockResolvedValue(8);
     Admission.findById.mockResolvedValue(stay({ status: 'discharged' }));
-    expect((await as('nurse', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 2 })).status).toBe(201);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 2 })).status).toBe(201);
     expect(Admission.addItem).toHaveBeenCalledWith('10', expect.objectContaining({ label: 'Room', unit_price: 500, quantity: 2 }), 5);
 
     Admission.findById.mockResolvedValue(stay({ status: 'referred' }));
-    expect((await as('nurse', 'post', '/admissions/10/items').send({ option_id: 3 })).status).toBe(403);
+    expect((await as('admission_staff', 'post', '/admissions/10/items').send({ option_id: 3 })).status).toBe(403);
   });
 });
 
@@ -202,7 +207,7 @@ describe('items used -> transactions', () => {
     ConsultationTransaction.findByAdmissionId.mockResolvedValue([]);
     ConsultationTransaction.create.mockResolvedValue(55);
 
-    const first = await as('nurse', 'post', '/admissions/10/transaction');
+    const first = await as('clinical_consultant', 'post', '/admissions/10/transaction');
     expect(first.status).toBe(201);
     expect(first.body.total_amount).toBe(1000);
     expect(ConsultationTransaction.create).toHaveBeenCalledWith(expect.objectContaining({
@@ -211,7 +216,7 @@ describe('items used -> transactions', () => {
 
     ConsultationTransaction.findByAdmissionId.mockResolvedValue([{ id: 55, transaction_date: new Date(), recommendations: 'x' }]);
     ConsultationTransaction.update.mockResolvedValue(true);
-    const again = await as('nurse', 'post', '/admissions/10/transaction');
+    const again = await as('clinical_consultant', 'post', '/admissions/10/transaction');
     expect(again.status).toBe(200);
     expect(ConsultationTransaction.create).toHaveBeenCalledTimes(1);
     expect(ConsultationTransaction.update).toHaveBeenCalledWith(55, expect.objectContaining({ total_amount: 1000 }));
@@ -220,7 +225,7 @@ describe('items used -> transactions', () => {
   test('refuses an empty bill', async () => {
     Admission.findById.mockResolvedValue(stay({ philhealth_packages: [] }));
     Admission.listItems.mockResolvedValue([]);
-    expect((await as('nurse', 'post', '/admissions/10/transaction')).status).toBe(400);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/transaction')).status).toBe(400);
   });
 });
 
@@ -235,7 +240,7 @@ describe('front-desk privacy', () => {
     Admission.listFollowupsForAdmission.mockResolvedValue([{ id: 1, notes: 'secret', due_at: new Date() }]);
     Admission.getReferral.mockResolvedValue(null);
 
-    const staff = await as('staff', 'get', '/admissions/10');
+    const staff = await as('clinical_staff', 'get', '/admissions/10');
     expect(staff.status).toBe(200);
     const text = JSON.stringify(staff.body);
     for (const secret of ['Contractions', 'Term in labor', '110/70', 'secret', 'diabetes']) expect(text).not.toContain(secret);
@@ -243,21 +248,21 @@ describe('front-desk privacy', () => {
     expect(staff.body.itemsTotal).toBe(500);
     expect(staff.body.delivery.babies).toBe(1);
 
-    const nurse = await as('nurse', 'get', '/admissions/10');
+    const nurse = await as('clinical_consultant', 'get', '/admissions/10');
     expect(JSON.stringify(nurse.body)).toContain('Term in labor');
   });
 
   test('lists hide clinical fields from staff; prefill is clinical-only', async () => {
     Admission.listActive.mockResolvedValue([full]);
-    const list = await as('staff', 'get', '/admissions/current');
+    const list = await as('clinical_staff', 'get', '/admissions/current');
     expect(list.body[0].chief_complaint).toBeUndefined();
     expect(list.body[0].first_name).toBe('Maria');
-    expect((await as('staff', 'get', '/admissions/prefill/1')).status).toBe(403);
+    expect((await as('clinical_staff', 'get', '/admissions/prefill/1')).status).toBe(403);
   });
 });
 
 describe('consultation: delivery location recorded', () => {
-  const post = (body, role = 'doctor') => as(role, 'post', '/consultations').send({ patient_id: 1, ...body });
+  const post = (body, role = 'clinical_consultant') => as(role, 'post', '/consultations').send({ patient_id: 1, ...body });
 
   beforeEach(() => {
     Patient.findById.mockResolvedValue({ id: 1 });
@@ -317,19 +322,19 @@ describe('ward with 3 beds', () => {
 
   test('gives the lowest free bed when none is chosen', async () => {
     Admission.listActive.mockResolvedValue(occupied(1, 3));
-    const res = await as('nurse', 'post', '/admissions').send({ patient_id: 1 });
+    const res = await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1 });
     expect(res.status).toBe(201);
     expect(res.body.bed_number).toBe(2);
   });
 
   test('keeps the price per night that applied on the day she was admitted', async () => {
-    await as('nurse', 'post', '/admissions').send({ patient_id: 1, bed_number: 3 });
+    await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1, bed_number: 3 });
     expect(Admission.create).toHaveBeenCalledWith(expect.objectContaining({ bed_number: 3, bed_price: 500 }), 5);
   });
 
   test('refuses a bed that is taken and says who is in it', async () => {
     Admission.listActive.mockResolvedValue(occupied(2));
-    const res = await as('nurse', 'post', '/admissions').send({ patient_id: 1, bed_number: 2 });
+    const res = await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1, bed_number: 2 });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('BED_TAKEN');
     expect(res.body.message).toMatch(/P2 Occupant/);
@@ -338,32 +343,32 @@ describe('ward with 3 beds', () => {
 
   test('refuses a fourth patient when the ward is full', async () => {
     Admission.listActive.mockResolvedValue(occupied(1, 2, 3));
-    const res = await as('nurse', 'post', '/admissions').send({ patient_id: 1 });
+    const res = await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1 });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('WARD_FULL');
     expect(res.body.message).toMatch(/3 of 3 beds/);
   });
 
   test('refuses a bed number that does not exist', async () => {
-    const res = await as('nurse', 'post', '/admissions').send({ patient_id: 1, bed_number: 4 });
+    const res = await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1, bed_number: 4 });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/no Bed 4/);
   });
 
   test('two nurses grabbing the same bed at once: the database guard becomes a friendly message', async () => {
     Admission.create.mockRejectedValue(Object.assign(new Error('dup'), { code: '23505' }));
-    const res = await as('nurse', 'post', '/admissions').send({ patient_id: 1, bed_number: 1 });
+    const res = await as('clinical_consultant', 'post', '/admissions').send({ patient_id: 1, bed_number: 1 });
     expect(res.status).toBe(409);
     expect(res.body.message).toMatch(/just taken/);
   });
 
   test('ward board lists every bed, free or taken, and hides the complaint from front desk', async () => {
     Admission.listActive.mockResolvedValue([{ ...occupied(2)[0], chief_complaint: 'Contractions' }]);
-    const clinical = await as('nurse', 'get', '/admissions/ward');
+    const clinical = await as('clinical_consultant', 'get', '/admissions/ward');
     expect(clinical.body.totalBeds).toBe(3);
     expect(clinical.body.freeBeds).toEqual([1, 3]);
     expect(clinical.body.beds[1].admission.chief_complaint).toBe('Contractions');
-    const desk = await as('staff', 'get', '/admissions/ward');
+    const desk = await as('clinical_staff', 'get', '/admissions/ward');
     expect(desk.status).toBe(200);
     expect(desk.body.beds[1].admission.first_name).toBe('P2');
     expect(desk.body.beds[1].admission.chief_complaint).toBeUndefined();
@@ -373,23 +378,23 @@ describe('ward with 3 beds', () => {
     Admission.findById.mockResolvedValue(stay({ status: 'admitted', bed_number: 1 }));
     Admission.update.mockResolvedValue(true);
     Admission.findActiveByBed.mockResolvedValue({ id: 99, first_name: 'Liza', last_name: 'Reyes' });
-    const busy = await as('nurse', 'put', '/admissions/10').send({ bed_number: 2 });
+    const busy = await as('clinical_consultant', 'put', '/admissions/10').send({ bed_number: 2 });
     expect(busy.status).toBe(409);
     expect(busy.body.message).toMatch(/Liza Reyes/);
 
     Admission.findActiveByBed.mockResolvedValue(null);
-    expect((await as('nurse', 'put', '/admissions/10').send({ bed_number: 2 })).status).toBe(200);
+    expect((await as('clinical_consultant', 'put', '/admissions/10').send({ bed_number: 2 })).status).toBe(200);
     expect(Admission.update).toHaveBeenLastCalledWith('10', expect.objectContaining({ bed_number: 2 }));
 
     Admission.update.mockClear();
-    await as('nurse', 'put', '/admissions/10').send({ bed_number: 1, notes: 'x' });
+    await as('clinical_consultant', 'put', '/admissions/10').send({ bed_number: 1, notes: 'x' });
     expect(Admission.update.mock.calls[0][1].bed_number).toBeUndefined();
   });
 
   test('the bed cannot be changed once the stay is closed', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'discharged', bed_number: 1 }));
     Admission.update.mockResolvedValue(true);
-    await as('admin', 'put', '/admissions/10').send({ bed_number: 2, notes: 'late' });
+    await as('midwife_staff', 'put', '/admissions/10').send({ bed_number: 2, notes: 'late' });
     expect(Admission.update.mock.calls[0][1].bed_number).toBeUndefined();
   });
 
@@ -401,7 +406,7 @@ describe('ward with 3 beds', () => {
     Admission.getDischarge.mockResolvedValue(null);
     Admission.listFollowupsForAdmission.mockResolvedValue([]);
     Admission.getReferral.mockResolvedValue(null);
-    const res = await as('nurse', 'get', '/admissions/10');
+    const res = await as('clinical_consultant', 'get', '/admissions/10');
     expect(res.body.bed.number).toBe(2);
     expect(res.body.bed.nights).toBeGreaterThanOrEqual(2);
     expect(res.body.bed.amount).toBe(res.body.bed.nights * 500);
@@ -418,7 +423,7 @@ describe('ward with 3 beds', () => {
     Admission.getReferral.mockResolvedValue(null);
     ConsultationTransaction.findByAdmissionId.mockResolvedValue([]);
     ConsultationTransaction.create.mockResolvedValue(77);
-    const res = await as('nurse', 'post', '/admissions/10/transaction');
+    const res = await as('clinical_consultant', 'post', '/admissions/10/transaction');
     expect(res.status).toBe(201);
     const sent = ConsultationTransaction.create.mock.calls[0][0];
     expect(sent.vitamins[0]).toMatchObject({ id: 'bed_charge', custom: true });
@@ -429,13 +434,13 @@ describe('ward with 3 beds', () => {
 
   test('settings: cannot reduce beds below one that is in use', async () => {
     Admission.highestActiveBed.mockResolvedValue(3);
-    const blocked = await as('admin', 'put', '/clinic/settings').send({ ward_beds: 2 });
+    const blocked = await as('it_staff', 'put', '/clinic/settings').send({ ward_beds: 2 });
     expect(blocked.status).toBe(409);
     expect(blocked.body.message).toMatch(/Bed 3 is in use/);
     Admission.highestActiveBed.mockResolvedValue(2);
     ClinicOption.setSetting.mockResolvedValue(true);
     ClinicOption.getSettingsMap.mockResolvedValue({ ward_beds: '3' });
-    expect((await as('admin', 'put', '/clinic/settings').send({ ward_beds: 2 })).status).toBe(200);
+    expect((await as('it_staff', 'put', '/clinic/settings').send({ ward_beds: 2 })).status).toBe(200);
   });
 });
 
@@ -449,7 +454,7 @@ describe('PhilHealth packages in the payment step', () => {
     Admission.findById.mockResolvedValue(stay({ medicare: 'philhealth_member', philhealth_pin: '12-345678901-2', status: 'delivered', philhealth_packages: [] }));
     ClinicOption.list.mockResolvedValue(available);
     Admission.update.mockResolvedValue(true);
-    const res = await as('nurse', 'put', '/admissions/10/packages').send({ packages: ['nsdbf', '99460'] });
+    const res = await as('clinical_consultant', 'put', '/admissions/10/packages').send({ packages: ['nsdbf', '99460'] });
     expect(res.status).toBe(200);
     expect(Admission.update).toHaveBeenCalledWith('10', { philhealth_packages: ['nsdbf', '99460'] });
     expect(AuditLog.create).toHaveBeenCalled();
@@ -459,35 +464,36 @@ describe('PhilHealth packages in the payment step', () => {
     Admission.findById.mockResolvedValue(stay({ medicare: 'philhealth_member', philhealth_pin: '12-345678901-2', status: 'discharged', philhealth_packages: [] }));
     ClinicOption.list.mockResolvedValue(available);
     Admission.update.mockResolvedValue(true);
-    expect((await as('nurse', 'put', '/admissions/10/packages').send({ packages: ['nsdbf'] })).status).toBe(200);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/packages').send({ packages: ['nsdbf'] })).status).toBe(200);
   });
 
   test('a package needs PhilHealth coverage and a member PIN first', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'delivered', philhealth_packages: [], medicare: 'none' }));
     ClinicOption.list.mockResolvedValue(available);
-    const res = await as('nurse', 'put', '/admissions/10/packages').send({ packages: ['nsdbf'] });
+    const res = await as('clinical_consultant', 'put', '/admissions/10/packages').send({ packages: ['nsdbf'] });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('NO_COVERAGE');
   });
 
-  test('front desk cannot change packages; a referred stay needs the administrator', async () => {
-    expect((await as('staff', 'put', '/admissions/10/packages').send({ packages: [] })).status).toBe(403);
+  test('only clinical roles change packages; a referred stay still needs a clinical decision', async () => {
+    expect((await as('clinical_staff', 'put', '/admissions/10/packages').send({ packages: [] })).status).toBe(403);
+    expect((await as('admission_staff', 'put', '/admissions/10/packages').send({ packages: [] })).status).toBe(403);
     Admission.findById.mockResolvedValue(stay({ status: 'referred' }));
-    expect((await as('nurse', 'put', '/admissions/10/packages').send({ packages: [] })).status).toBe(403);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/packages').send({ packages: [] })).status).toBe(200);
   });
 
   test('rejects a package that is not in the clinic list, but keeps one that was hidden later', async () => {
     Admission.findById.mockResolvedValue(stay({ medicare: 'philhealth_member', philhealth_pin: '12-345678901-2', status: 'delivered', philhealth_packages: ['old_hidden'] }));
     ClinicOption.list.mockResolvedValue(available);
     Admission.update.mockResolvedValue(true);
-    expect((await as('nurse', 'put', '/admissions/10/packages').send({ packages: ['made_up'] })).status).toBe(400);
-    expect((await as('nurse', 'put', '/admissions/10/packages').send({ packages: ['old_hidden', '99460'] })).status).toBe(200);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/packages').send({ packages: ['made_up'] })).status).toBe(400);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/packages').send({ packages: ['old_hidden', '99460'] })).status).toBe(200);
   });
 
   test('rejects malformed input and duplicates', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'delivered' }));
-    expect((await as('nurse', 'put', '/admissions/10/packages').send({})).status).toBe(400);
-    expect((await as('nurse', 'put', '/admissions/10/packages').send({ packages: ['a', 'a'] })).status).toBe(400);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/packages').send({})).status).toBe(400);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/packages').send({ packages: ['a', 'a'] })).status).toBe(400);
   });
 
   test('stay details list each package with its amount and a PhilHealth total', async () => {
@@ -498,7 +504,7 @@ describe('PhilHealth packages in the payment step', () => {
     Admission.listFollowupsForAdmission.mockResolvedValue([]);
     Admission.getReferral.mockResolvedValue(null);
     ClinicOption.list.mockResolvedValue(available);
-    const res = await as('nurse', 'get', '/admissions/10');
+    const res = await as('clinical_consultant', 'get', '/admissions/10');
     expect(res.body.packages).toEqual([
       { code: 'nsdbf', label: 'Normal Spontaneous Delivery (Birthing Facility)', amount: 14000 },
       { code: '99460', label: 'Newborn Care Package', amount: 2950 }
@@ -514,7 +520,7 @@ describe('PhilHealth packages in the payment step', () => {
     ClinicOption.list.mockResolvedValue(available);
     ConsultationTransaction.findByAdmissionId.mockResolvedValue([]);
     ConsultationTransaction.create.mockResolvedValue(88);
-    const res = await as('nurse', 'post', '/admissions/10/transaction');
+    const res = await as('clinical_consultant', 'post', '/admissions/10/transaction');
     expect(res.status).toBe(201);
     const sent = ConsultationTransaction.create.mock.calls[0][0];
     expect(sent.packages.map((p) => p.code)).toEqual(['NSDBF', '99460']);
@@ -527,36 +533,36 @@ describe("Midwives' Notes", () => {
   test('a midwife saves a note and the author comes from the login, not the request', async () => {
     Admission.findById.mockResolvedValue(stay());
     Admission.addNote.mockResolvedValue(31);
-    const res = await as('midwife', 'post', '/admissions/10/notes').send({ description: 'Contractions every 4 minutes' });
+    const res = await as('clinical_consultant', 'post', '/admissions/10/notes').send({ description: 'Contractions every 4 minutes' });
     expect(res.status).toBe(201);
     expect(Admission.addNote).toHaveBeenCalledWith('10', 'Contractions every 4 minutes', 5);
-    const forged = await as('midwife', 'post', '/admissions/10/notes').send({ description: 'x', user_id: 99, noted_at: '2020-01-01' });
+    const forged = await as('clinical_consultant', 'post', '/admissions/10/notes').send({ description: 'x', user_id: 99, noted_at: '2020-01-01' });
     expect(forged.status).toBe(400);
   });
 
   test('an empty note is rejected and front-desk staff cannot read or write notes', async () => {
     Admission.findById.mockResolvedValue(stay());
-    expect((await as('nurse', 'post', '/admissions/10/notes').send({ description: '   ' })).status).toBe(400);
-    expect((await as('staff', 'get', '/admissions/10/notes')).status).toBe(403);
-    expect((await as('staff', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(403);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/notes').send({ description: '   ' })).status).toBe(400);
+    expect((await as('clinical_staff', 'get', '/admissions/10/notes')).status).toBe(403);
+    expect((await as('clinical_staff', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(403);
   });
 
   test('listing adds initials and the shift colour', async () => {
     Admission.findById.mockResolvedValue(stay());
     Admission.listNotes.mockResolvedValue([{ id: 1, description: 'ok', author_name: 'Ana Reyes', noted_at: '2026-10-31T02:00:00Z' }]);
-    const res = await as('midwife', 'get', '/admissions/10/notes');
+    const res = await as('clinical_consultant', 'get', '/admissions/10/notes');
     expect(res.status).toBe(200);
     expect(res.body[0]).toMatchObject({ initials: 'AR', shift: 'morning' });
   });
 
-  test('notes on a closed stay are locked; only the administrator can correct a note', async () => {
+  test('notes on a closed stay are locked for non-clinical staff; clinical roles can still correct with a reason', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'discharged' }));
-    expect((await as('nurse', 'post', '/admissions/10/notes').send({ description: 'late' })).status).toBe(403);
-    expect((await as('nurse', 'put', '/admissions/10/notes/1').send({ description: 'fix' })).status).toBe(403);
+    expect((await as('clinical_staff', 'post', '/admissions/10/notes').send({ description: 'late' })).status).toBe(403);
+    expect((await as('admission_staff', 'put', '/admissions/10/notes/1').send({ description: 'fix' })).status).toBe(403);
     Admission.findNote.mockResolvedValue({ id: 1, description: 'old' });
     Admission.updateNote.mockResolvedValue(true);
-    expect((await as('admin', 'put', '/admissions/10/notes/1').send({ description: 'fix' })).status).toBe(400);
-    const ok = await as('admin', 'put', '/admissions/10/notes/1').send({ description: 'fix', reason: 'Typo in the dose' });
+    expect((await as('midwife_staff', 'put', '/admissions/10/notes/1').send({ description: 'fix' })).status).toBe(400);
+    const ok = await as('midwife_staff', 'put', '/admissions/10/notes/1').send({ description: 'fix', reason: 'Typo in the dose' });
     expect(ok.status).toBe(200);
     expect(Admission.updateNote).toHaveBeenCalledWith('10', '1', 'fix', 'Typo in the dose', 5);
     expect(AuditLog.create).toHaveBeenCalledWith(expect.objectContaining({ action: 'UPDATE', tableName: 'midwife_notes' }));
@@ -568,7 +574,7 @@ describe('Risk flags, referral reversal and discharge gating', () => {
 
   test('a normal delivery is blocked while a referral-level flag has no recorded reason', async () => {
     Admission.findById.mockResolvedValue(stay({ risk_flags: ['placenta_previa'], risk_ack_reason: null }));
-    const res = await as('midwife', 'put', '/admissions/10/delivery').send(delivery);
+    const res = await as('clinical_consultant', 'put', '/admissions/10/delivery').send(delivery);
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('RISK_CONFLICT');
     expect(Admission.saveDelivery).not.toHaveBeenCalled();
@@ -578,47 +584,47 @@ describe('Risk flags, referral reversal and discharge gating', () => {
     Admission.findById.mockResolvedValue(stay({ risk_flags: ['placenta_previa'], risk_ack_reason: 'Doctor reviewed, low-lying only' }));
     Admission.saveDelivery.mockResolvedValue(3);
     require('../services/admissionSync').onDelivered.mockResolvedValue();
-    expect((await as('midwife', 'put', '/admissions/10/delivery').send(delivery)).status).toBe(200);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/delivery').send(delivery)).status).toBe(200);
   });
 
   test('"continue at clinic" needs a reason; the server stamps who decided', async () => {
     Admission.findById.mockResolvedValue(stay({ risk_flags: ['breech'] }));
     Admission.acknowledgeRisk.mockResolvedValue(true);
-    expect((await as('midwife', 'post', '/admissions/10/risk-ack').send({})).status).toBe(400);
-    expect((await as('midwife', 'post', '/admissions/10/risk-ack').send({ reason: 'ok' })).status).toBe(400);
-    const res = await as('midwife', 'post', '/admissions/10/risk-ack').send({ reason: 'Doctor will attend the birth here' });
+    expect((await as('clinical_consultant', 'post', '/admissions/10/risk-ack').send({})).status).toBe(400);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/risk-ack').send({ reason: 'ok' })).status).toBe(400);
+    const res = await as('clinical_consultant', 'post', '/admissions/10/risk-ack').send({ reason: 'Doctor will attend the birth here' });
     expect(res.status).toBe(201);
     expect(Admission.acknowledgeRisk).toHaveBeenCalledWith('10', 'Doctor will attend the birth here', 5);
-    expect((await as('staff', 'post', '/admissions/10/risk-ack').send({ reason: 'Doctor will attend' })).status).toBe(403);
+    expect((await as('clinical_staff', 'post', '/admissions/10/risk-ack').send({ reason: 'Doctor will attend' })).status).toBe(403);
   });
 
   test('only a doctor or admin can reverse a referral, with a reason', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'referred' }));
     Admission.reverseReferral.mockResolvedValue(true);
-    expect((await as('midwife', 'post', '/admissions/10/referral/reverse').send({ reason: 'Referral cancelled' })).status).toBe(403);
-    expect((await as('doctor', 'post', '/admissions/10/referral/reverse').send({})).status).toBe(400);
-    const res = await as('doctor', 'post', '/admissions/10/referral/reverse').send({ reason: 'Referral cancelled, patient stayed' });
+    expect((await as('admission_staff', 'post', '/admissions/10/referral/reverse').send({ reason: 'Referral cancelled' })).status).toBe(403);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/referral/reverse').send({})).status).toBe(400);
+    const res = await as('clinical_consultant', 'post', '/admissions/10/referral/reverse').send({ reason: 'Referral cancelled, patient stayed' });
     expect(res.status).toBe(200);
     expect(Admission.reverseReferral).toHaveBeenCalledWith('10', 'Referral cancelled, patient stayed', expect.any(Number));
     Admission.findById.mockResolvedValue(stay({ status: 'admitted' }));
-    expect((await as('doctor', 'post', '/admissions/10/referral/reverse').send({ reason: 'Referral cancelled' })).status).toBe(409);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/referral/reverse').send({ reason: 'Referral cancelled' })).status).toBe(409);
   });
 
   test('routine discharge is blocked without baby details, and allowed with a logged reason', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'delivered' }));
     Admission.getDelivery.mockResolvedValue({ delivered_at: new Date(Date.now() - 48 * 3600000), newborns: [] });
     Admission.discharge.mockResolvedValue(4);
-    const blocked = await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
+    const blocked = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
     expect(blocked.status).toBe(409);
     expect(blocked.body.code).toBe('NO_BABY');
-    const ok = await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved', override_reason: 'Baby referred separately' });
+    const ok = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved', override_reason: 'Baby referred separately' });
     expect(ok.status).toBe(201);
   });
 
   test('routine discharge is blocked by an unresolved risk flag', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'delivered', risk_flags: ['multiple_pregnancy'], risk_ack_reason: null }));
     Admission.getDelivery.mockResolvedValue({ delivered_at: new Date(Date.now() - 48 * 3600000), newborns: [{ id: 1 }] });
-    const res = await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
+    const res = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('RISK_UNRESOLVED');
   });
@@ -634,7 +640,7 @@ describe('Item usage tracking', () => {
     Patient.findById.mockResolvedValue({ id: 1, allergies: '' });
     ClinicOption.findById.mockResolvedValue(diaper);
     Admission.addItem.mockResolvedValue(21);
-    const res = await as('midwife', 'post', '/admissions/10/items').send({ option_id: 4, quantity: 3, used_for: 'baby_1' });
+    const res = await as('admission_staff', 'post', '/admissions/10/items').send({ option_id: 4, quantity: 3, used_for: 'baby_1' });
     expect(res.status).toBe(201);
     expect(Admission.addItem).toHaveBeenCalledWith('10', expect.objectContaining({ label: 'Baby diaper (newborn size)', quantity: 3, unit: 'pc', charged: false, used_for: 'baby_1', price_missing: false }), 5);
   });
@@ -644,13 +650,13 @@ describe('Item usage tracking', () => {
     Patient.findById.mockResolvedValue({ id: 1 });
     ClinicOption.findById.mockResolvedValue(nsaid);
     for (const quantity of [0, -2, 1.5, 'abc']) {
-      expect((await as('midwife', 'post', '/admissions/10/items').send({ option_id: 3, quantity })).status).toBe(400);
+      expect((await as('admission_staff', 'post', '/admissions/10/items').send({ option_id: 3, quantity })).status).toBe(400);
     }
-    const large = await as('midwife', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 60 });
+    const large = await as('admission_staff', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 60 });
     expect(large.status).toBe(409);
     expect(large.body.code).toBe('LARGE_QUANTITY');
     Admission.addItem.mockResolvedValue(22);
-    expect((await as('midwife', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 60, confirm_large: true })).status).toBe(201);
+    expect((await as('admission_staff', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 60, confirm_large: true })).status).toBe(201);
   });
 
   test('an NSAID for an aspirin-allergic patient is stopped until a reason is given', async () => {
@@ -658,11 +664,11 @@ describe('Item usage tracking', () => {
     Patient.findById.mockResolvedValue({ id: 1, allergies: 'Aspirin' });
     ClinicOption.findById.mockResolvedValue(nsaid);
     Admission.addItem.mockResolvedValue(23);
-    const blocked = await as('nurse', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 1 });
+    const blocked = await as('clinical_consultant', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 1 });
     expect(blocked.status).toBe(409);
     expect(blocked.body.code).toBe('ALLERGY');
     expect(Admission.addItem).not.toHaveBeenCalled();
-    const ok = await as('nurse', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 1, allergy_reason: 'Doctor ordered, tolerated before' });
+    const ok = await as('clinical_consultant', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 1, allergy_reason: 'Doctor ordered, tolerated before' });
     expect(ok.status).toBe(201);
     expect(Admission.addItem.mock.calls[0][1].note).toMatch(/Allergy warning \(aspirin\) confirmed/);
   });
@@ -672,15 +678,15 @@ describe('Item usage tracking', () => {
     Patient.findById.mockResolvedValue({ id: 1 });
     ClinicOption.findById.mockResolvedValue({ ...nsaid, price: null, allergy_tags: null });
     Admission.addItem.mockResolvedValue(24);
-    await as('nurse', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 1 });
+    await as('clinical_consultant', 'post', '/admissions/10/items').send({ option_id: 3, quantity: 1 });
     expect(Admission.addItem.mock.calls[0][1]).toMatchObject({ price_missing: true, unit_price: 0 });
   });
 
   test('removing a line voids it with a reason instead of deleting it', async () => {
     openStay();
     Admission.voidItem.mockResolvedValue(true);
-    expect((await as('nurse', 'post', '/admissions/10/items/21/void').send({})).status).toBe(400);
-    const res = await as('nurse', 'post', '/admissions/10/items/21/void').send({ reason: 'Entered by mistake' });
+    expect((await as('clinical_consultant', 'post', '/admissions/10/items/21/void').send({})).status).toBe(400);
+    const res = await as('clinical_consultant', 'post', '/admissions/10/items/21/void').send({ reason: 'Entered by mistake' });
     expect(res.status).toBe(200);
     expect(Admission.voidItem).toHaveBeenCalledWith('10', '21', 'Entered by mistake', 5);
   });
@@ -688,9 +694,9 @@ describe('Item usage tracking', () => {
   test('correcting a quantity needs a reason and validates the new number', async () => {
     openStay();
     Admission.replaceItem.mockResolvedValue(30);
-    expect((await as('nurse', 'put', '/admissions/10/items/21').send({ quantity: 0, reason: 'fix' })).status).toBe(400);
-    expect((await as('nurse', 'put', '/admissions/10/items/21').send({ quantity: 2 })).status).toBe(400);
-    const res = await as('nurse', 'put', '/admissions/10/items/21').send({ quantity: 2, reason: 'Typed 3 by mistake' });
+    expect((await as('clinical_consultant', 'put', '/admissions/10/items/21').send({ quantity: 0, reason: 'fix' })).status).toBe(400);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/items/21').send({ quantity: 2 })).status).toBe(400);
+    const res = await as('clinical_consultant', 'put', '/admissions/10/items/21').send({ quantity: 2, reason: 'Typed 3 by mistake' });
     expect(res.status).toBe(200);
     expect(Admission.replaceItem).toHaveBeenCalledWith('10', '21', 2, 'Typed 3 by mistake', 5);
   });
@@ -700,12 +706,12 @@ describe('Item usage tracking', () => {
     Admission.getDischarge.mockResolvedValue(null);
     Admission.getReferral.mockResolvedValue(null);
     Admission.listItems.mockResolvedValue([{ id: 1, label: 'Antibiotic', unit_price: 0, quantity: 1, charged: true, price_missing: true }]);
-    const incomplete = await as('nurse', 'post', '/admissions/10/transaction').send({});
+    const incomplete = await as('clinical_consultant', 'post', '/admissions/10/transaction').send({});
     expect(incomplete.status).toBe(409);
     expect(incomplete.body.code).toBe('INCOMPLETE_TOTAL');
 
     Admission.listItems.mockResolvedValue([{ id: 2, label: 'Diaper', unit_price: 0, quantity: 3, charged: false }]);
-    const zero = await as('nurse', 'post', '/admissions/10/transaction').send({});
+    const zero = await as('clinical_consultant', 'post', '/admissions/10/transaction').send({});
     expect(zero.body.code).toBe('ZERO_TOTAL');
   });
 
@@ -718,28 +724,28 @@ describe('Item usage tracking', () => {
     const body = { delivered_at: '2026-10-31T03:00:00Z', newborns: [{ sex: 'Female', essential_care: ['vitamin_k', 'drying'] }] };
 
     Admission.liveRefKeys.mockResolvedValue([]);
-    expect((await as('midwife', 'put', '/admissions/10/delivery').send(body)).status).toBe(200);
+    expect((await as('clinical_consultant', 'put', '/admissions/10/delivery').send(body)).status).toBe(200);
     expect(Admission.addItem).toHaveBeenCalledTimes(1);
     expect(Admission.addItem.mock.calls[0][1]).toMatchObject({ ref_key: 'baby1:vitamin_k', used_for: 'baby_1', label: 'Newborn vitamin K injection' });
 
     Admission.addItem.mockClear();
     Admission.liveRefKeys.mockResolvedValue([{ id: 40, ref_key: 'baby1:vitamin_k' }]);
-    await as('midwife', 'put', '/admissions/10/delivery').send(body);
+    await as('clinical_consultant', 'put', '/admissions/10/delivery').send(body);
     expect(Admission.addItem).not.toHaveBeenCalled();
 
     Admission.liveRefKeys.mockResolvedValue([{ id: 40, ref_key: 'baby1:vitamin_k' }]);
     Admission.voidItem.mockResolvedValue(true);
-    await as('midwife', 'put', '/admissions/10/delivery').send({ ...body, newborns: [{ sex: 'Female', essential_care: ['drying'] }] });
+    await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ ...body, newborns: [{ sex: 'Female', essential_care: ['drying'] }] });
     expect(Admission.voidItem).toHaveBeenCalledWith(10, 40, expect.any(String), 5);
   });
 
   test('the usage report is for admin and doctor, validates dates and can be exported as CSV', async () => {
     Admission.itemUsageReport.mockResolvedValue([{ category: 'supply', label: 'Gloves', unit: 'pair', total_quantity: '8', admissions: '3', amount: 0, charged: false }]);
-    expect((await as('midwife', 'get', '/admissions/reports/item-usage')).status).toBe(403);
-    expect((await as('doctor', 'get', '/admissions/reports/item-usage?from=bad&to=2026-10-31')).status).toBe(400);
-    const json = await as('doctor', 'get', '/admissions/reports/item-usage?from=2026-10-01&to=2026-10-31');
+    expect((await as('admission_staff', 'get', '/admissions/reports/item-usage')).status).toBe(403);
+    expect((await as('clinical_consultant', 'get', '/admissions/reports/item-usage?from=bad&to=2026-10-31')).status).toBe(400);
+    const json = await as('clinical_consultant', 'get', '/admissions/reports/item-usage?from=2026-10-01&to=2026-10-31');
     expect(json.body.rows[0].label).toBe('Gloves');
-    const csv = await as('admin', 'get', '/admissions/reports/item-usage?from=2026-10-01&to=2026-10-31&format=csv');
+    const csv = await as('midwife_staff', 'get', '/admissions/reports/item-usage?from=2026-10-01&to=2026-10-31&format=csv');
     expect(csv.headers['content-type']).toMatch(/text\/csv/);
     expect(csv.text).toContain('"Gloves","pair","8","3","Not charged"');
   });
@@ -748,27 +754,27 @@ describe('Item usage tracking', () => {
 describe('Signing, delivery checks, discharge details and consent', () => {
   const baby = { sex: 'Female' };
 
-  test('admin, midwife, nurse and doctor can sign a clinical note; staff cannot', async () => {
+  test('consultants and the owner midwife can sign clinical notes; other staff cannot', async () => {
     Admission.findById.mockResolvedValue(stay());
     Admission.addNote.mockResolvedValue(9);
-    expect((await as('admin', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(201);
-    expect((await as('midwife', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(201);
-    expect((await as('nurse', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(201);
-    expect((await as('doctor', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(201);
-    expect((await as('staff', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(403);
+    expect((await as('midwife_staff', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(201);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(201);
+    expect((await as('clinical_staff', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(403);
+    expect((await as('admission_staff', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(403);
+    expect((await as('it_staff', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(403);
   });
 
   test('delivery: birth time cannot be in the future or before admission; sex is required for a live birth', async () => {
     Admission.findById.mockResolvedValue(stay({ admitted_at: new Date('2026-10-30T00:00:00Z') }));
-    const future = await as('midwife', 'put', '/admissions/10/delivery').send({ delivered_at: new Date(Date.now() + 3600000).toISOString(), newborns: [baby] });
+    const future = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: new Date(Date.now() + 3600000).toISOString(), newborns: [baby] });
     expect(future.body.code).toBe('FUTURE_BIRTH');
-    const early = await as('midwife', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-29T00:00:00Z', newborns: [baby] });
+    const early = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-29T00:00:00Z', newborns: [baby] });
     expect(early.body.code).toBe('BIRTH_BEFORE_ADMISSION');
-    const noSex = await as('midwife', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', newborns: [{}] });
+    const noSex = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', newborns: [{}] });
     expect(noSex.body.code).toBe('BABY_SEX');
     Admission.saveDelivery.mockResolvedValue(3);
     require('../services/admissionSync').onDelivered.mockResolvedValue();
-    const still = await as('midwife', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', newborns: [{ birth_status: 'stillbirth' }] });
+    const still = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', newborns: [{ birth_status: 'stillbirth' }] });
     expect(still.status).toBe(200);
   });
 
@@ -776,8 +782,8 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     Admission.findById.mockResolvedValue(stay({ admitted_at: new Date('2026-10-30T00:00:00Z') }));
     Admission.saveDelivery.mockResolvedValue(3);
     require('../services/admissionSync').onDelivered.mockResolvedValue();
-    expect((await as('midwife', 'put', '/admissions/10/delivery').send({ delivery_type: 'referred', newborns: [baby] })).status).toBe(400);
-    const res = await as('midwife', 'put', '/admissions/10/delivery').send({
+    expect((await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivery_type: 'referred', newborns: [baby] })).status).toBe(400);
+    const res = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({
       delivered_at: '2026-10-30T05:00:00Z', delivery_type: 'nsd', problems: ['cord_around_neck'], newborns: [{ ...baby, weight_grams: 2300 }]
     });
     expect(res.status).toBe(200);
@@ -788,10 +794,10 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     Admission.findById.mockResolvedValue(stay({ admitted_at: new Date('2026-10-30T00:00:00Z') }));
     Admission.saveDelivery.mockResolvedValue(3);
     require('../services/admissionSync').onDelivered.mockResolvedValue();
-    User.listClinicalStaff.mockResolvedValue([{ id: 7, name: 'Ana Reyes', role: 'midwife' }, { id: 8, name: 'Dr. Cruz', role: 'doctor' }]);
-    const bad = await as('midwife', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', attendant_ids: [99], newborns: [baby] });
+    User.listClinicalStaff.mockResolvedValue([{ id: 7, name: 'Ana Reyes', role: 'midwife_staff' }, { id: 8, name: 'Dr. Cruz', role: 'clinical_consultant' }]);
+    const bad = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', attendant_ids: [99], newborns: [baby] });
     expect(bad.status).toBe(400);
-    const ok = await as('midwife', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', attendant_ids: [7, 8], newborns: [baby] });
+    const ok = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', attendant_ids: [7, 8], newborns: [baby] });
     expect(ok.status).toBe(200);
     expect(Admission.saveDelivery.mock.calls.pop()[1].attendant).toBe('Ana Reyes, Dr. Cruz');
   });
@@ -800,20 +806,20 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     Admission.findById.mockResolvedValue(stay({ status: 'delivered' }));
     Admission.getDelivery.mockResolvedValue({ delivered_at: new Date(Date.now() - 48 * 3600000), newborns: [{ id: 1 }] });
     Admission.discharge.mockResolvedValue(4);
-    const noDetails = await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'expired' });
+    const noDetails = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'expired' });
     expect(noDetails.body.code).toBe('BAD_CONDITION');
-    const impossible = await as('nurse', 'post', '/admissions/10/discharge').send({
+    const impossible = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({
       disposition: 'expired', death_of: 'mother', death_cause: 'Hemorrhage', death_at: '2026-10-31T03:00:00Z', mother_condition: 'improved'
     });
     expect(impossible.status).toBe(400);
-    const stray = await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved', death_cause: 'x' });
+    const stray = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved', death_cause: 'x' });
     expect(stray.status).toBe(400);
   });
 
   test('consent for a patient under 18 must be signed by a guardian', async () => {
     Patient.findById.mockResolvedValue({ id: 1, age: 16 });
     Admission.findActiveByPatient.mockResolvedValue(null);
-    const res = await as('midwife', 'post', '/admissions').send({ patient_id: 1, consent_signed: true, consent_by: 'Maria Santos', consent_signer_type: 'patient' });
+    const res = await as('admission_staff', 'post', '/admissions').send({ patient_id: 1, consent_signed: true, consent_by: 'Maria Santos', consent_signer_type: 'patient' });
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('GUARDIAN_REQUIRED');
   });
@@ -824,7 +830,7 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     Admission.listActive.mockResolvedValue([]);
     Admission.findActiveByBed.mockResolvedValue(null);
     Admission.update.mockResolvedValue(true);
-    expect((await as('midwife', 'put', '/admissions/10').send({ bed_number: 2 })).status).toBe(200);
+    expect((await as('admission_staff', 'put', '/admissions/10').send({ bed_number: 2 })).status).toBe(200);
     expect(Admission.logBedMove).toHaveBeenCalledWith('10', 1, 2, 5);
   });
 
@@ -832,33 +838,36 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     Admission.findById.mockResolvedValue(stay());
     Patient.findById.mockResolvedValue({ id: 1, allergies: 'penicillin' });
     Admission.addMedication.mockResolvedValue(3);
-    const blocked = await as('midwife', 'post', '/admissions/10/medications').send({ drug: 'Amoxicillin', dose: '500 mg', route: 'oral' });
+    const blocked = await as('clinical_consultant', 'post', '/admissions/10/medications').send({ drug: 'Amoxicillin', dose: '500 mg', route: 'oral' });
     expect(blocked.status).toBe(409);
     expect(blocked.body.code).toBe('ALLERGY');
-    const ok = await as('midwife', 'post', '/admissions/10/medications').send({ drug: 'Amoxicillin', dose: '500 mg', route: 'oral', allergy_reason: 'Doctor ordered' });
+    const ok = await as('clinical_consultant', 'post', '/admissions/10/medications').send({ drug: 'Amoxicillin', dose: '500 mg', route: 'oral', allergy_reason: 'Doctor ordered' });
     expect(ok.status).toBe(201);
-    expect((await as('staff', 'post', '/admissions/10/medications').send({ drug: 'x' })).status).toBe(403);
+    expect((await as('clinical_staff', 'post', '/admissions/10/medications').send({ drug: 'x' })).status).toBe(403);
   });
 });
 
 describe('Monitoring lists and statistics', () => {
   const db = require('../config/db');
 
-  test('expected deliveries and missed follow-ups are readable by front desk staff, not by midwives', async () => {
+  test('expected deliveries feed the bell for all staff; the monitoring lists are clinical only', async () => {
     db.execute.mockResolvedValue([[{ patient_id: 1, first_name: 'Maria', last_name: 'Santos', edd: '2026-11-10', overdue: false }]]);
-    const expected = await as('staff', 'get', '/monitoring/expected-deliveries?days=14');
+    const expected = await as('clinical_staff', 'get', '/monitoring/expected-deliveries?days=14');
     expect(expected.status).toBe(200);
     expect(expected.body.days).toBe(14);
     expect(expected.body.rows[0].first_name).toBe('Maria');
-    expect((await as('staff', 'get', '/monitoring/missed-followups')).body.days).toBe(30);
-    expect((await as('midwife', 'get', '/monitoring/expected-deliveries')).status).toBe(403);
+    expect((await as('admission_staff', 'get', '/monitoring/expected-deliveries')).status).toBe(200);
+    expect((await as('clinical_staff', 'get', '/monitoring/missed-followups')).status).toBe(403);
+    expect((await as('admission_staff', 'get', '/monitoring/missed-followups')).status).toBe(403);
+    expect((await as('clinical_consultant', 'get', '/monitoring/missed-followups')).status).toBe(200);
   });
 
-  test('the admission statistics report validates dates and is for admin and doctor', async () => {
+  test('the admission statistics report is for clinical roles and validates dates', async () => {
     Admission.statsForRange.mockResolvedValue({ admissions: 4, discharges: 3, referrals: 1, liveBirths: 3, stillbirths: 0, newbornScreenings: 2, deliveries: 3, averageStayHours: 30.5 });
-    expect((await as('nurse', 'get', '/admissions/reports/summary')).status).toBe(403);
-    expect((await as('doctor', 'get', '/admissions/reports/summary?from=2026-11-05&to=2026-11-01')).status).toBe(400);
-    const res = await as('doctor', 'get', '/admissions/reports/summary?from=2026-10-01&to=2026-10-31');
+    expect((await as('clinical_staff', 'get', '/admissions/reports/summary')).status).toBe(403);
+    expect((await as('admission_staff', 'get', '/admissions/reports/summary')).status).toBe(403);
+    expect((await as('clinical_consultant', 'get', '/admissions/reports/summary?from=2026-11-05&to=2026-11-01')).status).toBe(400);
+    const res = await as('clinical_consultant', 'get', '/admissions/reports/summary?from=2026-10-01&to=2026-10-31');
     expect(res.body).toMatchObject({ admissions: 4, liveBirths: 3, newbornScreenings: 2 });
   });
 });
@@ -868,8 +877,8 @@ describe('History and step counts', () => {
     Admission.findById.mockResolvedValue(stay());
     const AuditLog = require('../models/AuditLog');
     AuditLog.forAdmission.mockResolvedValue([{ id: 1, action: 'UPDATE', table_name: 'admissions', user_name: 'Ana', created_at: '2026-10-31T03:00:00Z' }]);
-    expect((await as('midwife', 'get', '/admissions/10/history')).status).toBe(403);
-    const res = await as('doctor', 'get', '/admissions/10/history');
+    expect((await as('admission_staff', 'get', '/admissions/10/history')).status).toBe(403);
+    const res = await as('clinical_consultant', 'get', '/admissions/10/history');
     expect(res.status).toBe(200);
     expect(res.body[0].user_name).toBe('Ana');
   });
@@ -881,34 +890,35 @@ describe('Vital signs', () => {
   test('a midwife records vitals; time and author come from the server and the reading is scored', async () => {
     Admission.findById.mockResolvedValue(stay());
     Admission.addVitals.mockResolvedValue(8);
-    const res = await as('midwife', 'post', '/admissions/10/vitals').send({ ...FULL_VITALS, bp_systolic: 170, bp_diastolic: 110 });
+    const res = await as('clinical_consultant', 'post', '/admissions/10/vitals').send({ ...FULL_VITALS, bp_systolic: 170, bp_diastolic: 110 });
     expect(res.status).toBe(201);
     expect(res.body.score.level).toBe('urgent');
     expect(res.body.referralReasons).toContain('Severe high blood pressure');
     expect(Admission.addVitals).toHaveBeenCalledWith('10', expect.objectContaining({ bp_systolic: 170 }), 5);
-    expect((await as('midwife', 'post', '/admissions/10/vitals').send({ ...FULL_VITALS, recorded_by: 99 })).status).toBe(400);
-    expect((await as('midwife', 'post', '/admissions/10/vitals').send({})).status).toBe(400);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/vitals').send({ ...FULL_VITALS, recorded_by: 99 })).status).toBe(400);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/vitals').send({})).status).toBe(400);
   });
 
   test('a reading with a required sign missing is rejected and lists what is missing', async () => {
     Admission.findById.mockResolvedValue(stay());
-    const res = await as('midwife', 'post', '/admissions/10/vitals').send({ bp_systolic: 120, bp_diastolic: 80 });
+    const res = await as('clinical_consultant', 'post', '/admissions/10/vitals').send({ bp_systolic: 120, bp_diastolic: 80 });
     expect(res.status).toBe(400);
     expect(res.body.message).toMatch(/Incomplete reading.*pulse.*breathing.*temperature/);
     expect(Admission.addVitals).not.toHaveBeenCalled();
   });
 
-  test('front desk cannot read or write vitals, and a closed stay is locked', async () => {
+  test('front desk cannot read or write vitals, and a closed stay is locked for them', async () => {
     Admission.findById.mockResolvedValue(stay());
-    expect((await as('staff', 'get', '/admissions/10/vitals')).status).toBe(403);
+    expect((await as('clinical_staff', 'get', '/admissions/10/vitals')).status).toBe(403);
+    expect((await as('admission_staff', 'get', '/admissions/10/vitals')).status).toBe(403);
     Admission.findById.mockResolvedValue(stay({ status: 'discharged' }));
-    expect((await as('nurse', 'post', '/admissions/10/vitals').send(FULL_VITALS)).status).toBe(403);
+    expect((await as('admission_staff', 'post', '/admissions/10/vitals').send(FULL_VITALS)).status).toBe(403);
   });
 
   test('listing scores each reading; an incomplete reading is never "normal"', async () => {
     Admission.findById.mockResolvedValue(stay());
     Admission.listVitals.mockResolvedValue([{ id: 1, ...FULL_VITALS }, { id: 2, pulse: 130 }, { id: 3, pulse: 80 }]);
-    const res = await as('nurse', 'get', '/admissions/10/vitals');
+    const res = await as('clinical_consultant', 'get', '/admissions/10/vitals');
     expect(res.body.map((r) => r.score.level)).toEqual(['normal', 'urgent', 'incomplete']);
     expect(res.body[2].score.missing).toContain('temperature');
   });
@@ -918,30 +928,30 @@ describe('Labor chart and baby card', () => {
   test('a midwife adds a labor entry; time and author come from the server', async () => {
     Admission.findById.mockResolvedValue(stay({ status: 'in_labor' }));
     Admission.addLabor.mockResolvedValue(4);
-    const res = await as('midwife', 'post', '/admissions/10/labor').send({ contractions: 'every 4 min', cervix_cm: 6, fetal_heart_rate: 140, membranes: 'ruptured' });
+    const res = await as('clinical_consultant', 'post', '/admissions/10/labor').send({ contractions: 'every 4 min', cervix_cm: 6, fetal_heart_rate: 140, membranes: 'ruptured' });
     expect(res.status).toBe(201);
     expect(Admission.addLabor).toHaveBeenCalledWith('10', expect.objectContaining({ cervix_cm: 6 }), 5);
-    expect((await as('midwife', 'post', '/admissions/10/labor').send({ cervix_cm: 12 })).status).toBe(400);
-    expect((await as('midwife', 'post', '/admissions/10/labor').send({})).status).toBe(400);
-    expect((await as('midwife', 'post', '/admissions/10/labor').send({ cervix_cm: 3, recorded_by: 2 })).status).toBe(400);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/labor').send({ cervix_cm: 12 })).status).toBe(400);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/labor').send({})).status).toBe(400);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/labor').send({ cervix_cm: 3, recorded_by: 2 })).status).toBe(400);
   });
 
   test('front desk cannot read the labor chart', async () => {
     Admission.findById.mockResolvedValue(stay());
-    expect((await as('staff', 'get', '/admissions/10/labor')).status).toBe(403);
+    expect((await as('clinical_staff', 'get', '/admissions/10/labor')).status).toBe(403);
   });
 
   test('the delivery saves the baby card fields (name, length, HC, CC, AC)', async () => {
     Admission.findById.mockResolvedValue(stay());
     Admission.saveDelivery.mockResolvedValue(3);
     require('../services/admissionSync').onDelivered.mockResolvedValue();
-    const res = await as('midwife', 'put', '/admissions/10/delivery').send({
+    const res = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({
       delivered_at: '2026-10-31T03:00:00Z',
       newborns: [{ name: 'Baby Cruz', sex: 'Female', weight_grams: 3100, length_cm: 50, head_circumference_cm: 34, chest_circumference_cm: 33, abdominal_circumference_cm: 32 }]
     });
     expect(res.status).toBe(200);
     expect(Admission.saveDelivery.mock.calls[0][1].newborns[0]).toMatchObject({ name: 'Baby Cruz', length_cm: 50, head_circumference_cm: 34 });
-    const bad = await as('midwife', 'put', '/admissions/10/delivery').send({ newborns: [{ length_cm: 5 }] });
+    const bad = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ newborns: [{ length_cm: 5 }] });
     expect(bad.status).toBe(400);
   });
 });
@@ -958,7 +968,7 @@ describe('pre-discharge checklist', () => {
   test('discharge home is blocked until every checklist item is checked', async () => {
     delivered();
     Admission.getChecklist.mockResolvedValue({ items: { danger_signs_checked: true, selfcare_info: true }, danger_signs: [] });
-    const res = await as('midwife', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
+    const res = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('CHECKLIST_INCOMPLETE');
     expect(res.body.missing).toEqual(['breastfeeding_started', 'newborn_care_info', 'wounds_checked']);
@@ -971,7 +981,7 @@ describe('pre-discharge checklist', () => {
       items: { danger_signs_checked: true, breastfeeding_started: true, selfcare_info: true, newborn_care_info: true, wounds_checked: true },
       danger_signs: ['fever']
     });
-    const res = await as('midwife', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
+    const res = await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('DANGER_SIGNS');
   });
@@ -982,9 +992,9 @@ describe('pre-discharge checklist', () => {
     Admission.getDelivery.mockResolvedValue(null);
     Admission.discharge.mockResolvedValue(4);
     Admission.getChecklist.mockResolvedValue({ items: { danger_signs_checked: true }, danger_signs: [] });
-    expect((await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved' })).status).toBe(201);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' })).status).toBe(201);
     Admission.getChecklist.mockResolvedValue(null);
-    expect((await as('nurse', 'post', '/admissions/10/discharge').send({ disposition: 'improved' })).status).toBe(409);
+    expect((await as('clinical_consultant', 'post', '/admissions/10/discharge').send({ disposition: 'improved' })).status).toBe(409);
   });
 
   test('transfers, leaving against advice and the like do not need the checklist', async () => {
@@ -992,7 +1002,7 @@ describe('pre-discharge checklist', () => {
     Admission.getChecklist.mockResolvedValue(null);
     for (const disposition of ['transferred', 'hama', 'absconded', 'expired']) {
       ClinicOption.findByGroupCode.mockResolvedValue({ code: disposition, active: true });
-      expect((await as('nurse', 'post', '/admissions/10/discharge').send({
+      expect((await as('clinical_consultant', 'post', '/admissions/10/discharge').send({
         disposition, ...(disposition === 'expired' ? { death_of: 'mother', death_cause: 'Hemorrhage', death_at: '2026-10-31T03:00:00Z', mother_condition: 'worse' } : {})
       })).status).toBe(201);
     }
@@ -1002,13 +1012,13 @@ describe('pre-discharge checklist', () => {
     Admission.findById.mockResolvedValue(stay());
     Admission.getDelivery.mockResolvedValue(null);
     Admission.saveChecklist.mockResolvedValue(true);
-    const ok = await as('midwife', 'put', '/admissions/10/checklist').send({ items: { danger_signs_checked: true }, danger_signs: [] });
+    const ok = await as('admission_staff', 'put', '/admissions/10/checklist').send({ items: { danger_signs_checked: true }, danger_signs: [] });
     expect(ok.status).toBe(200);
     expect(ok.body.status.complete).toBe(true);
     expect(Admission.saveChecklist).toHaveBeenCalledWith('10', expect.objectContaining({ items: { danger_signs_checked: true } }), 5);
-    expect((await as('midwife', 'put', '/admissions/10/checklist').send({ items: { made_up: true } })).status).toBe(400);
-    expect((await as('midwife', 'put', '/admissions/10/checklist').send({ danger_signs: ['hiccups'] })).status).toBe(400);
-    expect((await as('staff', 'put', '/admissions/10/checklist').send({ items: {} })).status).toBe(403);
+    expect((await as('admission_staff', 'put', '/admissions/10/checklist').send({ items: { made_up: true } })).status).toBe(400);
+    expect((await as('admission_staff', 'put', '/admissions/10/checklist').send({ danger_signs: ['hiccups'] })).status).toBe(400);
+    expect((await as('clinical_staff', 'put', '/admissions/10/checklist').send({ items: {} })).status).toBe(403);
   });
 });
 
@@ -1018,7 +1028,7 @@ describe('rest of the paper record', () => {
     Admission.findActiveByPatient.mockResolvedValue(null);
     Pregnancy.findByPatientId.mockResolvedValue([]);
     Admission.create.mockResolvedValue(10);
-    const res = await as('midwife', 'post', '/admissions').send({
+    const res = await as('admission_staff', 'post', '/admissions').send({
       patient_id: 1,
       referred_by: 'Dr. Cruz, RHU Juban',
       social_service_class: 'B',
@@ -1043,8 +1053,8 @@ describe('rest of the paper record', () => {
   test('invalid classification or medicare values are rejected', async () => {
     Patient.findById.mockResolvedValue({ id: 1 });
     Admission.findActiveByPatient.mockResolvedValue(null);
-    expect((await as('midwife', 'post', '/admissions').send({ patient_id: 1, social_service_class: 'E' })).status).toBe(400);
-    expect((await as('midwife', 'post', '/admissions').send({ patient_id: 1, medicare: 'made_up' })).status).toBe(400);
+    expect((await as('admission_staff', 'post', '/admissions').send({ patient_id: 1, social_service_class: 'E' })).status).toBe(400);
+    expect((await as('admission_staff', 'post', '/admissions').send({ patient_id: 1, medicare: 'made_up' })).status).toBe(400);
   });
 
   test('discharge stores the results box and rejects unknown result codes', async () => {
@@ -1052,11 +1062,11 @@ describe('rest of the paper record', () => {
     ClinicOption.findByGroupCode.mockResolvedValue({ code: 'improved', active: true });
     Admission.getDelivery.mockResolvedValue({ delivered_at: new Date(Date.now() - 48 * 3600000), newborns: [{ id: 1 }] });
     Admission.discharge.mockResolvedValue(4);
-    const res = await as('midwife', 'post', '/admissions/10/discharge')
+    const res = await as('clinical_consultant', 'post', '/admissions/10/discharge')
       .send({ disposition: 'improved', results: ['recovered', 'improved'] });
     expect(res.status).toBe(201);
     expect(Admission.discharge.mock.calls[0][1].results).toEqual(['recovered', 'improved']);
-    expect((await as('midwife', 'post', '/admissions/10/discharge')
+    expect((await as('clinical_consultant', 'post', '/admissions/10/discharge')
       .send({ disposition: 'improved', results: ['made_up'] })).status).toBe(400);
   });
 });

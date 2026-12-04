@@ -60,7 +60,7 @@ describe('login', () => {
       id: 1,
       name: 'Admin',
       email: 'a@b.com',
-      role: 'admin',
+      role: 'midwife_staff',
       password_hash: 'hash',
       locked_until: null,
       email_verified: 1
@@ -70,7 +70,7 @@ describe('login', () => {
     const res = mockRes();
     await login({ body: { email: 'a@b.com', password: 'secret' } }, res, jest.fn());
     expect(res.body).toHaveProperty('token');
-    expect(res.body.user).toMatchObject({ email: 'a@b.com', role: 'admin' });
+    expect(res.body.user).toMatchObject({ email: 'a@b.com', role: 'midwife_staff' });
     expect(res.body.user).not.toHaveProperty('password_hash');
   });
 
@@ -80,7 +80,7 @@ describe('login', () => {
       id: 2,
       name: 'New',
       email: 'new@gmail.com',
-      role: 'staff',
+      role: 'clinical_staff',
       password_hash: 'hash',
       locked_until: null,
       email_verified: 0
@@ -127,7 +127,7 @@ describe('register', () => {
     expect(res.statusCode).toBe(409);
   });
 
-  test('first user becomes admin and gets a token', async () => {
+  test('first user becomes the owner midwife and gets a token', async () => {
     User.findByEmail.mockResolvedValue(undefined);
     User.count.mockResolvedValue(0);
     User.create.mockResolvedValue(1);
@@ -135,7 +135,7 @@ describe('register', () => {
       id: 1,
       name: 'A',
       email: 'a@b.com',
-      role: 'admin'
+      role: 'midwife_staff'
     });
     const res = mockRes();
     await register(
@@ -145,6 +145,6 @@ describe('register', () => {
     );
     expect(res.statusCode).toBe(201);
     expect(res.body).toHaveProperty('token');
-    expect(res.body.user.role).toBe('admin');
+    expect(res.body.user.role).toBe('midwife_staff');
   });
 });

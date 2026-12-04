@@ -1,7 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute, PublicOnly } from './components/ProtectedRoute';
 import { Layout } from './components/Layout';
-import { CLINIC_APP_ROLES, STAFF_ROLES } from './lib/roles';
+import { CLINIC_APP_ROLES, STAFF_ROLES, CLINICAL_ROLES, IT_STAFF_ROLE } from './lib/roles';
 import { Login } from './pages/Login';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { VerifyEmail } from './pages/VerifyEmail';
@@ -62,33 +62,33 @@ export default function App() {
         <Route index element={<ProtectedRoute roles={STAFF_ROLES}><Dashboard /></ProtectedRoute>} />
         <Route path="patients" element={<ProtectedRoute roles={STAFF_ROLES}><Patients /></ProtectedRoute>} />
         <Route path="patients/:id" element={<ProtectedRoute roles={STAFF_ROLES}><PatientDetail /></ProtectedRoute>} />
-        <Route path="consultations" element={<ProtectedRoute roles={STAFF_ROLES}><Consultations /></ProtectedRoute>} />
+        <Route path="consultations" element={<ProtectedRoute roles={['clinical_staff', 'clinical_consultant', 'midwife_staff']}><Consultations /></ProtectedRoute>} />
         <Route
           path="doctor/consultations"
           element={
-            <ProtectedRoute roles={['admin', 'doctor']}>
+            <ProtectedRoute roles={CLINICAL_ROLES}>
               <DoctorConsultations />
             </ProtectedRoute>
           }
         />
-        <Route path="transactions" element={<ConsultationTransactions />} />
+        <Route path="transactions" element={<ProtectedRoute roles={[...CLINICAL_ROLES, 'admission_staff']}><ConsultationTransactions /></ProtectedRoute>} />
         <Route path="consultation-transactions" element={<Navigate to="/transactions" replace />} />
         <Route
           path="reports"
           element={
-            <ProtectedRoute roles={['admin', 'doctor']}>
+            <ProtectedRoute roles={CLINICAL_ROLES}>
               <Reports />
             </ProtectedRoute>
           }
         />
-        <Route path="pregnancy-tracking" element={<ProtectedRoute roles={STAFF_ROLES}><PregnancyTrackingForm /></ProtectedRoute>} />
-        <Route path="monitoring" element={<ProtectedRoute roles={CLINIC_APP_ROLES}><Monitoring /></ProtectedRoute>} />
-        <Route path="admissions" element={<Admissions />} />
-        <Route path="admissions/:id" element={<AdmissionDetail />} />
+        <Route path="pregnancy-tracking" element={<ProtectedRoute roles={CLINICAL_ROLES}><PregnancyTrackingForm /></ProtectedRoute>} />
+        <Route path="monitoring" element={<ProtectedRoute roles={['midwife_staff']}><Monitoring /></ProtectedRoute>} />
+        <Route path="admissions" element={<ProtectedRoute roles={STAFF_ROLES}><Admissions /></ProtectedRoute>} />
+        <Route path="admissions/:id" element={<ProtectedRoute roles={STAFF_ROLES}><AdmissionDetail /></ProtectedRoute>} />
         <Route
           path="admin/settings"
           element={
-            <ProtectedRoute roles={['admin']}>
+            <ProtectedRoute roles={[IT_STAFF_ROLE]}>
               <ClinicSettings />
             </ProtectedRoute>
           }
@@ -96,7 +96,7 @@ export default function App() {
         <Route
           path="admin/users"
           element={
-            <ProtectedRoute roles={['admin']}>
+            <ProtectedRoute roles={[IT_STAFF_ROLE]}>
               <ManageUsers />
             </ProtectedRoute>
           }

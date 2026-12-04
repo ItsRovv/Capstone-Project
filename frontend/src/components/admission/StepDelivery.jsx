@@ -127,7 +127,7 @@ export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave
             {staff.map((m) => (
               <label key={m.id} className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${draft.attendant_ids.includes(Number(m.id)) ? 'border-primary-300 bg-primary-50' : 'border-ink-200 bg-white'}`}>
                 <input type="checkbox" className="h-4 w-4 rounded border-ink-300 text-primary-600" checked={draft.attendant_ids.includes(Number(m.id))} onChange={() => toggle('attendant_ids', Number(m.id))} />
-                <span>{m.name} <span className="text-ink-500">({m.role})</span></span>
+                <span>{m.name} <span className="text-ink-500">({String(m.role || '').replace(/_/g, ' ')})</span></span>
               </label>
             ))}
           </div>

@@ -4,7 +4,7 @@ const PregnancyTrackingForm = require('../models/PregnancyTrackingForm');
 const Patient = require('../models/Patient');
 const Pregnancy = require('../models/Pregnancy');
 const AuditLog = require('../models/AuditLog');
-const { requireStaff } = require('../middleware/role');
+const { requireStaff, requireClinical } = require('../middleware/role');
 const auth = require('../middleware/auth');
 const { routeError } = require('../utils/routeError');
 
@@ -228,7 +228,7 @@ router.get('/:monthYear', async (req, res) => {
 });
 
 // Create or update a tracking form.
-router.post('/', async (req, res) => {
+router.post('/', requireClinical, async (req, res) => {
   try {
     const { monthYear, rows } = req.body;
     if (!monthYear || !Array.isArray(rows)) {

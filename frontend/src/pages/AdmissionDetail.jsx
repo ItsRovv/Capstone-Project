@@ -4,6 +4,7 @@ import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
 import { PageLoader } from '../components/UI/Spinner';
+import { Modal } from '../components/UI/Modal';
 import { useToast } from '../components/UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { StatusChip } from '../components/admission/StatusChip';
@@ -15,6 +16,7 @@ import { StepNotes } from '../components/admission/StepNotes';
 import { StepVitals } from '../components/admission/StepVitals';
 import { StepLabor } from '../components/admission/StepLabor';
 import { PatientRecordCard } from '../components/admission/PatientRecordCard';
+import { PatientForm } from '../components/PatientForm';
 import { PrintSummary } from '../components/admission/PrintSummary';
 import { HistoryCard } from '../components/admission/HistoryCard';
 import { MedicationsCard } from '../components/admission/MedicationsCard';
@@ -23,8 +25,10 @@ import { RiskHeader } from '../components/admission/RiskHeader';
 import { RiskAlert } from '../components/admission/RiskAlert';
 import { ReferralModal } from '../components/admission/ReferralModal';
 import { admissionService } from '../services/admissionService';
+import { patientService } from '../services/patientService';
 import { apiError } from '../services/api';
-import { canRecordClinical, formatDateTime, referralLevelFlags, timeAgo, useClinicOptions, useWard } from '../lib/admission';
+import { canEditModule } from '../lib/modules';
+import { canManageAdmission, canRecordClinical, formatDateTime, referralLevelFlags, timeAgo, useClinicOptions, useWard } from '../lib/admission';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { readFormDraft, clearFormDraft, writeFormDraft } from '../hooks/useFormDraft';
 
@@ -64,6 +68,9 @@ export function AdmissionDetail() {
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState('');
   const [refer, setRefer] = useState({ open: false, context: '' });
+  const [patientEdit, setPatientEdit] = useState(null); // full patient object while the edit modal is open
+  const [patientEditSubmitting, setPatientEditSubmitting] = useState(false);
+  const [patientEditLoading, setPatientEditLoading] = useState(false);
   const dirtyRef = useRef(false);
   useEffect(() => {
     const warn = (e) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ''; } };
@@ -124,12 +131,42 @@ export function AdmissionDetail() {
   }
 
   const { admission, delivery, items, warnings } = detail;
-  const isAdmin = user?.role === 'admin';
+  const isClinical = ['clinical_consultant', 'midwife_staff'].includes(user?.role);
   const canRecord = canRecordClinical(user?.role);
-  const canEdit = canRecord && (!detail.locked || isAdmin);
-  const canEditItems = canRecord && (admission.status !== 'referred' || isAdmin);
-  const canReverse = ['doctor', 'admin'].includes(user?.role);
+  const canManage = canManageAdmission(user?.role);
+  const canEdit = canRecord && (!detail.locked || isClinical);
+  // Admission paperwork (fields, bed, items, checklist) is admission-staff work too.
+  const canAdmitEdit = canManage && (!detail.locked || isClinical);
+  const canEditItems = canManage && (admission.status !== 'referred' || isClinical);
+  const canReverse = isClinical;
+  const canEditPatient = canEditModule(user, 'patients');
   const openRefer = (context = '') => setRefer({ open: true, context });
+
+  async function openPatientEdit() {
+    setPatientEditLoading(true);
+    try {
+      const p = await patientService.get(admission.patient_id);
+      setPatientEdit({ open: true, patient: p, submitting: false });
+    } catch (err) {
+      toast.error(apiError(err, 'Could not load patient profile'));
+    } finally {
+      setPatientEditLoading(false);
+    }
+  }
+
+  async function handlePatientEdit(payload) {
+    setPatientEdit((s) => ({ ...s, submitting: true }));
+    try {
+      await patientService.update(admission.patient_id, payload);
+      toast.success('Patient updated');
+      setPatientEdit({ open: false, patient: null, submitting: false });
+      load();
+    } catch (err) {
+      setPatientEdit((s) => ({ ...s, submitting: false }));
+      toast.error(apiError(err, 'Update failed'));
+      throw err;
+    }
+  }
 
   // Unsaved changes on the Admit form or the delivery/baby draft: warn before leaving the step or the page.
   const savedForm = JSON.stringify(formToPayload(admissionToForm(admission)));
@@ -210,9 +247,7 @@ export function AdmissionDetail() {
         <div className="w-full px-4 md:px-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button size="sm" onClick={() => navigate('/admissions')}>All admissions</Button>
-            {user?.role !== 'midwife' && (
-              <Button size="sm" onClick={() => navigate(`/patients/${admission.patient_id}`)}>Open patient profile</Button>
-            )}
+            <Button size="sm" onClick={() => navigate(`/patients/${admission.patient_id}`)}>Open patient profile</Button>
           </div>
           <RiskHeader
             admission={admission} record={detail.record} labelFor={labelFor} canRecord={canRecord} canReverse={canReverse}
@@ -225,14 +260,14 @@ export function AdmissionDetail() {
               <span>{w.message}</span>
             </div>
           ))}
-          {detail.locked && !isAdmin && (
+          {detail.locked && !isClinical && (
             <div className="rounded-lg border border-ink-200 bg-ink-50 px-3.5 py-2.5 text-sm text-ink-700">
-              This stay is closed. Only the clinic administrator can change it.
+              This stay is closed. Only a consultant or the owner midwife can change it.
             </div>
           )}
-          {!canRecord && (
+          {!canManage && (
             <div className="rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900">
-              You can look at this stay. Midwives, nurses and doctors record the details.
+              You can look at this stay. Consultants, the owner midwife and admission staff update it.
             </div>
           )}
 
@@ -263,7 +298,15 @@ export function AdmissionDetail() {
           {step === 'admission' && (
             <Card>
               <h3 className="text-base sm:text-lg font-semibold text-ink-900 mb-4">Admission and Discharge Record</h3>
-              {detail.record && <div className="mb-5"><PatientRecordCard record={detail.record} pregnancy={detail.pregnancy} /></div>}
+              {detail.record && (
+                <div className="mb-5">
+                  <PatientRecordCard
+                    record={detail.record}
+                    pregnancy={detail.pregnancy}
+                    onEdit={canEditPatient ? openPatientEdit : undefined}
+                  />
+                </div>
+              )}
               <div className="mb-5">
                 <RiskAlert
                   flags={form.risk_flags} admission={admission} labelFor={labelFor} canRecord={canEdit}
@@ -271,10 +314,10 @@ export function AdmissionDetail() {
                 />
               </div>
               <AdmissionFields
-                form={form} setForm={setForm} byGroup={byGroup} disabled={!canEdit}
+                form={form} setForm={setForm} byGroup={byGroup} disabled={!canAdmitEdit}
                 ward={detail.locked ? null : ward} currentAdmissionId={admission.id}
               />
-              {canEdit && (
+              {canAdmitEdit && (
                 <div className="mt-5 flex justify-end">
                   <Button onClick={saveAdmission} loading={saving === 'admission'}>Save changes</Button>
                 </div>
@@ -287,7 +330,7 @@ export function AdmissionDetail() {
                 <>
                   <section>
                     <h3 className="text-sm font-semibold text-ink-700 mb-2">Notes</h3>
-                    <StepNotes admission={admission} canEdit={canEdit} isAdmin={isAdmin} userName={user?.name} hideLog />
+                    <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog />
                   </section>
                   <section>
                     <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
@@ -299,7 +342,7 @@ export function AdmissionDetail() {
                   </section>
                 </>
               ) : (
-                <Card><p className="text-sm text-ink-600">Notes, vital signs and the labor chart are clinical records. Midwives, nurses and doctors can read and write them.</p></Card>
+                <Card><p className="text-sm text-ink-600">Notes, vital signs and the labor chart are clinical records. Consultants and the owner midwife record them.</p></Card>
               )}
               <section>
                 <h3 className="text-sm font-semibold text-ink-700 mb-2">Items used</h3>
@@ -309,7 +352,7 @@ export function AdmissionDetail() {
                 />
                 {canRecord && <MedicationsCard admission={admission} canEdit={canEdit} />}
               </section>
-              <ChartingHistoryCard admissionId={admission.id} isAdmin={isAdmin} refreshKey={detail} />
+              <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />
             </div>
           )}
           {step === 'delivery' && (
@@ -323,12 +366,12 @@ export function AdmissionDetail() {
           )}
           {step === 'discharge' && (
             <StepDischarge
-              detail={detail} byGroup={byGroup} labelFor={labelFor} canEdit={canEdit} isAdmin={isAdmin}
+              detail={detail} byGroup={byGroup} labelFor={labelFor} canEdit={canEdit} isClinical={isClinical}
               onChanged={() => load({ resetForms: true })} onPrint={() => window.print()}
             />
           )}
 
-          {['admin', 'doctor'].includes(user?.role) && <HistoryCard admissionId={admission.id} />}
+          {isClinical && <HistoryCard admissionId={admission.id} />}
 
           <div className="flex justify-between pt-2">
             <Button variant="ghost" disabled={step === STEPS[0].key} onClick={() => goToStep(STEPS[Math.max(0, STEPS.findIndex((s) => s.key === step) - 1)].key)}>Back</Button>
@@ -343,6 +386,22 @@ export function AdmissionDetail() {
         onReferred={() => load({ resetForms: true }).then(() => setStep('discharge'))}
       />
       <PrintSummary detail={detail} labelFor={labelFor} />
+
+      <Modal
+        open={patientEdit.open}
+        onClose={() => setPatientEdit({ open: false, patient: null, submitting: false })}
+        title="Edit patient"
+        size="xl"
+      >
+        {patientEdit.patient && (
+          <PatientForm
+            initial={patientEdit.patient}
+            onSubmit={handlePatientEdit}
+            submitting={patientEdit.submitting}
+            onCancel={() => setPatientEdit({ open: false, patient: null, submitting: false })}
+          />
+        )}
+      </Modal>
     </div>
   );
 }

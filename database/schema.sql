@@ -63,8 +63,8 @@ CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(50) UNIQUE,
   email VARCHAR(100) UNIQUE NOT NULL,
   password_hash VARCHAR(255),
-  role VARCHAR(20) NOT NULL DEFAULT 'staff'
-    CHECK (role IN ('admin', 'doctor', 'nurse', 'midwife', 'staff')),
+  role VARCHAR(20) NOT NULL DEFAULT 'clinical_staff'
+    CHECK (role IN ('midwife_staff', 'clinical_consultant', 'clinical_staff', 'admission_staff', 'it_staff')),
   -- Social login identifiers (OAuth)
   google_id VARCHAR(255) UNIQUE,
   apple_id VARCHAR(255) UNIQUE,
@@ -93,11 +93,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS allowed_modules JSONB;
 -- Normalize type: some databases have this column as text[] from an earlier migration.
 ALTER TABLE users ALTER COLUMN allowed_modules TYPE JSONB USING to_jsonb(allowed_modules);
 
--- The admission midwife account only works in Admission and Discharge.
--- Widen the role check for databases created before the 'midwife' role existed.
+-- Role check covering the clinic roles (owner midwife, consultant, clinical
+-- staff, admission staff, IT staff). Replaces the legacy admin/doctor/nurse/
+-- midwife/staff set on databases created before the role rework.
 ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE users ADD CONSTRAINT users_role_check
-  CHECK (role IN ('admin', 'doctor', 'nurse', 'midwife', 'staff'));
+  CHECK (role IN ('midwife_staff', 'clinical_consultant', 'clinical_staff', 'admission_staff', 'it_staff'));
 
 -- ── consultations ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS consultations (
@@ -536,9 +537,9 @@ ALTER TABLE admissions ADD COLUMN IF NOT EXISTS consent_signer_type VARCHAR(20);
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS consent_relationship VARCHAR(100);
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS attending_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
 
--- Staff who may sign clinical entries (midwife, nurse, doctor and admin by role).
+-- Staff who may sign clinical entries (consultants and the owner midwife by role).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS can_sign_clinical BOOLEAN NOT NULL DEFAULT FALSE;
-UPDATE users SET can_sign_clinical = TRUE WHERE role = 'admin' AND can_sign_clinical = FALSE;
+UPDATE users SET can_sign_clinical = TRUE WHERE role IN ('clinical_consultant', 'midwife_staff') AND can_sign_clinical = FALSE;
 
 -- "Continue at clinic" decision for a referral-level warning sign (reason, who, when).
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS risk_ack_reason TEXT;

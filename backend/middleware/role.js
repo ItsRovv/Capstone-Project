@@ -1,7 +1,14 @@
 /**
  * Role-based access control middleware.
  * Use after `auth`:
- *   router.delete('/users/:id', auth, requireRole('admin'), handler)
+ *   router.delete('/users/:id', auth, requireRole('it_staff'), handler)
+ *
+ * Roles:
+ *   midwife_staff      — clinic owner: full clinical access + reports + monitoring
+ *   clinical_consultant— performs consultations (pre/post-natal/normal) + billing + reports
+ *   clinical_staff     — front desk: queues patients and lists basic info
+ *   admission_staff    — runs Admission & Discharge records and item checklists
+ *   it_staff           — system admin: Manage Users + Clinic Settings only, no patient data
  */
 function requireRole(...allowed) {
   return (req, res, next) => {
@@ -17,48 +24,52 @@ function requireRole(...allowed) {
   };
 }
 
-// Clinic staff roles.
-const STAFF_ROLES = ['admin', 'doctor', 'nurse', 'staff'];
+const CLINICAL_STAFF = 'clinical_staff';
+const CLINICAL_CONSULTANT = 'clinical_consultant';
+const ADMISSION_STAFF = 'admission_staff';
+const MIDWIFE_STAFF = 'midwife_staff';
+const IT_STAFF = 'it_staff';
 
-/**
- * Allow any clinic staff member (admin/doctor/nurse/staff).
- * Use on routes that expose patient data or clinic-wide management.
- */
-const requireStaff = requireRole(...STAFF_ROLES);
+// Everyone who works with patient data. IT staff is excluded on purpose —
+// system administrators never see clinical records.
+const STAFF_ROLES = [CLINICAL_STAFF, CLINICAL_CONSULTANT, ADMISSION_STAFF, MIDWIFE_STAFF];
 
-/**
- * Staff, plus the admission midwife who may only look things up (GET/HEAD).
- * Use on routes the admission screens read from (patients, transactions, options).
- */
-const requireStaffOrMidwifeRead = (req, res, next) => {
-  if (req.user?.role === 'midwife' && ['GET', 'HEAD'].includes(req.method)) return next();
-  return requireStaff(req, res, next);
-};
-
-// Clinical roles: whoever is on duty (midwife/nurse, doctor) or the administrator.
-// Front-desk staff can view admissions but not create or change them.
-const CLINICAL_ROLES = ['admin', 'doctor', 'nurse', 'midwife'];
+// Clinical consultants and the owner midwife perform consultations and chart.
+const CLINICAL_ROLES = [CLINICAL_CONSULTANT, MIDWIFE_STAFF];
 const requireClinical = requireRole(...CLINICAL_ROLES);
 
-// Signing clinical entries (notes, vitals, labor, delivery, discharge, referral): midwives, nurses,
-// doctors and the clinic administrator. Front-desk staff cannot sign.
-const SIGNER_ROLES = ['admin', 'doctor', 'nurse', 'midwife'];
+// Signing clinical entries (notes, vitals, labor, delivery, discharge, referral):
+// consultants and the owner midwife. Front-desk and admission staff cannot sign.
+const SIGNER_ROLES = CLINICAL_ROLES;
 function requireClinicalSigner(req, res, next) {
   if (!req.user) return res.status(401).json({ message: 'Access token required' });
   if (SIGNER_ROLES.includes(req.user.role)) return next();
   return res.status(403).json({ message: `Forbidden: requires one of [${SIGNER_ROLES.join(', ')}]` });
 }
 
-// Everyone who may open the Admission and Discharge screens.
-const ADMISSION_ROLES = [...STAFF_ROLES, 'midwife'];
+// Admission paperwork: consultants, owner midwife, and admission staff.
+// Covers creating/editing stays, items used, packages, and the discharge checklist.
+const ADMISSION_OPS_ROLES = [...CLINICAL_ROLES, ADMISSION_STAFF];
+const requireAdmissionOps = requireRole(...ADMISSION_OPS_ROLES);
+
+// Everyone who may open the Admission and Discharge screens (clinical staff view only).
+const ADMISSION_ROLES = [...STAFF_ROLES];
 const requireAdmissionAccess = requireRole(...ADMISSION_ROLES);
 
+// True when the caller is a clinical role (consultant or owner midwife) — used
+// for overrides on locked or referred stays that front-desk roles cannot touch.
+const isClinical = (req) => CLINICAL_ROLES.includes(req.user?.role);
+
 module.exports = requireRole;
-module.exports.requireStaff = requireStaff;
-module.exports.requireStaffOrMidwifeRead = requireStaffOrMidwifeRead;
+module.exports.requireStaff = requireRole(...STAFF_ROLES);
 module.exports.requireClinical = requireClinical;
 module.exports.requireClinicalSigner = requireClinicalSigner;
+module.exports.requireAdmissionOps = requireAdmissionOps;
 module.exports.requireAdmissionAccess = requireAdmissionAccess;
+module.exports.isClinical = isClinical;
 module.exports.CLINICAL_ROLES = CLINICAL_ROLES;
+module.exports.SIGNER_ROLES = SIGNER_ROLES;
 module.exports.STAFF_ROLES = STAFF_ROLES;
 module.exports.ADMISSION_ROLES = ADMISSION_ROLES;
+module.exports.ADMISSION_OPS_ROLES = ADMISSION_OPS_ROLES;
+module.exports.ROLES = { CLINICAL_STAFF, CLINICAL_CONSULTANT, ADMISSION_STAFF, MIDWIFE_STAFF, IT_STAFF };

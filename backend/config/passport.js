@@ -65,7 +65,7 @@ function configureGoogle() {
           }
 
           // 3. Create a new user from the Google profile (always the lowest role)
-          const id = await User.createFromOAuth({ name, email, googleId, role: 'staff' });
+          const id = await User.createFromOAuth({ name, email, googleId, role: 'clinical_staff' });
           const newUser = await User.findById(id);
           return done(null, newUser);
         } catch (err) {

@@ -54,8 +54,8 @@ router.get('/oauth-failure', (req, res) => {
 });
 
 // Admin-only user management
-router.get('/users', auth, requireRole('admin'), listUsers);
-router.put('/users/:id', auth, requireRole('admin'), updateUser);
-router.delete('/users/:id', auth, requireRole('admin'), deleteUser);
+router.get('/users', auth, requireRole('it_staff'), listUsers);
+router.put('/users/:id', auth, requireRole('it_staff'), updateUser);
+router.delete('/users/:id', auth, requireRole('it_staff'), deleteUser);
 
 module.exports = router;

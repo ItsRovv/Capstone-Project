@@ -3,7 +3,7 @@ const router = express.Router();
 const db = require('../config/db');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireStaff, requireStaffOrMidwifeRead } = require('../middleware/role');
+const { requireStaff, requireClinical } = require('../middleware/role');
 const { decryptObject } = require('../utils/encryption');
 const { routeError } = require('../utils/routeError');
 const Admission = require('../models/Admission');
@@ -48,7 +48,7 @@ router.get('/expected-deliveries', requireStaff, async (req, res) => {
 // Postpartum follow-ups from Admission and Discharge that are overdue: the due
 // date has passed and they have not been marked done. The window bounds how far
 // back to look for a missed due date.
-router.get('/missed-followups', requireStaff, async (req, res) => {
+router.get('/missed-followups', requireClinical, async (req, res) => {
   try {
     const window = days(req.query.days, 30);
     const [rows] = await db.execute(
@@ -81,7 +81,7 @@ const ymd = (v) => {
 // generate follow-up due dates at discharge. Patients with no scheduled return
 // (latest normal consult without a next_visit) show their last visit date.
 // Read-only.
-router.get('/return-visits', requireStaffOrMidwifeRead, async (req, res) => {
+router.get('/return-visits', requireClinical, async (req, res) => {
   try {
     const ahead = days(req.query.days, 30);
     const back = days(req.query.pastDays, 30);
@@ -182,7 +182,7 @@ router.get('/return-visits', requireStaffOrMidwifeRead, async (req, res) => {
 // postpartum discharge follow-ups — each flagged returned / scheduled /
 // missed. "Returned" means a later consultation exists (or the postpartum
 // follow-up was marked done). Read-only.
-router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
+router.get('/followups-month', requireClinical, async (req, res) => {
   try {
     const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : null;
     if (!month) return res.status(400).json({ message: 'month must be in YYYY-MM format' });
@@ -276,7 +276,7 @@ router.get('/followups-month', requireStaffOrMidwifeRead, async (req, res) => {
 
 // Charting activity ("Midwife's notes"): unified feed of notes, vitals, labor
 // chart entries and items used across admissions, with author and timestamp.
-router.get('/charting-activity', requireRole('admin', 'doctor'), async (req, res) => {
+router.get('/charting-activity', requireClinical, async (req, res) => {
   try {
     const { from, to } = req.query;
     const rows = await Admission.chartingFeed({ from, to });

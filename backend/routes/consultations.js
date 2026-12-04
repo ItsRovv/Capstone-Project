@@ -10,7 +10,7 @@ const summaryService = require('../services/summaryService');
 const { validateConsultation } = require('../middleware/validation');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireStaff } = require('../middleware/role');
+const { requireStaff, requireClinical } = require('../middleware/role');
 const { routeError } = require('../utils/routeError');
 const { ensurePregnancyForDelivery } = require('../services/admissionSync');
 
@@ -32,7 +32,7 @@ router.get('/today', auth, async (req, res) => {
 });
 
 // Get today's full consultations with patient names (doctor/admin only)
-router.get('/today/detailed', requireRole('admin', 'doctor'), async (req, res) => {
+router.get('/today/detailed', requireClinical, async (req, res) => {
   try {
     const consultations = await Consultation.findTodayDetailed();
     res.json(consultations);
@@ -42,7 +42,7 @@ router.get('/today/detailed', requireRole('admin', 'doctor'), async (req, res) =
 });
 
 // Get most recent consultations across all patients (used by dashboard)
-router.get('/recent', requireRole('admin', 'doctor'), async (req, res) => {
+router.get('/recent', requireClinical, async (req, res) => {
   try {
     const limit = Math.min(parseInt(req.query.limit, 10) || 6, 20);
     const consultations = await Consultation.findRecent(limit);
@@ -53,7 +53,7 @@ router.get('/recent', requireRole('admin', 'doctor'), async (req, res) => {
 });
 
 // Get all consultations for a patient (doctor/admin only)
-router.get('/patient/:patientId', requireRole('admin', 'doctor'), async (req, res) => {
+router.get('/patient/:patientId', requireClinical, async (req, res) => {
   try {
     const consultations = await Consultation.findByPatientId(req.params.patientId);
     res.json(consultations);
@@ -63,7 +63,7 @@ router.get('/patient/:patientId', requireRole('admin', 'doctor'), async (req, re
 });
 
 // Get consultation by ID (doctor/admin only)
-router.get('/:id', requireRole('admin', 'doctor'), async (req, res) => {
+router.get('/:id', requireClinical, async (req, res) => {
   try {
     const consultation = await Consultation.findById(req.params.id);
     if (!consultation) {
@@ -76,7 +76,7 @@ router.get('/:id', requireRole('admin', 'doctor'), async (req, res) => {
 });
 
 // Create new consultation (doctor/admin only)
-router.post('/', requireRole('admin', 'doctor'), async (req, res) => {
+router.post('/', requireClinical, async (req, res) => {
   try {
     // Validate input
     const { error, value } = validateConsultation(req.body);
@@ -179,7 +179,7 @@ router.post('/', requireRole('admin', 'doctor'), async (req, res) => {
 });
 
 // Update consultation by ID (doctor/admin only)
-router.put('/:id', requireRole('admin', 'doctor'), async (req, res) => {
+router.put('/:id', requireClinical, async (req, res) => {
   try {
     // Validate input
     const { error, value } = validateConsultation(req.body);
@@ -222,7 +222,7 @@ router.put('/:id', requireRole('admin', 'doctor'), async (req, res) => {
 });
 
 // Summarize a consultation's raw notes with the rule-based parser and persist the structured result (doctor/admin only)
-router.post('/:id/summarize', requireRole('admin', 'doctor'), async (req, res) => {
+router.post('/:id/summarize', requireClinical, async (req, res) => {
   try {
     const consultation = await Consultation.findById(req.params.id);
     if (!consultation) {
@@ -248,7 +248,7 @@ router.post('/:id/summarize', requireRole('admin', 'doctor'), async (req, res) =
 });
 
 // Delete consultation by ID (restricted — medical records)
-router.delete('/:id', auth, requireRole('admin', 'doctor'), async (req, res) => {
+router.delete('/:id', auth, requireClinical, async (req, res) => {
   try {
     const oldConsultation = await Consultation.findById(req.params.id);
     const deleted = await Consultation.delete(req.params.id);

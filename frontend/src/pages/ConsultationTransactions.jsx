@@ -54,7 +54,7 @@ export function ConsultationTransactions() {
   const toast = useToast();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const canManage = user?.role === 'admin' || user?.role === 'doctor';
+  const canManage = ['clinical_consultant', 'midwife_staff'].includes(user?.role);
   const [grouped, setGrouped] = useState([]);
   const [loading, setLoading] = useState(true);
   const [allPatients, setAllPatients] = useState([]);

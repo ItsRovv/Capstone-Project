@@ -1,4 +1,6 @@
 import { formatDay } from '../../lib/admission';
+import { Button } from '../UI/Button';
+import { Icon } from '../Icon';
 
 function Field({ label, value }) {
   return (
@@ -13,14 +15,21 @@ function Field({ label, value }) {
  * The read-only top of the Admission and Discharge Record. Everything here comes from the
  * patient profile (and her pregnancy), so the midwife never retypes it and cannot change it here.
  */
-export function PatientRecordCard({ record, pregnancy }) {
+export function PatientRecordCard({ record, pregnancy, onEdit }) {
   if (!record) return null;
   const name = [record.last_name, record.first_name].filter(Boolean).join(', ');
   return (
     <div className="rounded-lg border border-ink-200 bg-ink-50/60 p-4">
       <div className="flex items-baseline justify-between gap-2 mb-3">
         <h3 className="text-sm font-semibold text-ink-900">Patient information</h3>
-        <p className="text-xs text-ink-500">From her profile. Not editable here.</p>
+        <div className="flex items-center gap-2">
+          {onEdit && (
+            <Button variant="secondary" size="sm" onClick={onEdit}>
+              <Icon.Edit width={14} height={14} /> Edit
+            </Button>
+          )}
+          <p className="text-xs text-ink-500">{onEdit ? 'From her profile.' : 'From her profile. Not editable here.'}</p>
+        </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3">
         {record.allergies && (

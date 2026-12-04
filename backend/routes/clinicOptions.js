@@ -5,7 +5,10 @@ const Admission = require('../models/Admission');
 const AuditLog = require('../models/AuditLog');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireAdmissionAccess } = require('../middleware/role');
+const { STAFF_ROLES } = require('../middleware/role');
+// Clinic settings/options are readable by every clinic role plus IT staff
+// (IT manages the settings page); writes below are it_staff only.
+const requireSettingsRead = requireRole(...STAFF_ROLES, 'it_staff');
 const {
   validateClinicOption, validateClinicOptionUpdate, validateSetting, OPTION_GROUPS
 } = require('../middleware/validation');
@@ -29,7 +32,7 @@ const lockedMessage = 'This list belongs to the Admission and Discharge module a
 
 // Everyone on staff can read the lists (forms need them). Hidden choices are returned only
 // when asked (?all=1) so old records can still show the wording they were saved with.
-router.get('/options', requireAdmissionAccess, async (req, res) => {
+router.get('/options', requireSettingsRead, async (req, res) => {
   try {
     const { group } = req.query;
     if (group && !OPTION_GROUPS.includes(group)) return res.status(400).json({ message: 'Unknown list' });
@@ -38,7 +41,7 @@ router.get('/options', requireAdmissionAccess, async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-router.post('/options', requireRole('admin'), async (req, res) => {
+router.post('/options', requireRole('it_staff'), async (req, res) => {
   try {
     const { error, value } = validateClinicOption(req.body);
     if (error) return bad(res, error);
@@ -55,7 +58,7 @@ router.post('/options', requireRole('admin'), async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-router.put('/options/:id', requireRole('admin'), async (req, res) => {
+router.put('/options/:id', requireRole('it_staff'), async (req, res) => {
   try {
     const { error, value } = validateClinicOptionUpdate(req.body);
     if (error) return bad(res, error);
@@ -71,7 +74,7 @@ router.put('/options/:id', requireRole('admin'), async (req, res) => {
 });
 
 // "Delete" only hides the choice, so old records that used it stay readable.
-router.delete('/options/:id', requireRole('admin'), async (req, res) => {
+router.delete('/options/:id', requireRole('it_staff'), async (req, res) => {
   try {
     const old = await ClinicOption.findById(req.params.id);
     if (!old) return res.status(404).json({ message: 'Not found' });
@@ -84,13 +87,13 @@ router.delete('/options/:id', requireRole('admin'), async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-router.get('/settings', requireAdmissionAccess, async (req, res) => {
+router.get('/settings', requireSettingsRead, async (req, res) => {
   try {
     res.json(await ClinicOption.getSettings());
   } catch (err) { routeError(res, err); }
 });
 
-router.put('/settings', requireRole('admin'), async (req, res) => {
+router.put('/settings', requireRole('it_staff'), async (req, res) => {
   try {
     const entries = Object.entries(req.body || {});
     if (!entries.length) return res.status(400).json({ message: 'Nothing to save' });

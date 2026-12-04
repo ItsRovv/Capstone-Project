@@ -10,7 +10,7 @@ const DUMMY_HASH = bcrypt.hashSync('__dummy_password_never_matches__', BCRYPT_RO
 class User {
   // Create a new user (for registration)
   static async create(userData) {
-    const { name, email, password, role = 'staff', email_verified = false, username = null } = userData;
+    const { name, email, password, role = 'clinical_staff', email_verified = false, username = null } = userData;
     // Hash password with a strong cost factor (12 rounds ≈ 200–400 ms)
     const password_hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
 
@@ -58,10 +58,11 @@ class User {
     return rows;
   }
 
-  // People who may sign clinical entries: midwives and doctors, plus nurses and any admin granted the flag.
+  // People who may sign clinical entries: consultants and the owner midwife,
+  // plus any account explicitly granted the sign flag.
   static async listClinicalStaff() {
     const [rows] = await db.execute(
-      "SELECT id, name, role FROM users WHERE role IN ('midwife', 'doctor', 'nurse') OR (role = 'admin' AND can_sign_clinical = TRUE) ORDER BY role, name",
+      "SELECT id, name, role FROM users WHERE role IN ('clinical_consultant', 'midwife_staff') OR can_sign_clinical = TRUE ORDER BY role, name",
       []
     );
     return rows;
@@ -239,7 +240,7 @@ class User {
    * Create a user from OAuth profile. No password is set.
    * email_verified is set to TRUE because the OAuth provider already verified it.
    */
-  static async createFromOAuth({ name, email, googleId, appleId, role = 'staff' }) {
+  static async createFromOAuth({ name, email, googleId, appleId, role = 'clinical_staff' }) {
     const query = `
       INSERT INTO users (name, email, role, email_verified, google_id, apple_id)
       VALUES (?, ?, ?, TRUE, ?, ?)

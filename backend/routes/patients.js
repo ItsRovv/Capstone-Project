@@ -7,11 +7,11 @@ const AuditLog = require('../models/AuditLog');
 const { validatePatient } = require('../middleware/validation');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireStaffOrMidwifeRead } = require('../middleware/role');
+const { requireStaff, requireClinical } = require('../middleware/role');
 const { routeError } = require('../utils/routeError');
 
 // Clinic staff only (the admission midwife may look patients up, not change them).
-router.use(auth, requireStaffOrMidwifeRead);
+router.use(auth, requireStaff);
 
 // Get all patients (with optional search + pagination)
 // Returns { data, total, page, limit }. Pass ?page= & ?limit= to paginate.
@@ -110,7 +110,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // Delete patient by ID (restricted — deleting medical records is sensitive)
-router.delete('/:id', requireRole('admin', 'doctor'), async (req, res) => {
+router.delete('/:id', requireClinical, async (req, res) => {
   try {
     const oldPatient = await Patient.findById(req.params.id);
     const deleted = await Patient.delete(req.params.id);
@@ -195,7 +195,7 @@ router.get('/images/:imageId', async (req, res) => {
 });
 
 // Delete an image — clinical roles only.
-router.delete('/images/:imageId', requireRole('admin', 'doctor'), async (req, res) => {
+router.delete('/images/:imageId', requireClinical, async (req, res) => {
   try {
     const img = await PatientImage.findById(req.params.imageId);
     if (!img) return res.status(404).json({ message: 'Image not found' });

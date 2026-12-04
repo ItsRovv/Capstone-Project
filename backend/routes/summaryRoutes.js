@@ -5,7 +5,7 @@ const { generateDailyReport, generateWeeklyReport, generateMonthlyCensusReport, 
 const { runDailyReportJob } = require('../utils/scheduler');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireStaff } = require('../middleware/role');
+const { requireStaff, requireClinical } = require('../middleware/role');
 const { summaryLimiter, reportGenLimiter } = require('../middleware/rateLimit');
 
 // Summary tooling is clinic-internal — patients are not allowed.
@@ -40,7 +40,7 @@ router.post('/summarize-note', auth, summaryLimiter, async (req, res) => {
 });
 
 // Report generation endpoint (daily, weekly, monthly, custom range or trimester) — admin/doctor only
-router.post('/generate-report', auth, requireRole('admin', 'doctor'), summaryLimiter, reportGenLimiter, async (req, res) => {
+router.post('/generate-report', auth, requireClinical, summaryLimiter, reportGenLimiter, async (req, res) => {
   try {
     const { date, type = 'daily', startDate, endDate, trimester } = req.body;
 
@@ -72,7 +72,7 @@ router.post('/generate-report', auth, requireRole('admin', 'doctor'), summaryLim
 });
 
 // Manually trigger the automatic end-of-day report job — admin/doctor only
-router.post('/run-daily-report', auth, requireRole('admin', 'doctor'), summaryLimiter, reportGenLimiter, async (req, res) => {
+router.post('/run-daily-report', auth, requireClinical, summaryLimiter, reportGenLimiter, async (req, res) => {
   try {
     const result = await runDailyReportJob();
     if (!result) {

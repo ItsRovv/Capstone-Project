@@ -31,8 +31,8 @@ function signToken(user) {
   );
 }
 
-// Staff roles that an admin may assign when creating/updating staff accounts.
-const STAFF_ROLES = ['admin', 'doctor', 'nurse', 'midwife', 'staff'];
+// Roles that IT staff may assign when creating/updating accounts.
+const STAFF_ROLES = ['midwife_staff', 'clinical_consultant', 'clinical_staff', 'admission_staff', 'it_staff'];
 
 /**
  * Set the auth token as an httpOnly cookie so it is inaccessible to JavaScript
@@ -223,10 +223,10 @@ async function login(req, res, next) {
  * POST /api/auth/register
  * Body: { name, email, password, role? }
  *
- * First registered user (when the DB is empty) is always 'admin' and requires
- * no authentication.
+ * First registered user (when the DB is empty) becomes the owner midwife and
+ * requires no authentication.
  *
- * After that, this endpoint requires an authenticated ADMIN token.
+ * After that, this endpoint requires an authenticated IT STAFF token.
  * The caller's JWT is automatically sent by the frontend's axios interceptor,
  * so the admin can POST here while logged in to create additional accounts.
  */
@@ -252,13 +252,13 @@ async function register(req, res, next) {
     const userCount = await User.count();
 
     if (userCount > 0) {
-      // After first user — require an admin JWT.
+      // After first user — require an IT staff JWT.
       // Read the token from the httpOnly cookie OR the Authorization header so
-      // a logged-in admin (whose token lives in a cookie the browser can't expose
-      // to JS) can create accounts, while API clients can still use Bearer tokens.
+      // a logged-in IT staff member (whose token lives in a cookie the browser
+      // can't expose to JS) can create accounts, while API clients can still use Bearer tokens.
       const token = extractToken(req);
       if (!token) {
-        return res.status(403).json({ message: 'Registration is restricted. An admin must create new accounts.' });
+        return res.status(403).json({ message: 'Registration is restricted. IT staff must create new accounts.' });
       }
       let decoded;
       try {
@@ -266,8 +266,8 @@ async function register(req, res, next) {
       } catch {
         return res.status(403).json({ message: 'Invalid or expired token. Admin authentication required.' });
       }
-      if (decoded.role !== 'admin') {
-        return res.status(403).json({ message: 'Only admins can register new users.' });
+      if (decoded.role !== 'it_staff') {
+        return res.status(403).json({ message: 'Only IT staff can register new users.' });
       }
     }
 
@@ -284,14 +284,15 @@ async function register(req, res, next) {
       }
     }
 
-    // First user is admin; subsequent users default to 'staff' unless role specified.
-    const finalRole = userCount === 0 ? 'admin' : (role || 'staff');
+    // First user is the owner midwife; subsequent users default to clinical
+    // staff (queue + basic info) unless a role is specified.
+    const finalRole = userCount === 0 ? 'midwife_staff' : (role || 'clinical_staff');
     if (!STAFF_ROLES.includes(finalRole)) {
       return res.status(400).json({ message: 'Invalid role' });
     }
 
-    // The very first account (bootstrap admin) is auto-verified so setup is never
-    // blocked. Admin-created accounts are also auto-verified — the admin is
+    // The very first account (bootstrap owner) is auto-verified so setup is never
+    // blocked. IT-created accounts are also auto-verified — IT is
     // creating the account inside the system and already trusts the user, so
     // email verification is unnecessary friction. The password is enough.
     // (Google/Apple OAuth accounts are auto-verified by the provider separately.)
@@ -512,7 +513,7 @@ async function updateUser(req, res, next) {
     // Module access applies to any account; sanitize to {key: 'view'|'edit'}.
     // A role change resets it to unrestricted (old restrictions would carry
     // over wrongly — e.g. a promoted staff staying locked out of Manage Users).
-    // Manage Users is always editable for administrator accounts.
+    // Manage Users is always editable for IT staff accounts.
     const targetUser = await User.findById(targetId);
     const roleChanged = targetUser && targetUser.role !== role;
     let sanitizedModules;
@@ -520,9 +521,9 @@ async function updateUser(req, res, next) {
       sanitizedModules = allowedModules && typeof allowedModules === 'object' && !Array.isArray(allowedModules)
         ? Object.fromEntries(Object.entries(allowedModules).filter(([, v]) => v === 'view' || v === 'edit'))
         : null;
-      if (role === 'admin' && sanitizedModules) {
-        sanitizedModules['manage-users'] = 'edit';
-        sanitizedModules['clinic-settings'] = sanitizedModules['clinic-settings'] || 'edit';
+      if (role === 'it_staff' && sanitizedModules) {
+        // IT accounts only ever get system modules — never patient data.
+        sanitizedModules = { 'clinic-settings': 'edit' };
       } else if (sanitizedModules) {
         delete sanitizedModules['manage-users'];
         delete sanitizedModules['clinic-settings'];

@@ -14,7 +14,7 @@ const Admission = require('../models/Admission');
 const Consultation = require('../models/Consultation');
 const app = require('../server');
 
-const token = (role = 'midwife') => `Bearer ${jwt.sign({ id: 5, role, name: role }, 'test-secret')}`;
+const token = (role = 'clinical_consultant') => `Bearer ${jwt.sign({ id: 5, role, name: role }, 'test-secret')}`;
 const get = (url) => request(app).get(`/api/v1${url}`).set('Authorization', token());
 
 const isoDays = (offset) => {
@@ -47,13 +47,13 @@ describe('GET /monitoring/return-visits', () => {
     expect(res.status).toBe(401);
   });
 
-  test('midwives can read the schedule (clinical read access)', async () => {
+  test('clinical roles can read the schedule', async () => {
     const res = await get('/monitoring/return-visits');
     expect(res.status).toBe(200);
   });
 
-  test('staff-only monitoring routes still reject midwives', async () => {
-    const res = await get('/monitoring/missed-followups');
+  test('front-desk roles cannot read monitoring routes', async () => {
+    const res = await request(app).get('/api/v1/monitoring/missed-followups').set('Authorization', token('clinical_staff'));
     expect(res.status).toBe(403);
   });
 

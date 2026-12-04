@@ -27,7 +27,7 @@ export function StatusBadge({ status }) {
   return <Badge tone={appointmentTones[status] || 'default'}>{status}</Badge>;
 }
 
-const roleTones = { admin: 'primary', doctor: 'info', nurse: 'warning', midwife: 'warning', staff: 'default' };
+const roleTones = { midwife_staff: 'primary', clinical_consultant: 'info', clinical_staff: 'default', admission_staff: 'warning', it_staff: 'default' };
 export function RoleBadge({ role }) {
   return <Badge tone={roleTones[role] || 'default'}>{role}</Badge>;
 }

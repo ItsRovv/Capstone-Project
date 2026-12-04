@@ -5,42 +5,45 @@ import { canViewModule, moduleForPath } from '../lib/modules';
 import { queueService } from '../services/queueService';
 import { Icon } from './Icon';
 
-const STAFF_NAV = [
-  { to: '/', label: 'Dashboard', end: true },
-  { to: '/patients', label: 'Patients' },
-  { to: '/consultations', label: 'Daily Queue' },
-  { to: '/transactions', label: 'Transactions' },
-  { to: '/admissions', label: 'Admission and Discharge' },
-  { to: '/pregnancy-tracking', label: 'Pregnancy Tracking' },
-  { to: '/monitoring', label: 'Monitoring' }
-];
-
-const DOCTOR_NAV = [
+// Clinical consultant and owner midwife share the full clinical nav;
+// the owner additionally gets Monitoring and Reports oversight.
+const CLINICAL_NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/patients', label: 'Patients' },
   { to: '/doctor/consultations', label: 'Consultation' },
   { to: '/transactions', label: 'Transactions' },
   { to: '/admissions', label: 'Admission and Discharge' },
   { to: '/reports', label: 'Reports' },
-  { to: '/pregnancy-tracking', label: 'Pregnancy Tracking' },
-  { to: '/monitoring', label: 'Monitoring' }
+  { to: '/pregnancy-tracking', label: 'Pregnancy Tracking' }
 ];
 
-const MIDWIFE_NAV = [
+const OWNER_NAV = [...CLINICAL_NAV, { to: '/monitoring', label: 'Monitoring' }];
+
+const CLINICAL_STAFF_NAV = [
+  { to: '/', label: 'Dashboard', end: true },
+  { to: '/patients', label: 'Patients' },
+  { to: '/consultations', label: 'Daily Queue' },
+  { to: '/admissions', label: 'Admission and Discharge' }
+];
+
+const ADMISSION_STAFF_NAV = [
+  { to: '/', label: 'Dashboard', end: true },
+  { to: '/patients', label: 'Patients' },
   { to: '/admissions', label: 'Admission and Discharge' },
-  { to: '/monitoring', label: 'Monitoring' }
+  { to: '/transactions', label: 'Transactions' }
 ];
 
-const ADMIN_NAV = [
-  { to: '/admin/settings', label: 'Clinic Settings' },
-  { to: '/admin/users', label: 'Manage Users' }
+const IT_STAFF_NAV = [
+  { to: '/admin/users', label: 'Manage Users' },
+  { to: '/admin/settings', label: 'Clinic Settings' }
 ];
 
 function getNavItems(role) {
-  if (role === 'admin') return [...DOCTOR_NAV, ...ADMIN_NAV];
-  if (role === 'doctor') return DOCTOR_NAV;
-  if (role === 'midwife') return MIDWIFE_NAV;
-  return STAFF_NAV;
+  if (role === 'midwife_staff') return OWNER_NAV;
+  if (role === 'clinical_consultant') return CLINICAL_NAV;
+  if (role === 'admission_staff') return ADMISSION_STAFF_NAV;
+  if (role === 'it_staff') return IT_STAFF_NAV;
+  return CLINICAL_STAFF_NAV;
 }
 
 export function Sidebar({ onClose }) {
@@ -51,7 +54,7 @@ export function Sidebar({ onClose }) {
   );
 
   useEffect(() => {
-    if (user?.role === 'midwife') return undefined;
+    if (user?.role === 'it_staff') return undefined;
     let cancelled = false;
     queueService.countWaiting().then((res) => {
       if (!cancelled) setQueueCount(res?.count || 0);

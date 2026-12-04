@@ -10,7 +10,7 @@ const ConsultationTransaction = require('../models/ConsultationTransaction');
 const AuditLog = require('../models/AuditLog');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireAdmissionAccess, requireClinical, requireClinicalSigner } = require('../middleware/role');
+const { requireAdmissionAccess, requireClinical, requireClinicalSigner, requireAdmissionOps, isClinical } = require('../middleware/role');
 const {
   validateAdmission, validateAdmissionUpdate, validateDelivery, validateAdmissionItem,
   validateDischarge, validateReferral, validatePackages, validateMidwifeNote, validateVitals, validateLaborEntry, validateChecklist,
@@ -32,7 +32,8 @@ function audit(req, action, recordId, oldData, newData, tableName = 'admissions'
   }).catch((e) => console.warn('[audit] failed:', e.message));
 }
 
-const isFrontDesk = (req) => req.user?.role === 'staff';
+// Front-desk staff (clinical_staff) only see the redacted ward view — no clinical detail.
+const isFrontDesk = (req) => req.user?.role === 'clinical_staff';
 const bad = (res, error) => res.status(400).json({ message: error.details?.[0]?.message || error.message });
 
 const WARD_FIELDS = ['id', 'patient_id', 'first_name', 'last_name', 'age', 'status', 'admitted_at'];
@@ -165,7 +166,7 @@ function loadAdmission({ allowLockedFor = [] } = {}) {
       const admission = await Admission.findById(req.params.id);
       if (!admission) return res.status(404).json({ message: 'Admission not found' });
       const locked = !svc.isActiveStatus(admission.status);
-      if (locked && req.method !== 'GET' && !allowLockedFor.includes('*') && req.user.role !== 'admin') {
+      if (locked && req.method !== 'GET' && !allowLockedFor.includes('*') && !isClinical(req)) {
         return res.status(403).json({
           message: 'This stay is already closed. Please ask the clinic administrator to make changes.'
         });
@@ -207,7 +208,7 @@ router.get('/followups', async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-router.post('/followups/:id/done', requireClinical, async (req, res) => {
+router.post('/followups/:id/done', requireAdmissionOps, async (req, res) => {
   try {
     const notes = typeof req.body?.notes === 'string' ? req.body.notes.slice(0, 1000) : null;
     const ok = await Admission.markFollowupDone(req.params.id, req.user.id, notes);
@@ -217,7 +218,7 @@ router.post('/followups/:id/done', requireClinical, async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-router.post('/followups/:id/missed', requireClinical, async (req, res) => {
+router.post('/followups/:id/missed', requireAdmissionOps, async (req, res) => {
   try {
     const ok = await Admission.markFollowupMissed(req.params.id, req.user.id);
     if (!ok) return res.status(404).json({ message: 'Follow-up not found or already closed' });
@@ -246,7 +247,7 @@ router.get('/patient/:patientId/latest-delivery', async (req, res) => {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
-router.get('/reports/item-usage', requireRole('admin', 'doctor'), async (req, res) => {
+router.get('/reports/item-usage', requireClinical, async (req, res) => {
   try {
     const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     const weekAgo = new Date(Date.now() + 8 * 3600000 - 6 * 86400000).toISOString().slice(0, 10);
@@ -268,14 +269,14 @@ router.get('/reports/item-usage', requireRole('admin', 'doctor'), async (req, re
 });
 
 // Staff who can be chosen as attending physician or birth attendant.
-router.get('/staff', requireClinical, async (req, res) => {
+router.get('/staff', requireAdmissionOps, async (req, res) => {
   try {
     res.json((await User.listClinicalStaff()) || []);
   } catch (err) { routeError(res, err); }
 });
 
 // Admission and discharge statistics for a period (daily, weekly, monthly or a trimester).
-router.get('/reports/summary', requireRole('admin', 'doctor'), async (req, res) => {
+router.get('/reports/summary', requireClinical, async (req, res) => {
   try {
     const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     const { from = today, to = today } = req.query;
@@ -286,7 +287,7 @@ router.get('/reports/summary', requireRole('admin', 'doctor'), async (req, res) 
 });
 
 // Everything we already know about the patient, so staff do not retype it.
-router.get('/prefill/:patientId', requireClinical, async (req, res) => {
+router.get('/prefill/:patientId', requireAdmissionOps, async (req, res) => {
   try {
     const patient = await Patient.findById(req.params.patientId);
     if (!patient) return res.status(404).json({ message: 'Patient not found' });
@@ -335,7 +336,7 @@ router.get('/', async (req, res) => {
 });
 
 // ── Admit ────────────────────────────────────────────────────────────────
-router.post('/', requireClinical, async (req, res) => {
+router.post('/', requireAdmissionOps, async (req, res) => {
   try {
     const { error, value } = validateAdmission(req.body);
     if (error) return bad(res, error);
@@ -450,7 +451,7 @@ router.get('/:id', loadAdmission(), async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
-router.put('/:id', requireClinical, loadAdmission(), async (req, res) => {
+router.put('/:id', requireAdmissionOps, loadAdmission(), async (req, res) => {
   try {
     const { error, value } = validateAdmissionUpdate(req.body);
     if (error) return bad(res, error);
@@ -518,7 +519,7 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
     const { error, value } = validateDelivery(req.body);
     if (error) return bad(res, error);
     const a = req.admission;
-    if (!['admitted', 'in_labor', 'delivered'].includes(a.status) && req.user.role !== 'admin') {
+    if (!['admitted', 'in_labor', 'delivered'].includes(a.status) && !isClinical(req)) {
       return res.status(409).json({ message: 'Delivery cannot be recorded for this stay.' });
     }
     if (value.delivery_type === 'referred') {
@@ -591,7 +592,7 @@ router.post('/:id/notes', requireClinicalSigner, loadAdmission(), async (req, re
   } catch (err) { routeError(res, err); }
 });
 
-router.put('/:id/notes/:noteId', requireRole('admin'), loadAdmission(), async (req, res) => {
+router.put('/:id/notes/:noteId', requireClinical, loadAdmission(), async (req, res) => {
   try {
     const { error, value } = validateNoteCorrection(req.body);
     if (error) return bad(res, error);
@@ -627,13 +628,13 @@ router.post('/:id/medications', requireClinicalSigner, loadAdmission(), async (r
 });
 
 // Read-only history of changes on one admission, for the administrator and doctors.
-router.get('/:id/history', requireRole('admin', 'doctor'), loadAdmission(), async (req, res) => {
+router.get('/:id/history', requireClinical, loadAdmission(), async (req, res) => {
   try {
     res.json((await AuditLog.forAdmission(req.params.id)) || []);
   } catch (err) { routeError(res, err); }
 });
 
-router.get('/:id/bed-moves', requireClinical, loadAdmission(), async (req, res) => {
+router.get('/:id/bed-moves', requireAdmissionOps, loadAdmission(), async (req, res) => {
   try {
     res.json((await Admission.listBedMoves(req.params.id)) || []);
   } catch (err) { routeError(res, err); }
@@ -641,7 +642,7 @@ router.get('/:id/bed-moves', requireClinical, loadAdmission(), async (req, res) 
 
 // ── Pre-discharge checklist ─────────────────────────────────────────────
 // The patient cannot be discharged home until it is complete and no danger sign is present.
-router.put('/:id/checklist', requireClinicalSigner, loadAdmission(), async (req, res) => {
+router.put('/:id/checklist', requireAdmissionOps, loadAdmission(), async (req, res) => {
   try {
     const { error, value } = validateChecklist(req.body);
     if (error) return bad(res, error);
@@ -693,9 +694,9 @@ router.post('/:id/vitals', requireClinicalSigner, loadAdmission(), async (req, r
 
 // ── Items used ──────────────────────────────────────────────────────────
 // Allowed even after discharge: some items are only recorded afterwards.
-router.post('/:id/items', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+router.post('/:id/items', requireAdmissionOps, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
   try {
-    if (req.admission.status === 'referred' && req.user.role !== 'admin') {
+    if (req.admission.status === 'referred' && !isClinical(req)) {
       return res.status(403).json({ message: 'This stay was referred to another facility. Ask the clinic administrator to add items.' });
     }
     const { error, value } = validateAdmissionItem(req.body);
@@ -709,9 +710,9 @@ router.post('/:id/items', requireClinical, loadAdmission({ allowLockedFor: ['*']
 });
 
 // Apply a bundle (for example the "Normal delivery pack") as separate usage lines.
-router.post('/:id/items/bundle/:optionId', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+router.post('/:id/items/bundle/:optionId', requireAdmissionOps, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
   try {
-    if (req.admission.status === 'referred' && req.user.role !== 'admin') {
+    if (req.admission.status === 'referred' && !isClinical(req)) {
       return res.status(403).json({ message: 'This stay was referred. Ask the clinic administrator to add items.' });
     }
     const bundle = await ClinicOption.findById(req.params.optionId);
@@ -733,9 +734,9 @@ router.post('/:id/items/bundle/:optionId', requireClinical, loadAdmission({ allo
 });
 
 // Correct a quantity: the old line is voided (with a reason) and a corrected one is added.
-router.put('/:id/items/:itemId', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+router.put('/:id/items/:itemId', requireAdmissionOps, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
   try {
-    if (req.admission.status === 'referred' && req.user.role !== 'admin') {
+    if (req.admission.status === 'referred' && !isClinical(req)) {
       return res.status(403).json({ message: 'This stay was referred. Ask the clinic administrator to change items.' });
     }
     const { error, value } = validateItemQuantity(req.body);
@@ -750,9 +751,9 @@ router.put('/:id/items/:itemId', requireClinical, loadAdmission({ allowLockedFor
 });
 
 // "Remove" never deletes: the line is voided with a reason, who and when, and leaves the totals.
-router.post('/:id/items/:itemId/void', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+router.post('/:id/items/:itemId/void', requireAdmissionOps, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
   try {
-    if (req.admission.status === 'referred' && req.user.role !== 'admin') {
+    if (req.admission.status === 'referred' && !isClinical(req)) {
       return res.status(403).json({ message: 'This stay was referred. Ask the clinic administrator to remove items.' });
     }
     const { error, value } = validateReason(req.body);
@@ -768,7 +769,7 @@ router.post('/:id/items/:itemId/void', requireClinical, loadAdmission({ allowLoc
 // so it stays open after discharge just like items do.
 router.put('/:id/packages', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
   try {
-    if (req.admission.status === 'referred' && req.user.role !== 'admin') {
+    if (req.admission.status === 'referred' && !isClinical(req)) {
       return res.status(403).json({ message: 'This stay was referred. Ask the clinic administrator to change the packages.' });
     }
     const { error, value } = validatePackages(req.body);
@@ -911,7 +912,7 @@ router.post('/:id/referral', requireClinicalSigner, loadAdmission(), async (req,
 });
 
 // A doctor (or the administrator) can undo a referral with a reason; the locked steps reopen.
-router.post('/:id/referral/reverse', requireRole('doctor', 'admin'), loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+router.post('/:id/referral/reverse', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
   try {
     const { error, value } = validateReason(req.body);
     if (error) return bad(res, error);

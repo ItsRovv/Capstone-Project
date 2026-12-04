@@ -6,11 +6,11 @@ const AuditLog = require('../models/AuditLog');
 const { validateConsultationTransaction } = require('../middleware/validation');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireStaffOrMidwifeRead } = require('../middleware/role');
+const { requireStaff, requireClinical } = require('../middleware/role');
 const { routeError } = require('../utils/routeError');
 
 // Clinic staff only (the admission midwife may view the statement of accounts, not change it).
-router.use(auth, requireStaffOrMidwifeRead);
+router.use(auth, requireStaff);
 
 // Get all transactions
 router.get('/', auth, async (req, res) => {
@@ -87,7 +87,7 @@ router.post('/', auth, async (req, res) => {
 });
 
 // Update transaction by ID — admin/doctor only (staff create but cannot edit)
-router.put('/:id', auth, requireRole('admin', 'doctor'), async (req, res) => {
+router.put('/:id', auth, requireClinical, async (req, res) => {
   try {
     const { error, value } = validateConsultationTransaction(req.body);
     if (error) {
@@ -115,7 +115,7 @@ router.put('/:id', auth, requireRole('admin', 'doctor'), async (req, res) => {
 });
 
 // Delete transaction by ID (restricted)
-router.delete('/:id', auth, requireRole('admin', 'doctor'), async (req, res) => {
+router.delete('/:id', auth, requireClinical, async (req, res) => {
   try {
     const oldTransaction = await ConsultationTransaction.findById(req.params.id);
     const deleted = await ConsultationTransaction.delete(req.params.id);

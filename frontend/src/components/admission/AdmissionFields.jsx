@@ -184,7 +184,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
           {form.attending_physician && !form.attending_user_id && (
             <option value="" disabled>{form.attending_physician}</option>
           )}
-          {staff.filter((m) => ['doctor', 'midwife'].includes(m.role)).map((m) => <option key={m.id} value={m.id}>{m.name} ({m.role})</option>)}
+          {staff.filter((m) => ['clinical_consultant', 'midwife_staff'].includes(m.role)).map((m) => <option key={m.id} value={m.id}>{m.name} ({String(m.role || '').replace(/_/g, ' ')})</option>)}
         </Select>
       </div>
 

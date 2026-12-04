@@ -30,7 +30,7 @@ describe('Pregnancy Tracking Form syncs to the pregnancy record', () => {
     Pregnancy.findByPatientId.mockResolvedValue([{ id: 7, status: 'Ongoing' }]);
     Pregnancy.updateTracking.mockResolvedValue(true);
 
-    const res = await as('staff', 'post', '/pregnancy-tracking').send({
+    const res = await as('clinical_consultant', 'post', '/pregnancy-tracking').send({
       monthYear: 'November 2026',
       rows: [{ patient_id: 2, edd: '2027-01-15', obIndex: 'G2P1', deliveryDate: '' }]
     });
@@ -50,7 +50,7 @@ describe('Pregnancy Tracking Form syncs to the pregnancy record', () => {
     Pregnancy.findByPatientId.mockResolvedValue([{ id: 7, status: 'Ongoing' }]);
     Pregnancy.updateTracking.mockResolvedValue(true);
 
-    const res = await as('staff', 'post', '/pregnancy-tracking').send({
+    const res = await as('clinical_consultant', 'post', '/pregnancy-tracking').send({
       monthYear: 'November 2026',
       rows: [{ patient_id: 2, edd: '2027-01-15', deliveryDate: '2026-10-31' }]
     });
@@ -64,7 +64,7 @@ describe('Pregnancy Tracking Form syncs to the pregnancy record', () => {
     Pregnancy.findByPatientId.mockResolvedValue([{ id: 7, status: 'Ongoing' }]);
     Pregnancy.updateTracking.mockImplementation(async (id, o) => [o.edd, o.obIndex, o.lmpIfMissing, o.status].some(Boolean));
 
-    const res = await as('staff', 'post', '/pregnancy-tracking').send({
+    const res = await as('clinical_consultant', 'post', '/pregnancy-tracking').send({
       monthYear: 'November 2026',
       rows: [{ patient_id: 2, edd: 'not a date' }, { name: 'free text row' }]
     });
@@ -82,7 +82,7 @@ describe('Pregnancy Tracking Form syncs to the pregnancy record', () => {
     Pregnancy.findByPatientId.mockResolvedValue([{ id: 7, status: 'delivered' }]);
     Pregnancy.updateTracking.mockResolvedValue(true);
 
-    const res = await as('staff', 'post', '/pregnancy-tracking').send({
+    const res = await as('clinical_consultant', 'post', '/pregnancy-tracking').send({
       monthYear: 'November 2026',
       rows: [{ patient_id: 2, edd: '2027-01-15' }]
     });

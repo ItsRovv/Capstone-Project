@@ -14,9 +14,13 @@ export const STATUS_META = {
 export const ACTIVE_STATUSES = ['admitted', 'in_labor', 'delivered'];
 export const isActiveStatus = (s) => ACTIVE_STATUSES.includes(s);
 
-// Who may admit, deliver, discharge. Front-desk staff only view.
-export const CLINICAL_ROLES = ['admin', 'doctor', 'nurse', 'midwife'];
+// Who may admit, deliver, discharge. Consultants and the owner midwife record
+// clinical entries; admission staff also runs the admission paperwork and
+// item checklists; clinical staff only view.
+export const CLINICAL_ROLES = ['clinical_consultant', 'midwife_staff'];
+export const ADMISSION_OPS_ROLES = [...CLINICAL_ROLES, 'admission_staff'];
 export const canRecordClinical = (role) => CLINICAL_ROLES.includes(role);
+export const canManageAdmission = (role) => ADMISSION_OPS_ROLES.includes(role);
 
 export const peso = (n) =>
   `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

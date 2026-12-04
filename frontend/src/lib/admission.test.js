@@ -2,9 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { canRecordClinical, followupState, fromLocalInput, monthKey, peso, timeAgo, toLocalInput, isActiveStatus } from './admission';
 
 describe('admission helpers', () => {
-  it('only midwives/nurses, doctors and admins can record; front desk cannot', () => {
-    expect(['admin', 'doctor', 'nurse', 'midwife'].every(canRecordClinical)).toBe(true);
-    expect(canRecordClinical('staff')).toBe(false);
+  it('only consultants and the owner midwife can record clinical entries', () => {
+    expect(canRecordClinical('clinical_consultant')).toBe(true);
+    expect(canRecordClinical('midwife_staff')).toBe(true);
+    expect(canRecordClinical('clinical_staff')).toBe(false);
+    expect(canRecordClinical('admission_staff')).toBe(false);
+    expect(canRecordClinical('it_staff')).toBe(false);
     expect(canRecordClinical(undefined)).toBe(false);
   });
 

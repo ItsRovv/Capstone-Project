@@ -53,7 +53,7 @@ export function PatientDetail() {
   const { onOpenMenu } = useOutletContext();
   const toast = useToast();
   const { user } = useAuth();
-  const isStaff = user?.role === 'staff' || user?.role === 'nurse';
+  const isStaff = user?.role === 'clinical_staff';
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [patient, setPatient] = useState(null);
@@ -307,7 +307,7 @@ export function PatientDetail() {
             <PatientImagesCard
               patientId={patient.id}
               pregnancies={pregnancies}
-              canDelete={user?.role === 'admin' || user?.role === 'doctor'}
+              canDelete={['clinical_consultant', 'midwife_staff'].includes(user?.role)}
             />
           </div>
         )}

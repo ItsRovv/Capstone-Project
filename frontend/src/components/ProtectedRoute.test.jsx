@@ -17,7 +17,7 @@ function Wrapper({ user = null, initializing = false, initialEntries = ['/'], ch
 describe('ProtectedRoute', () => {
   it('renders children when authenticated', () => {
     render(
-      <Wrapper user={{ id: 1, name: 'Admin', role: 'admin' }}>
+      <Wrapper user={{ id: 1, name: 'Owner', role: 'midwife_staff' }}>
         <ProtectedRoute><div data-testid="content">Secret</div></ProtectedRoute>
       </Wrapper>
     );
@@ -49,12 +49,12 @@ describe('ProtectedRoute', () => {
     expect(screen.queryByTestId('content')).not.toBeInTheDocument();
   });
 
-  it('redirects non-admin users away from admin routes', () => {
+  it('redirects non-IT users away from IT routes', () => {
     render(
-      <Wrapper user={{ id: 2, name: 'Staff', role: 'staff' }}>
+      <Wrapper user={{ id: 2, name: 'Clinical Staff', role: 'clinical_staff' }}>
         <Routes>
           <Route path="/" element={<div data-testid="dashboard">Dashboard</div>} />
-          <Route path="/admin" element={<ProtectedRoute roles={['admin']}><div data-testid="admin">Admin</div></ProtectedRoute>} />
+          <Route path="/admin" element={<ProtectedRoute roles={['it_staff']}><div data-testid="it">Admin</div></ProtectedRoute>} />
         </Routes>
       </Wrapper>
     );
@@ -66,7 +66,7 @@ describe('ProtectedRoute', () => {
 describe('PublicOnly', () => {
   it('redirects authenticated users away from public pages', () => {
     render(
-      <Wrapper user={{ id: 1, name: 'Admin', role: 'admin' }}>
+      <Wrapper user={{ id: 1, name: 'Owner', role: 'midwife_staff' }}>
         <Routes>
           <Route path="/" element={<div data-testid="home">Home</div>} />
           <Route path="/login" element={<PublicOnly><div data-testid="login">Login</div></PublicOnly>} />

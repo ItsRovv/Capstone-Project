@@ -3,7 +3,7 @@ const router = express.Router();
 const Queue = require('../models/Queue');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
-const { requireStaff } = require('../middleware/role');
+const { requireStaff, requireClinical } = require('../middleware/role');
 const { routeError } = require('../utils/routeError');
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -27,7 +27,7 @@ router.get('/today', requireStaff, async (req, res) => {
 });
 
 // GET /api/queue/today/serving — currently serving patient (doctor/admin)
-router.get('/today/serving', requireRole('admin', 'doctor'), async (req, res) => {
+router.get('/today/serving', requireClinical, async (req, res) => {
   try {
     const entry = await Queue.findServingToday();
     res.json(entry);
@@ -46,8 +46,9 @@ router.get('/today/count', requireStaff, async (req, res) => {
   }
 });
 
-// POST /api/queue — add a patient to today's queue (staff, nurse, doctor, admin)
-router.post('/', requireRole('admin', 'doctor', 'nurse', 'staff'), async (req, res) => {
+// POST /api/queue — add a patient to today's queue (front desk and clinical roles)
+const QUEUE_WRITERS = ['clinical_staff', 'clinical_consultant', 'midwife_staff'];
+router.post('/', requireRole(...QUEUE_WRITERS), async (req, res) => {
   try {
     const { patient_id, consultation_type, trimester } = req.body;
     if (!patient_id) {
@@ -64,7 +65,7 @@ router.post('/', requireRole('admin', 'doctor', 'nurse', 'staff'), async (req, r
 });
 
 // PATCH /api/queue/:id/status — update queue status (doctor, admin)
-router.patch('/:id/status', requireRole('admin', 'doctor'), async (req, res) => {
+router.patch('/:id/status', requireClinical, async (req, res) => {
   try {
     const { status } = req.body;
     const valid = ['waiting', 'serving', 'done', 'skipped'];
@@ -82,8 +83,8 @@ router.patch('/:id/status', requireRole('admin', 'doctor'), async (req, res) => 
   }
 });
 
-// DELETE /api/queue/:id — remove from queue (staff, nurse, admin)
-router.delete('/:id', requireRole('admin', 'nurse', 'staff'), async (req, res) => {
+// DELETE /api/queue/:id — remove from queue (front desk and clinical roles)
+router.delete('/:id', requireRole(...QUEUE_WRITERS), async (req, res) => {
   try {
     const entry = await Queue.findById(req.params.id);
     if (!entry) {

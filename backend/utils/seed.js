@@ -1,10 +1,10 @@
 /**
- * Seed script — creates a default admin if no users exist.
+ * Seed script — creates the owner midwife account if no users exist.
  * Run with: `npm run seed`
  *
  * IMPORTANT: Change the default password immediately after first login.
  * The password is printed once here and never stored in plaintext.
- * After the first login, use the "Manage Users" admin panel to update it.
+ * After the first login, use the "Manage Users" panel (IT staff) to update it.
  */
 require('dotenv').config();
 const crypto = require('crypto');
@@ -16,10 +16,10 @@ const User = require('../models/User');
 function buildDefaultAdmin() {
   const password = process.env.SEED_ADMIN_PASSWORD || crypto.randomBytes(12).toString('base64url');
   return {
-    name: 'Clinic Administrator',
+    name: 'Clinic Owner',
     email: process.env.SEED_ADMIN_EMAIL || 'admin@clinic.local',
     password,
-    role: 'admin'
+    role: 'midwife_staff'
   };
 }
 
@@ -35,7 +35,7 @@ async function run() {
   // Auto-verify the seeded admin so first login works without SMTP in dev.
   const id = await User.create({ ...admin, email_verified: true });
 
-  console.log('✓ Default admin created.');
+  console.log('✓ Default owner account created.');
   console.log(`   id:    ${id}`);
   console.log(`   email: ${admin.email}`);
   // Only print the one-time password during initial setup — it is not stored anywhere else.

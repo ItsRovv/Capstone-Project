@@ -8,18 +8,20 @@ import { Spinner } from '../components/UI/Spinner';
 import { Icon } from '../components/Icon';
 import { useAuth } from '../contexts/AuthContext';
 import api, { apiError } from '../services/api';
-import { MODULES } from '../lib/modules';
+import { MODULES, ROLE_MODULES } from '../lib/modules';
 import { useDraftState } from '../hooks/useFormDraft';
 
-const EMPTY_FORM = { name: '', username: '', email: '', password: '', role: 'staff' };
+const EMPTY_FORM = { name: '', username: '', email: '', password: '', role: 'clinical_staff' };
 
 const ROLE_OPTIONS = [
-  { value: 'staff', label: 'Staff' },
-  { value: 'nurse', label: 'Nurse' },
-  { value: 'midwife', label: 'Midwife' },
-  { value: 'doctor', label: 'Doctor' },
-  { value: 'admin', label: 'Administrator' }
+  { value: 'clinical_staff', label: 'Clinical Staff' },
+  { value: 'clinical_consultant', label: 'Clinical Consultant' },
+  { value: 'admission_staff', label: 'Admission Staff' },
+  { value: 'midwife_staff', label: 'Midwife Staff (Owner)' },
+  { value: 'it_staff', label: 'IT Staff' }
 ];
+
+const ROLE_SELECT_OPTIONS = ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>);
 
 function formatDate(d) {
   if (!d) return '—';
@@ -80,7 +82,7 @@ const LEVEL_ACTIVE = {
   view: 'bg-amber-500 text-white',
   edit: 'bg-emerald-600 text-white'
 };
-const ADMIN_ONLY = ['manage-users', 'clinic-settings'];
+const IT_ONLY = ['manage-users', 'clinic-settings'];
 const ALL_EDIT = Object.fromEntries(MODULES.map((m) => [m.key, 'edit']));
 
 // Per-module access picker. 'off' hides the module entirely; 'view' opens it
@@ -100,7 +102,7 @@ function ModuleAccessGrid({ value, onChange, role }) {
         </button>
       </div>
       <div className="divide-y divide-ink-100 max-h-56 overflow-y-auto">
-        {MODULES.filter((m) => role === 'admin' || !ADMIN_ONLY.includes(m.key)).map((m) => {
+        {MODULES.filter((m) => role === 'it_staff' || !IT_ONLY.includes(m.key)).map((m) => {
           const lvl = value[m.key] || 'off';
           return (
             <div key={m.key} className="flex items-center justify-between gap-2 px-3 py-1.5">
@@ -153,7 +155,7 @@ export function ManageUsers() {
   const [deleting, setDeleting] = useState(false);
 
   // Per-account module access (admin accounts only)
-  const [createModules, setCreateModules, createModulesDraft] = useDraftState('manageusers:create:modules', { ...ALL_EDIT });
+  const [createModules, setCreateModules, createModulesDraft] = useDraftState('manageusers:create:modules', { ...ROLE_MODULES.clinical_staff });
   const [editModules, setEditModules] = useState({ ...ALL_EDIT });
 
   async function fetchUsers(silent = false) {
@@ -177,7 +179,11 @@ export function ManageUsers() {
   }, []);
 
   // ── Create ──────────────────────────────────────────────────────────────────
-  const updateCreate = (k) => (e) => setCreateForm((f) => ({ ...f, [k]: e.target.value }));
+  const updateCreate = (k) => (e) => {
+    const v = e.target.value;
+    setCreateForm((f) => ({ ...f, [k]: v }));
+    if (k === 'role' && ROLE_MODULES[v]) setCreateModules({ ...ROLE_MODULES[v] });
+  };
 
   async function handleCreate(e) {
     e.preventDefault();
@@ -208,7 +214,7 @@ export function ManageUsers() {
   function openEdit(user) {
     setEditTarget(user);
     setEditForm({ name: user.name, username: user.username || '', email: user.email, role: user.role, password: '', can_sign_clinical: Boolean(user.can_sign_clinical) });
-    setEditModules(user.allowed_modules && typeof user.allowed_modules === 'object' ? { ...user.allowed_modules } : { ...ALL_EDIT });
+    setEditModules(user.allowed_modules && typeof user.allowed_modules === 'object' ? { ...user.allowed_modules } : { ...(ROLE_MODULES[user.role] || ALL_EDIT) });
   }
 
   const updateEdit = (k) => (e) => setEditForm((f) => ({ ...f, [k]: e.target.value }));
@@ -234,7 +240,7 @@ export function ManageUsers() {
     e.preventDefault();
     setSaving(true);
     try {
-      const payload = { name: editForm.name, email: editForm.email, role: editForm.role, username: editForm.username || null, can_sign_clinical: editForm.role === 'admin' ? Boolean(editForm.can_sign_clinical) : false, allowed_modules: editModules };
+      const payload = { name: editForm.name, email: editForm.email, role: editForm.role, username: editForm.username || null, can_sign_clinical: ['clinical_consultant', 'midwife_staff'].includes(editForm.role) ? Boolean(editForm.can_sign_clinical) : false, allowed_modules: editModules };
       if (editForm.password) payload.password = editForm.password;
       const { data } = await api.put(`/auth/users/${editTarget.id}`, payload);
       toast.success(data.message || 'User updated');
@@ -394,11 +400,7 @@ export function ManageUsers() {
             hint="Min 8 chars — uppercase, lowercase, number, and special character."
           />
           <Select label="Role" value={createForm.role} onChange={updateCreate('role')}>
-            <option value="staff">Staff</option>
-            <option value="nurse">Nurse</option>
-            <option value="midwife">Midwife</option>
-            <option value="doctor">Doctor</option>
-            <option value="admin">Administrator</option>
+            {ROLE_SELECT_OPTIONS}
           </Select>
           <ModuleAccessGrid value={createModules} onChange={setCreateModules} role={createForm.role} />
         </form>
@@ -435,14 +437,10 @@ export function ManageUsers() {
             hint="Leave blank to keep the current password. If set, must meet the password policy."
           />
           <Select label="Role" value={editForm.role} onChange={updateEdit('role')}>
-            <option value="staff">Staff</option>
-            <option value="nurse">Nurse</option>
-            <option value="midwife">Midwife</option>
-            <option value="doctor">Doctor</option>
-            <option value="admin">Administrator</option>
+            {ROLE_SELECT_OPTIONS}
           </Select>
           <ModuleAccessGrid value={editModules} onChange={setEditModules} role={editForm.role} />
-          {editForm.role === 'admin' && (
+          {['clinical_consultant', 'midwife_staff'].includes(editForm.role) && (
             <label className="flex items-start gap-2.5 text-sm text-ink-800 cursor-pointer">
               <input
                 type="checkbox"
@@ -452,7 +450,7 @@ export function ManageUsers() {
               />
               <span>
                 <span className="font-medium">Can sign clinical entries</span>
-                <span className="block text-xs text-ink-500">For an owner who is also the doctor. Without this, an administrator can view and manage but not sign notes, vitals, labor, delivery or discharge.</span>
+                <span className="block text-xs text-ink-500">Allows this account to sign notes, vitals, labor, delivery or discharge entries.</span>
               </span>
             </label>
           )}

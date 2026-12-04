@@ -33,6 +33,39 @@ const LABELS = {
   reports: 'Reports', 'clinic-settings': 'Clinic Settings'
 };
 
+// Default module access per role, used when an account has no allowed_modules
+// override. This is the least-privilege baseline: each role only gets the
+// modules its job needs. 'manage-users' is guarded by requireRole, not here.
+const ROLE_MODULES = {
+  clinical_staff: {
+    dashboard: 'edit', patients: 'edit', consultations: 'edit', admissions: 'view',
+    transactions: 'off', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
+    'clinic-settings': 'view'
+  },
+  clinical_consultant: {
+    dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
+    admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'off',
+    'clinic-settings': 'view'
+  },
+  admission_staff: {
+    dashboard: 'edit', patients: 'edit', consultations: 'view', transactions: 'view',
+    admissions: 'edit', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
+    'clinic-settings': 'view'
+  },
+  midwife_staff: {
+    dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
+    admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'edit',
+    'clinic-settings': 'view'
+  },
+  it_staff: {
+    'clinic-settings': 'edit'
+  }
+};
+
+// Modules that expose patient data — IT staff must never reach them, not even
+// the shared read paths used by pickers elsewhere in the app.
+const IT_BLOCKED = new Set(['patients', 'consultations', 'transactions', 'admissions', 'monitoring', 'reports', 'pregnancy-tracking']);
+
 const TTL_MS = 10 * 1000;
 const cache = new Map();
 
@@ -43,13 +76,14 @@ function clearCache(userId) {
 
 async function loadModules(userId) {
   const hit = cache.get(userId);
-  if (hit && Date.now() - hit.at < TTL_MS) return hit.mods;
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.data;
   const row = await User.findById(userId);
   let mods = row ? row.allowed_modules : null;
   if (typeof mods === 'string') { try { mods = JSON.parse(mods); } catch { mods = null; } }
   if (!mods || typeof mods !== 'object' || Array.isArray(mods)) mods = null;
-  cache.set(userId, { mods, at: Date.now() });
-  return mods;
+  const data = { mods, role: row?.role || null };
+  cache.set(userId, { data, at: Date.now() });
+  return data;
 }
 
 function moduleFor(path) {
@@ -67,18 +101,26 @@ async function moduleAccess(req, res, next) {
     let payload;
     try { payload = jwt.verify(token, process.env.JWT_SECRET); } catch { return next(); }
 
-    const mods = await loadModules(payload.id);
-    if (!mods) return next();
+    const { mods, role } = await loadModules(payload.id) || {};
+    // Per-account overrides win; otherwise fall back to the role's defaults.
+    // The DB role is used (not the JWT claim) so role changes apply immediately.
+    const effective = mods || ROLE_MODULES[role] || null;
+    if (!effective) return next();
+
+    // IT staff never gets patient data — not even shared picker reads.
+    if (role === 'it_staff' && IT_BLOCKED.has(key)) {
+      return res.status(403).json({ message: 'Your account does not have access to patient data.' });
+    }
 
     const readOnlyMethod = ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     if (readOnlyMethod && SHARED_READS.has(key)) return next();
 
     let level;
     if (FOLLOWUP_PATHS.has(req.path)) {
-      const levels = FOLLOWUP_MODULES.map((k) => mods[k]);
+      const levels = FOLLOWUP_MODULES.map((k) => effective[k]);
       level = levels.includes('edit') ? 'edit' : levels.includes('view') ? 'view' : 'off';
     } else {
-      level = mods[key] === 'view' || mods[key] === 'edit' ? mods[key] : 'off';
+      level = effective[key] === 'view' || effective[key] === 'edit' ? effective[key] : 'off';
     }
     if (level === 'off') {
       return res.status(403).json({ message: `Your account does not have access to ${LABELS[key]}.` });

@@ -81,7 +81,7 @@ const ymd = (v) => {
 // generate follow-up due dates at discharge. Patients with no scheduled return
 // (latest normal consult without a next_visit) show their last visit date.
 // Read-only.
-router.get('/return-visits', requireClinical, async (req, res) => {
+router.get('/return-visits', requireStaff, async (req, res) => {
   try {
     const ahead = days(req.query.days, 30);
     const back = days(req.query.pastDays, 30);
@@ -182,7 +182,7 @@ router.get('/return-visits', requireClinical, async (req, res) => {
 // postpartum discharge follow-ups — each flagged returned / scheduled /
 // missed. "Returned" means a later consultation exists (or the postpartum
 // follow-up was marked done). Read-only.
-router.get('/followups-month', requireClinical, async (req, res) => {
+router.get('/followups-month', requireStaff, async (req, res) => {
   try {
     const month = /^\d{4}-\d{2}$/.test(req.query.month || '') ? req.query.month : null;
     if (!month) return res.status(400).json({ message: 'month must be in YYYY-MM format' });

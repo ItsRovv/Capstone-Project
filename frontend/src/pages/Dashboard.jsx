@@ -102,6 +102,9 @@ export function Dashboard() {
   const canReports = canViewModule(user, 'reports');
   const canAdmissions = canViewModule(user, 'admissions');
   const canMonitoring = canViewModule(user, 'monitoring');
+  // Returning-patient schedule is shared consultation data — visible to
+  // anyone with consultations or monitoring access.
+  const canReturnVisits = canConsultations || canMonitoring;
 
   async function load(silent = false) {
     if (!silent) setLoading(true);
@@ -109,7 +112,7 @@ export function Dashboard() {
       const [patientsRes, reports, active, todayRes, recent, transactions, queueRes, admittedRes, followupRes] = await Promise.all([
         canPatients ? patientService.list('', { page: 1, limit: 50 }) : Promise.resolve({ total: 0 }),
         canReports ? reportService.list().catch(() => []) : Promise.resolve([]),
-        canMonitoring ? monitoringService.returnVisits().then((r) => r.rows).catch(() => []) : Promise.resolve([]),
+        canReturnVisits ? monitoringService.returnVisits().then((r) => r.rows).catch(() => []) : Promise.resolve([]),
         canConsultations ? consultationService.today().catch(() => ({ count: 0 })) : Promise.resolve({ count: 0 }),
         canConsultations ? consultationService.recent(8).catch(() => []) : Promise.resolve([]),
         canTransactions ? consultationTransactionService.listAll().catch(() => []) : Promise.resolve([]),
@@ -368,7 +371,7 @@ export function Dashboard() {
             )}
 
             {/* Upcoming visits — returning patients and their next expected visit */}
-            {canMonitoring && (
+            {canReturnVisits && (
             <div className="bg-white rounded-lg border border-ink-200 p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>

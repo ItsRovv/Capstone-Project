@@ -159,7 +159,7 @@ export function Dashboard() {
 
   const quickActions = [
     canPatients && { to: '/patients?action=add', iconCls: 'bg-primary-100 text-primary-600', icon: <Icon.Plus />, title: 'Add patient', sub: 'Register a new patient' },
-    canConsultations && { to: '/patients?action=consult', iconCls: 'bg-emerald-100 text-emerald-600', icon: <Icon.Stethoscope />, title: 'New consultation', sub: 'Record a visit' },
+    canConsultations && { to: '/consultations', iconCls: 'bg-emerald-100 text-emerald-600', icon: <Icon.Stethoscope />, title: 'New consultation', sub: 'Open the consultation queue' },
     canAdmissions && { onClick: () => setQuickDischargeOpen(true), iconCls: 'bg-amber-100 text-amber-600', icon: <Icon.Clipboard />, title: 'Pre-discharge checklist', sub: 'Check before going home' }
   ].filter(Boolean);
 

@@ -39,7 +39,6 @@ export function Patients() {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const action = searchParams.get('action');
-  const isConsultMode = action === 'consult';
 
   const [patients, setPatients] = useState([]);
   const [total, setTotal] = useState(0);
@@ -153,23 +152,6 @@ export function Patients() {
 
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-4 md:pb-8">
         <div className="w-full px-4 md:px-8 space-y-4">
-          {isConsultMode && (
-            <div className="rounded-md border border-emerald-200 bg-emerald-50/60 px-4 py-3 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 inline-flex items-center justify-center flex-shrink-0">
-                <Icon.Stethoscope width={16} height={16} />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-emerald-800">Record a consultation</p>
-                <p className="text-xs text-emerald-600">Select a patient below to add a new consultation visit.</p>
-              </div>
-              <button
-                onClick={() => setSearchParams({}, { replace: true })}
-                className="ml-auto text-emerald-600 hover:text-emerald-800 text-xs font-medium"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
           <h2 className="text-base font-semibold text-ink-900">Patient Records</h2>
           <Card padding="p-0" className="overflow-hidden">
             {loading ? (
@@ -213,7 +195,7 @@ export function Patients() {
                 </thead>
                 <tbody className="divide-y divide-ink-100">
                   {patients.map((p) => (
-                    <tr key={p.id} className={`hover:bg-ink-50/60 transition-colors ${isConsultMode ? 'cursor-pointer' : ''}`}>
+                    <tr key={p.id} className="hover:bg-ink-50/60 transition-colors">
                       <td className="px-3 sm:px-6 py-3">
                         <Link
                           to={`/patients/${p.id}`}
@@ -247,24 +229,18 @@ export function Patients() {
                         <div className="inline-flex items-center gap-0.5 sm:gap-1">
                           <Link to={`/patients/${p.id}`}>
                             <Button variant="ghost" size="sm" className="!text-base">
-                              {isConsultMode ? (
-                                <span className="flex items-center gap-1 text-emerald-700">
-                                  <Icon.Stethoscope width={14} height={14} /> Select
-                                </span>
-                              ) : 'View'}
+                              View
                             </Button>
                           </Link>
-                          {!isConsultMode && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setDeleteTarget(p)}
-                              className="text-ink-500 hover:!text-red-600 hover:!bg-red-50"
-                              aria-label="Delete"
-                            >
-                              <Icon.Trash width={16} height={16} />
-                            </Button>
-                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setDeleteTarget(p)}
+                            className="text-ink-500 hover:!text-red-600 hover:!bg-red-50"
+                            aria-label="Delete"
+                          >
+                            <Icon.Trash width={16} height={16} />
+                          </Button>
                         </div>
                       </td>
                     </tr>

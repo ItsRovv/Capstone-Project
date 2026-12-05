@@ -17,6 +17,8 @@ import { Admissions } from './pages/Admissions';
 import { AdmissionDetail } from './pages/AdmissionDetail';
 import { ClinicSettings } from './pages/ClinicSettings';
 import { Monitoring } from './pages/Monitoring';
+import { PhilhealthClaims } from './pages/PhilhealthClaims';
+import { PartographPrint } from './pages/PartographPrint';
 import { NotFound } from './pages/NotFound';
 
 export default function App() {
@@ -77,6 +79,8 @@ export default function App() {
         <Route path="monitoring" element={<ProtectedRoute roles={['midwife_staff']}><Monitoring /></ProtectedRoute>} />
         <Route path="admissions" element={<ProtectedRoute roles={STAFF_ROLES}><Admissions /></ProtectedRoute>} />
         <Route path="admissions/:id" element={<ProtectedRoute roles={STAFF_ROLES}><AdmissionDetail /></ProtectedRoute>} />
+        <Route path="admissions/:id/partograph" element={<ProtectedRoute roles={STAFF_ROLES}><PartographPrint /></ProtectedRoute>} />
+        <Route path="philhealth-claims" element={<ProtectedRoute roles={STAFF_ROLES}><PhilhealthClaims /></ProtectedRoute>} />
         <Route
           path="admin/settings"
           element={

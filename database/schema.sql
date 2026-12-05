@@ -630,6 +630,37 @@ CREATE TABLE IF NOT EXISTS discharge_checklists (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- PhilHealth claim lifecycle for a stay (created automatically at discharge or
+-- referral when the patient has PhilHealth coverage). The clinic fronts the
+-- cost; PhilHealth reimburses later, so this row tracks the money chase.
+CREATE TABLE IF NOT EXISTS philhealth_claims (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  admission_id BIGINT NOT NULL UNIQUE REFERENCES admissions(id) ON DELETE CASCADE,
+  patient_id BIGINT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  patient_name VARCHAR(150),
+  member_pin VARCHAR(30),
+  package_codes JSONB NOT NULL DEFAULT '[]',
+  package_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  status VARCHAR(20) NOT NULL DEFAULT 'not_submitted',
+  claim_number VARCHAR(60),
+  transmittal_no VARCHAR(60),
+  transmission_control_no VARCHAR(60),
+  documents JSONB NOT NULL DEFAULT '{}',
+  discharged_at TIMESTAMPTZ,
+  filed_at TIMESTAMPTZ,
+  paid_at TIMESTAMPTZ,
+  amount_received NUMERIC(12,2),
+  deficiency_note TEXT,
+  denial_reason TEXT,
+  notes TEXT,
+  created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_philhealth_claims_status ON philhealth_claims (status);
+CREATE INDEX IF NOT EXISTS idx_philhealth_claims_discharged ON philhealth_claims (discharged_at);
+
 -- Vital signs taken during the stay (one row per reading, time set by the server).
 CREATE TABLE IF NOT EXISTS admission_vitals (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

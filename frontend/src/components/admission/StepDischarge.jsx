@@ -312,6 +312,35 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         admission={admission} definition={detail.checklistDefinition} value={checklist}
         hasDelivery={Boolean(delivery)} canEdit={canEdit} onSave={saveChecklist}
       />
+      {String(admission.medicare || '').startsWith('philhealth') && (
+        <Card>
+          <h3 className="text-base sm:text-lg font-semibold text-ink-900">PhilHealth claim</h3>
+          <p className="text-sm text-ink-500 mb-4">
+            PhilHealth pays the clinic after discharge. A claim is created automatically — these items help billing file it correctly.
+          </p>
+          <ul className="space-y-2.5">
+            <ChecklistItem
+              ok={Boolean(admission.philhealth_pin || detail.record?.philhealth_pin)}
+              label={admission.philhealth_pin || detail.record?.philhealth_pin ? 'Member PIN recorded' : 'Member PIN missing'}
+              detail={admission.philhealth_pin || detail.record?.philhealth_pin ? undefined : 'Add it on the Admit step.'}
+            />
+            <ChecklistItem ok={Boolean(admission.consent_signed)} label={admission.consent_signed ? 'Informed consent signed' : 'Informed consent not recorded'} />
+            <ChecklistItem
+              ok={(detail.packages || []).length > 0}
+              label={(detail.packages || []).length > 0 ? `${detail.packages.length} package${detail.packages.length === 1 ? '' : 's'} chosen · ${peso(detail.philhealthTotal || 0)}` : 'No PhilHealth package chosen'}
+              detail={(detail.packages || []).length > 0 ? undefined : 'Tick the packages used on the Items step.'}
+            />
+            <ChecklistItem
+              ok={(detail.progress?.labor || 0) > 0}
+              label={(detail.progress?.labor || 0) > 0 ? `${detail.progress.labor} labor check${detail.progress.labor === 1 ? '' : 's'} recorded (partograph)` : 'No labor checks recorded'}
+              detail={(detail.progress?.labor || 0) > 0 ? undefined : 'Needed for the PhilHealth claim — record them on the Labor step.'}
+            />
+          </ul>
+          <p className="mt-4 text-xs text-ink-500">
+            Missing items do not block discharge — billing can complete them on the PhilHealth Claims page.
+          </p>
+        </Card>
+      )}
       <Card>
         <h3 className="text-base sm:text-lg font-semibold text-ink-900">Ready to go home?</h3>
         <p className="text-sm text-ink-500 mb-4">A quick look before you discharge.</p>

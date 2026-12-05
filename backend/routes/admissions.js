@@ -7,6 +7,7 @@ const Patient = require('../models/Patient');
 const Pregnancy = require('../models/Pregnancy');
 const PregnancyTrackingForm = require('../models/PregnancyTrackingForm');
 const ConsultationTransaction = require('../models/ConsultationTransaction');
+const PhilhealthClaim = require('../models/PhilhealthClaim');
 const Queue = require('../models/Queue');
 const AuditLog = require('../models/AuditLog');
 const auth = require('../middleware/auth');
@@ -822,6 +823,42 @@ router.put('/:id/packages', requireClinical, loadAdmission({ allowLockedFor: ['*
   } catch (err) { routeError(res, err); }
 });
 
+// PhilHealth patients get a claim row the moment they leave the ward (discharge or
+// referral) — the encoder picks it up on the PhilHealth Claims page afterwards.
+// Never blocks the clinical step: a failure here is logged, not thrown.
+async function maybeCreatePhilhealthClaim(a, { at, userId }) {
+  try {
+    if (!String(a.medicare || '').startsWith('philhealth')) return null;
+    const [record, labor, packages] = await Promise.all([
+      svc.buildPatientRecord(await Patient.findById(a.patient_id)),
+      Admission.listLabor(a.id),
+      resolvePackages(a.philhealth_packages)
+    ]);
+    const packageAmount = Math.round(packages.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+    const hasFhr = labor.some((l) => l.fetal_heart_rate != null);
+    const hasCervix = labor.some((l) => l.cervix_cm != null);
+    return await PhilhealthClaim.createIfMissing({
+      admissionId: a.id, patientId: a.patient_id,
+      patientName: `${a.first_name || ''} ${a.last_name || ''}`.trim() || null,
+      memberPin: a.philhealth_pin || record?.philhealth_pin || null,
+      packageCodes: (a.philhealth_packages || []).map(String),
+      packageAmount,
+      dischargedAt: at || new Date(),
+      documents: {
+        pin: Boolean(a.philhealth_pin || record?.philhealth_pin),
+        consent_form: Boolean(a.consent_signed),
+        philhealth_id: false,
+        partograph: hasCervix && hasFhr,
+        claim_forms: false
+      },
+      userId
+    });
+  } catch (e) {
+    console.warn('[philhealth] claim auto-create failed:', e.message);
+    return null;
+  }
+}
+
 // Turn the items used into a Consultation Transaction the front desk can collect.
 router.post('/:id/transaction', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
   try {
@@ -921,6 +958,7 @@ router.post('/:id/discharge', requireClinicalSigner, loadAdmission(), async (req
     const followups = delivery && !NO_FOLLOWUP.includes(value.disposition)
       ? svc.followupDueDates(dischargedAt, svc.parseOffsets(settings.followup_offsets_hours)) : [];
     const id = await Admission.discharge(a.id, { ...value, discharged_at: dischargedAt }, req.user.id, followups);
+    await maybeCreatePhilhealthClaim(a, { at: dischargedAt, userId: req.user.id });
     await audit(req, 'UPDATE', a.id, { status: a.status }, { status: 'discharged', disposition: value.disposition }, 'admissions');
     res.status(201).json({ id, followups: followups.length, message: 'Patient discharged' });
   } catch (err) { routeError(res, err); }
@@ -935,6 +973,7 @@ router.post('/:id/referral', requireClinicalSigner, loadAdmission(), async (req,
       return res.status(409).json({ message: `A patient who is "${req.admission.status}" cannot be referred.` });
     }
     const id = await Admission.refer(req.params.id, value, req.user.id);
+    await maybeCreatePhilhealthClaim(req.admission, { at: new Date(), userId: req.user.id });
     await audit(req, 'UPDATE', Number(req.params.id), { status: req.admission.status }, { status: 'referred', facility: value.facility });
     res.status(201).json({ id, message: 'Patient referred' });
   } catch (err) { routeError(res, err); }

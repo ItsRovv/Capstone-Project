@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { admissionService } from '../../services/admissionService';
 import { apiError } from '../../services/api';
 import { useToast } from '../UI/Toast';
@@ -29,6 +30,7 @@ const ZONE_COLOR = { ok: '#059669', alert: '#d97706', action: '#dc2626' };
 
 export function PartographCard({ admissionId, refreshKey }) {
   const toast = useToast();
+  const navigate = useNavigate();
   const [rows, setRows] = useState(null);
 
   const load = useCallback(async (silent = true) => {
@@ -115,12 +117,33 @@ export function PartographCard({ admissionId, refreshKey }) {
   }, [rows]);
 
   const latest = chart?.latest;
+  const hasCervix = rows?.some((p) => p.cervix != null);
+  const hasFhr = rows?.some((p) => p.fhr != null);
+  const claimReady = Boolean(hasCervix && hasFhr);
 
   return (
     <details className="rounded-lg border border-ink-200 bg-white p-4" open>
-      <summary className="cursor-pointer text-base sm:text-lg font-semibold text-ink-900 list-none flex items-center justify-between">
-        Partograph
-        <span className="text-xs font-normal text-ink-400">{rows?.length ? `${rows.length} check${rows.length === 1 ? '' : 's'}` : ''}</span>
+      <summary className="cursor-pointer text-base sm:text-lg font-semibold text-ink-900 list-none flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 flex-wrap">
+          Partograph
+          {rows?.length > 0 && (
+            <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${claimReady ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+              {claimReady ? 'Ready for PhilHealth claim' : 'Incomplete — add cervix + heartbeat checks'}
+            </span>
+          )}
+        </span>
+        <span className="flex items-center gap-3">
+          {rows?.length ? <span className="text-xs font-normal text-ink-400">{rows.length} check{rows.length === 1 ? '' : 's'}</span> : null}
+          {rows?.length ? (
+            <button
+              type="button"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); navigate(`/admissions/${admissionId}/partograph`); }}
+              className="text-xs font-medium text-primary-700 hover:underline"
+            >
+              Print
+            </button>
+          ) : null}
+        </span>
       </summary>
       <p className="text-xs text-ink-500 mt-1 mb-4">
         Cervical progress against the alert (amber) and action (red) lines, with the baby's heartbeat below.

@@ -289,6 +289,37 @@ const referralSchema = Joi.object({
   notes: shortText(2000)
 }).unknown(false);
 
+// PhilHealth claim: documents are the encoder's checklist; status changes carry
+// the PhilHealth reference details. Statuses themselves are checked in the model.
+const claimUpdateSchema = Joi.object({
+  patient_name: shortText(150),
+  member_pin: shortText(30),
+  package_amount: Joi.number().min(0).max(9999999),
+  claim_number: shortText(60),
+  transmittal_no: shortText(60),
+  transmission_control_no: shortText(60),
+  deficiency_note: shortText(2000),
+  denial_reason: shortText(2000),
+  notes: shortText(2000),
+  documents: Joi.object({
+    pin: Joi.boolean(), consent_form: Joi.boolean(), philhealth_id: Joi.boolean(),
+    partograph: Joi.boolean(), claim_forms: Joi.boolean()
+  }).unknown(false)
+}).unknown(false);
+
+const claimStatusSchema = Joi.object({
+  status: Joi.string().trim().required(),
+  claim_number: shortText(60),
+  transmittal_no: shortText(60),
+  transmission_control_no: shortText(60),
+  filed_at: Joi.date().allow(null, ''),
+  paid_at: Joi.date().allow(null, ''),
+  amount_received: Joi.number().min(0).max(9999999).allow(null, ''),
+  deficiency_note: shortText(2000),
+  denial_reason: shortText(2000),
+  notes: shortText(2000)
+}).unknown(false);
+
 const OPTION_GROUPS = ['discharge_reason', 'delivery_type', 'risk_flag', 'newborn_care', 'package', 'item', 'vitamin', 'consult_package', 'bundle'];
 
 const clinicOptionSchema = Joi.object({
@@ -427,6 +458,8 @@ function validateAdmissionItem(data) { return runValidation(admissionItemSchema,
 function validateItemQuantity(data) { return runValidation(itemQuantitySchema, data, ['reason']); }
 function validateDischarge(data) { return runValidation(dischargeSchema, data, ['disposition', 'final_diagnosis', 'instructions', 'override_reason']); }
 function validateReferral(data) { return runValidation(referralSchema, data, ['facility', 'reason', 'transport', 'notes']); }
+function validateClaimUpdate(data) { return runValidation(claimUpdateSchema, data); }
+function validateClaimStatus(data) { return runValidation(claimStatusSchema, data); }
 function validateClinicOption(data) { return runValidation(clinicOptionSchema, data, ['label', 'category']); }
 function validateClinicOptionUpdate(data) { return runValidation(clinicOptionUpdateSchema, data, ['label', 'category']); }
 function validateSetting(key, value) {
@@ -445,6 +478,8 @@ module.exports = {
   validateAdmissionItem,
   validateDischarge,
   validateReferral,
+  validateClaimUpdate,
+  validateClaimStatus,
   validateClinicOption,
   validateClinicOptionUpdate,
   validateSetting,

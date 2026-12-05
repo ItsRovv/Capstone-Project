@@ -260,8 +260,9 @@ export function ConsultationTransactions() {
                   onClick={() => setBreakdown('overall')}
                 />
               </div>
-              <p className="text-xs text-ink-500 -mt-2">
-                {txCount} transaction{txCount === 1 ? '' : 's'} · across {grouped.length} patient{grouped.length === 1 ? '' : 's'} — tap a card for the breakdown
+              <p className="text-sm sm:text-base font-semibold text-ink-800 -mt-2">
+                {txCount} transaction{txCount === 1 ? '' : 's'} · across {grouped.length} patient{grouped.length === 1 ? '' : 's'}
+                <span className="ml-2 text-xs font-normal text-ink-400">tap a card for the breakdown</span>
               </p>
 
               {/* Patient transaction groups */}

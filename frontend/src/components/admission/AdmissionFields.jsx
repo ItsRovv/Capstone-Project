@@ -303,7 +303,12 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                           checked={on}
                           onChange={() => toggleFlag(f.code)}
                         />
-                        <span>{f.label}</span>
+                        <span className="flex-1">
+                          <span className="block">{f.label}</span>
+                          {on && f.detail && (
+                            <span className="block mt-1 text-xs opacity-80">{f.detail}</span>
+                          )}
+                        </span>
                       </label>
                     );
                   })}

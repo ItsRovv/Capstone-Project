@@ -28,7 +28,6 @@ export function PatientRecordCard({ record, pregnancy, onEdit }) {
               <Icon.Edit width={14} height={14} /> Edit
             </Button>
           )}
-          <p className="text-xs text-ink-500">{onEdit ? 'From her profile.' : 'From her profile. Not editable here.'}</p>
         </div>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3">

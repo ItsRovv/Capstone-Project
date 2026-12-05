@@ -199,7 +199,7 @@ export function ConsultationTransactions() {
               {/* Summary cards */}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
                 <SummaryCard
-                  title="Total to Collect"
+                  title="Patient balance (OOP)"
                   value={formatCurrency(
                     grouped.reduce(
                       (sum, g) => sum + g.transactions.reduce((s, t) => s + Number(t.total_amount || 0), 0),
@@ -208,7 +208,7 @@ export function ConsultationTransactions() {
                   )}
                 />
                 <SummaryCard
-                  title="PhilHealth Reference"
+                  title="PhilHealth receivable"
                   value={formatCurrency(
                     grouped.reduce(
                       (sum, g) => sum + g.transactions.reduce((s, t) => s + Number(t.philhealth_total || 0), 0),
@@ -270,9 +270,17 @@ export function ConsultationTransactions() {
                                       <Icon.Calendar width={14} height={14} className="flex-shrink-0" />
                                       <span className="text-sm">{formatDateTime(t.transaction_date)}</span>
                                     </div>
-                                    <p className="text-lg font-bold text-primary-700">
-                                      {formatCurrency(t.total_amount)}
-                                    </p>
+                                    <div className="text-right">
+                                      <p className="text-lg font-bold text-primary-700">
+                                        {formatCurrency(t.total_amount)}
+                                      </p>
+                                      {Number(t.philhealth_total) > 0 && (
+                                        <p className="text-xs text-ink-500 mt-0.5">
+                                          Patient pays <span className="font-medium text-ink-700">{formatCurrency(t.total_amount)}</span>
+                                          {' · '}PhilHealth <span className="font-medium text-violet-700">{formatCurrency(t.philhealth_total)}</span>
+                                        </p>
+                                      )}
+                                    </div>
                                   </div>
                                   {canManage && (
                                     <button
@@ -301,7 +309,7 @@ export function ConsultationTransactions() {
                                         <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 inline-flex items-center justify-center">
                                           <Icon.Receipt width={14} height={14} />
                                         </div>
-                                        <p className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Items to Pay</p>
+                                        <p className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Patient charges (OOP)</p>
                                       </div>
                                       <ul className="space-y-1.5">
                                         {charged.map((v) => {
@@ -354,7 +362,7 @@ export function ConsultationTransactions() {
                                         <div className="w-6 h-6 rounded-full bg-ink-200 text-ink-600 inline-flex items-center justify-center">
                                           <Icon.Heart width={14} height={14} />
                                         </div>
-                                        <p className="text-xs font-bold text-ink-600 uppercase tracking-wider">PhilHealth Reference</p>
+                                        <p className="text-xs font-bold text-ink-600 uppercase tracking-wider">PhilHealth claim</p>
                                       </div>
                                       <ul className="space-y-1.5">
                                         {t.packages.map((p) => (

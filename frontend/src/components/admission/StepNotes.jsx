@@ -18,7 +18,7 @@ const SHIFT_STYLE = {
 
 const timeOf = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-export function StepNotes({ admission, canEdit, isAdmin, userName, hideLog = false }) {
+export function StepNotes({ admission, canEdit, isAdmin, hideLog = false }) {
   const toast = useToast();
   const [notes, setNotes] = useState(null);
   const [text, setText] = useDraftState(`adm:${admission.id}:notes-text`, '');
@@ -70,9 +70,6 @@ export function StepNotes({ admission, canEdit, isAdmin, userName, hideLog = fal
   return (
     <Card>
       <h3 className="text-base sm:text-lg font-semibold text-ink-900">Midwives' Notes</h3>
-      <p className="text-sm text-ink-500 mb-4">
-        The date, time and your initials are added automatically{userName ? ` (signed in as ${userName})` : ''}. A saved note is locked.
-      </p>
 
       {canEdit && (
         <div className="mb-5 space-y-3">

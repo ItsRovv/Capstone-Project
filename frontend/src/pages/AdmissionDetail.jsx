@@ -16,6 +16,7 @@ import { StepDischarge } from '../components/admission/StepDischarge';
 import { StepNotes } from '../components/admission/StepNotes';
 import { StepVitals } from '../components/admission/StepVitals';
 import { StepLabor } from '../components/admission/StepLabor';
+import { PartographCard } from '../components/admission/PartographCard';
 import { PatientRecordCard } from '../components/admission/PatientRecordCard';
 import { PatientForm } from '../components/PatientForm';
 import { PrintSummary } from '../components/admission/PrintSummary';
@@ -379,6 +380,7 @@ export function AdmissionDetail() {
                     <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart</h3>
                     <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer} />
                   </section>
+                  <PartographCard admissionId={admission.id} refreshKey={detail} />
                 </>
               ) : (
                 <Card><p className="text-sm text-ink-600">Notes, vital signs and the labor chart are clinical records. Consultants and the owner midwife record them.</p></Card>

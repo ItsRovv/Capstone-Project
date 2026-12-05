@@ -7,6 +7,9 @@ import { timeAgo } from '../lib/admission';
 
 const REFRESH_MS = 5 * 60 * 1000; // re-check every 5 minutes while the app is open
 const ACTIVITY_SHOWN = 8;
+// Activity toasts only matter for a short window — older entries drop out of
+// the panel instead of piling up as permanent history.
+const ACTIVITY_WINDOW_MS = 15 * 60 * 1000;
 // Visits due within this many days show up in the bell (plus anything overdue).
 const DUE_AHEAD_DAYS = 5;
 const VISITS_SHOWN = 8;
@@ -107,11 +110,23 @@ export function NotificationBell() {
     return () => document.removeEventListener('mousedown', onClickOutside);
   }, []);
 
-  const unreadItems = activity.filter((a) => a.at > readAt);
+  // Activity older than the window is treated as read — the feed is a "just
+  // happened" log, not a permanent history.
+  const activityCutoff = Date.now() - ACTIVITY_WINDOW_MS;
+  const freshActivity = activity.filter((a) => a.at > activityCutoff);
+  const unreadItems = freshActivity.filter((a) => a.at > readAt);
   const unread = unreadItems.length;
   const unreadTone = TONE_SEVERITY.find((t) => unreadItems.some((a) => a.tone === t)) || 'success';
   // Badge counts visits that still need attention — returned patients are done.
   const pendingVisits = rows.filter((r) => !r.returned_today).length;
+  // One badge for everything: worst tone wins (red errors/overdue beats amber
+  // warnings beats blue info beats green success).
+  const visitTone = rows.some((r) => !r.returned_today && r.due_date && r.days_until <= 0) ? 'error'
+    : pendingVisits > 0 ? 'warning' : null;
+  const badgeTotal = unread + pendingVisits;
+  const badgeTone = TONE_SEVERITY.find((t) =>
+    (visitTone === t) || (unreadTone === t && unread > 0)
+  ) || 'success';
 
   function toggle() {
     setOpen((v) => {
@@ -139,14 +154,9 @@ export function NotificationBell() {
         >
           <Icon.Bell width={22} height={22} />
         </span>
-        {unread > 0 && (
-          <span className={`absolute -top-0.5 -left-0.5 min-w-[18px] h-[18px] px-1 rounded-full ${UNREAD_BADGE[unreadTone]} text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-primary-700`}>
-            {unread > 99 ? '99+' : unread}
-          </span>
-        )}
-        {pendingVisits > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold inline-flex items-center justify-center">
-            {pendingVisits > 99 ? '99+' : pendingVisits}
+        {badgeTotal > 0 && (
+          <span className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full ${UNREAD_BADGE[badgeTone]} text-white text-[10px] font-bold inline-flex items-center justify-center`}>
+            {badgeTotal > 99 ? '99+' : badgeTotal}
           </span>
         )}
       </button>
@@ -154,12 +164,12 @@ export function NotificationBell() {
       {open && (
         <div className="absolute right-0 mt-1 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-lg border border-ink-100 shadow-card py-1 animate-fade-in z-50">
           <div className="max-h-96 overflow-y-auto">
-            {activity.length > 0 && (
+            {freshActivity.length > 0 && (
               <>
                 <p className="px-3 pt-2 pb-1 text-[10px] font-bold text-ink-400 uppercase tracking-wider">
                   Recent activity
                 </p>
-                {activity.slice(0, ACTIVITY_SHOWN).map((a) => (
+                {freshActivity.slice(0, ACTIVITY_SHOWN).map((a) => (
                   <div key={a.id} className="flex items-start gap-2.5 px-3 py-1.5 border-b border-ink-50 last:border-0">
                     <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${ACTIVITY_DOT[a.tone] || 'bg-sky-500'}`} />
                     <div className="min-w-0 flex-1">

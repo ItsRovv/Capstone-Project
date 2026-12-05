@@ -39,13 +39,17 @@ const SUMMARY_ACCENTS = {
   emerald: { card: 'bg-emerald-50/60 border-emerald-200', value: 'text-emerald-700' }
 };
 
-function SummaryCard({ title, value, accent = 'primary', className = '' }) {
+function SummaryCard({ title, value, accent = 'primary', className = '', onClick }) {
   const a = SUMMARY_ACCENTS[accent] || SUMMARY_ACCENTS.primary;
   return (
-    <Card padding="p-3 sm:p-4" className={`border ${a.card} ${className}`}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={`text-left w-full rounded-lg border ${a.card} p-3 sm:p-4 ${className} ${onClick ? 'cursor-pointer hover:shadow-sm hover:brightness-[0.98] transition' : ''}`}
+    >
       <p className="text-[11px] sm:text-xs font-bold text-ink-400 uppercase tracking-wider leading-tight">{title}</p>
       <p className={`text-lg sm:text-2xl font-bold mt-1 whitespace-nowrap leading-tight ${a.value}`}>{value}</p>
-    </Card>
+    </button>
   );
 }
 
@@ -65,6 +69,7 @@ export function ConsultationTransactions() {
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [expandedPatients, setExpandedPatients] = useState(new Set());
+  const [breakdown, setBreakdown] = useState(null); // 'oop' | 'philhealth' | 'overall'
 
   async function load(silent = false) {
     if (!silent) setLoading(true);
@@ -109,6 +114,45 @@ export function ConsultationTransactions() {
 
   // Silent background refresh — transaction list stays live.
   useAutoRefresh(() => load(true), 3000);
+
+  // Summary totals: total_amount is the patient OOP side, philhealth_total the
+  // receivable side — disjoint fields on every transaction, so the overall
+  // total is their sum.
+  const txCount = grouped.reduce((s, g) => s + g.transactions.length, 0);
+  const oopTotal = grouped.reduce((s, g) => s + g.transactions.reduce((a, t) => a + Number(t.total_amount || 0), 0), 0);
+  const phTotal = grouped.reduce((s, g) => s + g.transactions.reduce((a, t) => a + Number(t.philhealth_total || 0), 0), 0);
+  const breakdownMeta = {
+    oop: {
+      title: 'Patient balance (OOP)',
+      total: oopTotal,
+      hint: 'Charged items and bed charges — collected from the patient in cash at the clinic.'
+    },
+    philhealth: {
+      title: 'PhilHealth receivable',
+      total: phTotal,
+      hint: 'Package amounts billed to PhilHealth — reimbursed to the clinic later, never collected from the patient.'
+    },
+    overall: {
+      title: 'Overall total',
+      total: oopTotal + phTotal,
+      hint: 'Everything billed across all transactions — patient payments plus PhilHealth claims.'
+    }
+  }[breakdown] || null;
+  const breakdownRows = breakdown
+    ? grouped
+        .map((g) => ({
+          id: g.patient.id,
+          name: `${g.patient.first_name} ${g.patient.last_name}`,
+          oop: g.transactions.reduce((a, t) => a + Number(t.total_amount || 0), 0),
+          ph: g.transactions.reduce((a, t) => a + Number(t.philhealth_total || 0), 0)
+        }))
+        .filter((r) => (breakdown === 'oop' ? r.oop > 0 : breakdown === 'philhealth' ? r.ph > 0 : r.oop + r.ph > 0))
+        .sort((a, b) =>
+          breakdown === 'philhealth' ? b.ph - a.ph
+          : breakdown === 'oop' ? b.oop - a.oop
+          : (b.oop + b.ph) - (a.oop + a.ph)
+        )
+    : [];
 
   async function openAddModal(patient) {
     setCtype('all');
@@ -196,34 +240,29 @@ export function ConsultationTransactions() {
             </Card>
           ) : (
             <>
-              {/* Summary cards */}
+              {/* Summary cards — press any card for the per-patient breakdown */}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
                 <SummaryCard
                   title="Patient balance (OOP)"
-                  value={formatCurrency(
-                    grouped.reduce(
-                      (sum, g) => sum + g.transactions.reduce((s, t) => s + Number(t.total_amount || 0), 0),
-                      0
-                    )
-                  )}
+                  value={formatCurrency(oopTotal)}
+                  onClick={() => setBreakdown('oop')}
                 />
                 <SummaryCard
                   title="PhilHealth receivable"
-                  value={formatCurrency(
-                    grouped.reduce(
-                      (sum, g) => sum + g.transactions.reduce((s, t) => s + Number(t.philhealth_total || 0), 0),
-                      0
-                    )
-                  )}
+                  value={formatCurrency(phTotal)}
                   accent="violet"
+                  onClick={() => setBreakdown('philhealth')}
                 />
                 <SummaryCard
-                  title="Total Transactions"
-                  value={grouped.reduce((sum, g) => sum + g.transactions.length, 0)}
+                  title="Overall total"
+                  value={formatCurrency(oopTotal + phTotal)}
                   accent="emerald"
-                  className="col-span-2 md:col-span-1"
+                  onClick={() => setBreakdown('overall')}
                 />
               </div>
+              <p className="text-xs text-ink-500 -mt-2">
+                {txCount} transaction{txCount === 1 ? '' : 's'} · across {grouped.length} patient{grouped.length === 1 ? '' : 's'} — tap a card for the breakdown
+              </p>
 
               {/* Patient transaction groups */}
               <div className="space-y-4">
@@ -513,6 +552,44 @@ export function ConsultationTransactions() {
               onCancel={() => setAddModal(emptyModal)}
             />
           </>
+        )}
+      </Modal>
+
+      {/* Summary-card breakdown — who makes up each total */}
+      <Modal
+        open={breakdown !== null}
+        onClose={() => setBreakdown(null)}
+        title={breakdownMeta?.title || 'Breakdown'}
+        size="md"
+      >
+        {breakdownMeta && (
+          <div className="space-y-3">
+            <p className="text-sm text-ink-500">{breakdownMeta.hint}</p>
+            <div className="rounded-lg border border-ink-200 divide-y divide-ink-100 max-h-96 overflow-y-auto">
+              {breakdownRows.length === 0 ? (
+                <p className="text-sm text-ink-400 text-center py-4">Nothing here yet.</p>
+              ) : breakdownRows.map((r) => (
+                <Link
+                  key={r.id}
+                  to={`/patients/${r.id}`}
+                  className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-ink-50/60 transition-colors"
+                >
+                  <span className="text-sm font-medium text-ink-900 truncate">{r.name}</span>
+                  <span className="text-sm font-semibold text-ink-900 whitespace-nowrap">
+                    {breakdown === 'philhealth'
+                      ? formatCurrency(r.ph)
+                      : breakdown === 'oop'
+                        ? formatCurrency(r.oop)
+                        : formatCurrency(r.oop + r.ph)}
+                  </span>
+                </Link>
+              ))}
+            </div>
+            <div className="flex items-center justify-between border-t border-ink-200 pt-2">
+              <span className="text-xs font-bold text-ink-500 uppercase tracking-wider">Total</span>
+              <span className="text-sm font-bold text-ink-900">{formatCurrency(breakdownMeta.total)}</span>
+            </div>
+          </div>
         )}
       </Modal>
     </div>

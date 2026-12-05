@@ -355,7 +355,7 @@ export function Dashboard() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {returnVisits.slice(0, 6).map((p, i) => {
+                  {returnVisits.slice(0, 6).map((p) => {
                     const overdue = p.days_until != null && p.days_until < 0;
                     const dueToday = p.days_until === 0;
                     const typeLabel =
@@ -366,28 +366,25 @@ export function Dashboard() {
                       <Link
                         key={p.patient_id}
                         to={`/patients/${p.patient_id}`}
-                        className="rounded-lg border border-ink-200 overflow-hidden hover:border-primary-300 transition-colors"
+                        className="rounded-lg border border-ink-200 p-3 hover:border-primary-300 transition-colors"
                       >
-                        <div className={BANNER_TONES[(i + 1) % BANNER_TONES.length]} />
-                        <div className="p-3">
-                          <p className="font-medium text-ink-900 text-sm truncate">
-                            {p.first_name} {p.last_name}
-                          </p>
-                          <p className="text-xs text-ink-500 truncate mt-0.5">
-                            {typeLabel}{p.trimester ? ` · ${p.trimester}${p.weeks != null && p.weeks !== '' ? ` ${p.weeks}wks` : ''}` : ''}
-                          </p>
-                          <p className={`text-xs mt-1 font-medium ${p.returned_today ? 'text-emerald-600' : overdue ? 'text-red-600' : 'text-primary-700'}`}>
-                            {p.returned_today
-                              ? 'Returned today'
-                              : p.due_date
-                                ? overdue
-                                  ? `${-p.days_until}d overdue · was due ${formatDate(p.due_date)}`
-                                  : dueToday
-                                    ? `Due today · ${formatDate(p.due_date)}`
-                                    : `Due ${formatDate(p.due_date)} · in ${p.days_until}d`
-                                : `Last visit ${formatDate(p.last_visit)}`}
-                          </p>
-                        </div>
+                        <p className="font-medium text-ink-900 text-sm truncate">
+                          {p.first_name} {p.last_name}
+                        </p>
+                        <p className="text-xs text-ink-500 truncate mt-0.5">
+                          {typeLabel}{p.trimester ? ` · ${p.trimester}${p.weeks != null && p.weeks !== '' ? ` ${p.weeks}wks` : ''}` : ''}
+                        </p>
+                        <p className={`text-xs mt-1 font-medium ${p.returned_today ? 'text-emerald-600' : overdue ? 'text-red-600' : 'text-primary-700'}`}>
+                          {p.returned_today
+                            ? 'Returned today'
+                            : p.due_date
+                              ? overdue
+                                ? `${-p.days_until}d overdue · was due ${formatDate(p.due_date)}`
+                                : dueToday
+                                  ? `Due today · ${formatDate(p.due_date)}`
+                                  : `Due ${formatDate(p.due_date)} · in ${p.days_until}d`
+                              : `Last visit ${formatDate(p.last_visit)}`}
+                        </p>
                       </Link>
                     );
                   })}
@@ -459,22 +456,19 @@ export function Dashboard() {
                 </div>
               ) : (
                 <div ref={carouselRef} className="flex gap-3 overflow-x-auto pb-1 scroll-smooth">
-                  {recentConsultations.map((c, i) => (
+                  {recentConsultations.map((c) => (
                     <Link
                       key={c.id}
                       to={`/patients/${c.patient_id}?tab=consultations&consultation=${c.id}`}
-                      className="flex-shrink-0 w-56 rounded-lg border border-ink-200 overflow-hidden hover:border-primary-300 transition-colors"
+                      className="flex-shrink-0 w-56 rounded-lg border border-ink-200 p-3 hover:border-primary-300 transition-colors"
                     >
-                      <div className={BANNER_TONES[i % BANNER_TONES.length]} />
-                      <div className="p-3">
-                        <p className="text-[11px] text-ink-400">{formatDate(c.visit_date)}</p>
-                        <p className="font-medium text-ink-900 text-sm truncate mt-0.5">
-                          {c.patient_first_name} {c.patient_last_name}
-                        </p>
-                        <p className="text-xs text-ink-500 truncate mt-0.5">
-                          {c.chief_complaint || 'Consultation visit'}
-                        </p>
-                      </div>
+                      <p className="text-[11px] text-ink-400">{formatDate(c.visit_date)}</p>
+                      <p className="font-medium text-ink-900 text-sm truncate mt-0.5">
+                        {c.patient_first_name} {c.patient_last_name}
+                      </p>
+                      <p className="text-xs text-ink-500 truncate mt-0.5">
+                        {c.chief_complaint || 'Consultation visit'}
+                      </p>
                     </Link>
                   ))}
                 </div>
@@ -573,12 +567,6 @@ export function Dashboard() {
   );
 }
 
-const BANNER_TONES = [
-  'h-16 bg-primary-500',
-  'h-16 bg-primary-700',
-  'h-16 bg-emerald-600',
-  'h-16 bg-sky-600'
-];
 
 function greet() {
   const h = new Date().getHours();

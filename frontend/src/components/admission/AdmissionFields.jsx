@@ -13,13 +13,7 @@ export const ADMISSION_TYPE_OPTIONS = [
 export const COVERAGE_OPTIONS = [
   { value: 'none', label: 'None' },
   { value: 'philhealth_member', label: 'PhilHealth (member)' },
-  { value: 'philhealth_dependent', label: 'PhilHealth (dependent)' },
-  { value: 'sss', label: 'SSS' },
-  { value: 'gsis', label: 'GSIS' },
-  { value: 'owwa', label: 'OWWA' },
-  { value: 'indigent', label: 'Indigent' },
-  { value: 'private', label: 'Private HMO/insurance' },
-  { value: 'others', label: 'Others' }
+  { value: 'philhealth_dependent', label: 'PhilHealth (dependent)' }
 ];
 
 // Short obstetric list. To be verified by the clinic doctor. The field stays optional.
@@ -190,6 +184,9 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
 
       <div className="grid sm:grid-cols-2 gap-3">
         <Select label="Coverage / benefits" value={form.medicare} onChange={set('medicare')}>
+          {form.medicare && !COVERAGE_OPTIONS.some((o) => o.value === form.medicare) && (
+            <option value={form.medicare} disabled>{form.medicare.replace(/_/g, ' ')}</option>
+          )}
           {COVERAGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </Select>
         {String(form.medicare).startsWith('philhealth') && (

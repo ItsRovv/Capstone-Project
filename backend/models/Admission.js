@@ -473,10 +473,12 @@ class Admission {
     const cap = Math.min(Math.max(Number(limit), 1), 500);
     const rangeWhere = (col, alias) => {
       const values = [];
-      let w = '';
-      if (from && to) { w = `AND ${col} BETWEEN ? AND ?`; values.push(new Date(from), new Date(to)); }
-      else if (from) { w = `AND ${col} >= ?`; values.push(new Date(from)); }
-      else if (to) { w = `AND ${col} <= ?`; values.push(new Date(to)); }
+      // WHERE 1=1 base — without it the ANDs bind to the last JOIN's ON clause
+      // and the date filter silently does nothing.
+      let w = 'WHERE 1=1';
+      if (from && to) { w += ` AND ${col} BETWEEN ? AND ?`; values.push(new Date(from), new Date(to)); }
+      else if (from) { w += ` AND ${col} >= ?`; values.push(new Date(from)); }
+      else if (to) { w += ` AND ${col} <= ?`; values.push(new Date(to)); }
       if (admissionId) { w += ` AND ${alias}.admission_id = ?`; values.push(admissionId); }
       return { w, values };
     };

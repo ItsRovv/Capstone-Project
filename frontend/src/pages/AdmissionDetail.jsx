@@ -4,6 +4,7 @@ import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
 import { PageLoader } from '../components/UI/Spinner';
+import { Icon } from '../components/Icon';
 import { Modal } from '../components/UI/Modal';
 import { useToast } from '../components/UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -279,8 +280,10 @@ export function AdmissionDetail() {
       <div className="print:hidden flex-1 overflow-y-auto pt-3 md:pt-6 pb-6 md:pb-10">
         <div className="w-full px-4 md:px-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button size="sm" onClick={() => navigate('/admissions')}>All admissions</Button>
-            <Button size="sm" onClick={() => navigate(`/patients/${admission.patient_id}`)}>Open patient profile</Button>
+            <Button size="sm" variant="secondary" onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/admissions'))}>
+              <Icon.Chevron width={16} height={16} className="rotate-180" /> Back to ward
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => navigate(`/patients/${admission.patient_id}`)}>Open patient profile</Button>
           </div>
           <RiskHeader
             admission={admission} record={detail.record} labelFor={labelFor} canRecord={canRecord} canReverse={canReverse}

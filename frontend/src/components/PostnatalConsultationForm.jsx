@@ -61,6 +61,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
   const [pregnancy, setPregnancy] = useState(null);
   const [delivery, setDelivery] = useState(null);
   const [previousVisits, setPreviousVisits] = useState([]);
+  const [lastVisit, setLastVisit] = useState(null);
   const draftBase = initial?.id ? null : `consult:postnatal:${patientId || 'new'}`;
   const [visit, setVisit, visitDraft] = useDraftState(
     draftBase && `${draftBase}:visit`,
@@ -94,8 +95,15 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
       const postnatal = (consultations || []).filter((c) => c.consultation_type === 'postnatal');
       setPreviousVisits(postnatal);
       const last = postnatal[0];
-      if (last?.postnatal_data?.ob_history) {
-        setVisit((v) => ({ ...v, ob_history: last.postnatal_data.ob_history }));
+      if (last?.postnatal_data) {
+        const d = last.postnatal_data;
+        setLastVisit({ date: last.visit_date || d.visit_date, data: d });
+        // OB history is stable context — carry it into empty fields on a fresh
+        // form only. Vitals/findings/services are never copied: each postpartum
+        // check re-measures them (standard EHR practice).
+        if (!initial?.id && d.ob_history) {
+          setVisit((v) => (v.ob_history ? v : { ...v, ob_history: d.ob_history }));
+        }
       }
     }).finally(() => {
       if (!cancelled) setLoading(false);
@@ -251,6 +259,20 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
             <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">
               Visit details — Postnatal Care No. {visitNo}
             </p>
+
+            {lastVisit && (
+              <p className="text-xs text-ink-500 rounded-md bg-ink-50 border border-ink-100 px-3 py-2">
+                <span className="font-semibold text-ink-700">
+                  Last visit{lastVisit.date ? ` ${formatDate(lastVisit.date)}` : ''}:
+                </span>{' '}
+                {[
+                  lastVisit.data.bp && `BP ${lastVisit.data.bp}`,
+                  lastVisit.data.temperature && `Temp ${lastVisit.data.temperature}°C`,
+                  lastVisit.data.weight_kg && `Wt ${lastVisit.data.weight_kg}kg`
+                ].filter(Boolean).join(' · ') || 'No vitals recorded'}
+                {' '}— record this visit's readings below.
+              </p>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Input type="date" label="Date of Visit" value={visit.visit_date} onChange={updateVisit('visit_date')} />

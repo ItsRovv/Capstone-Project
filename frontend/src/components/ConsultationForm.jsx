@@ -3,6 +3,12 @@ import { useDraftState } from '../hooks/useFormDraft';
 import { Input, Select, Textarea } from './UI/Input';
 import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
+import { consultationService } from '../services/consultationService';
+
+function formatDate(d) {
+  if (!d) return '';
+  return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
 
 function AutoTextarea({ value, onChange, placeholder, className = '' }) {
   const ref = useRef(null);
@@ -88,6 +94,7 @@ export function ConsultationForm({
   pregnancyContext
 }) {
   const toast = useToast();
+  const [lastVisit, setLastVisit] = useState(null);
   const draftBase = initial?.id ? null : `consult:normal:${patientId || 'new'}`;
   const [bulletModes, setBulletModes, bulletDraft] = useDraftState(
     draftBase && `${draftBase}:bulletModes`,
@@ -109,6 +116,34 @@ export function ConsultationForm({
   );
 
   const update = (k) => (e) => setStructured((s) => ({ ...s, [k]: e.target.value }));
+
+  // Latest earlier normal consultation — shown as reference; plan &
+  // prescription can be reused with one click (opt-in, like EHR
+  // copy-from-previous-visit).
+  useEffect(() => {
+    let cancelled = false;
+    if (!patientId) return undefined;
+    consultationService.listForPatient(patientId)
+      .then((consultations) => {
+        if (cancelled) return;
+        const prior = (consultations || [])
+          .filter((c) => c.id !== initial?.id && (!c.consultation_type || c.consultation_type === 'normal'))
+          .sort((a, b) => new Date(b.visit_date) - new Date(a.visit_date))[0];
+        setLastVisit(prior || null);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patientId]);
+
+  function reuseFromLastVisit() {
+    if (!lastVisit) return;
+    setStructured((s) => ({
+      ...s,
+      plan: s.plan || lastVisit.plan || '',
+      prescription: s.prescription || lastVisit.prescription || ''
+    }));
+  }
 
   // Convert paragraph text to numbered bullet form
   function toBullets(text) {
@@ -213,6 +248,43 @@ export function ConsultationForm({
           <p className="text-sm font-semibold text-primary-800">
             {contextHint}
           </p>
+        </div>
+      )}
+
+      {/* Last visit reference — opt-in reuse of plan & prescription */}
+      {lastVisit && (
+        <div className="rounded-lg border border-ink-200 bg-ink-50/60 p-4 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <p className="text-xs font-bold text-ink-600 uppercase tracking-wider">
+              Last visit{lastVisit.visit_date ? ` — ${formatDate(lastVisit.visit_date)}` : ''}
+            </p>
+            {!initial?.id && (lastVisit.plan || lastVisit.prescription) && (
+              <button
+                type="button"
+                onClick={reuseFromLastVisit}
+                className="text-xs font-semibold text-primary-700 hover:text-primary-800 hover:underline"
+              >
+                Reuse plan &amp; prescription
+              </button>
+            )}
+          </div>
+          <div className="space-y-1 text-xs text-ink-600">
+            {lastVisit.chief_complaint && (
+              <p className="truncate"><span className="font-semibold text-ink-700">Chief complaint:</span> {lastVisit.chief_complaint}</p>
+            )}
+            {lastVisit.diagnosis && (
+              <p className="truncate"><span className="font-semibold text-ink-700">Diagnosis:</span> {lastVisit.diagnosis}</p>
+            )}
+            {lastVisit.assessment && (
+              <p className="truncate"><span className="font-semibold text-ink-700">Assessment:</span> {lastVisit.assessment}</p>
+            )}
+            {lastVisit.plan && (
+              <p className="truncate"><span className="font-semibold text-ink-700">Plan:</span> {lastVisit.plan}</p>
+            )}
+            {lastVisit.prescription && (
+              <p className="truncate"><span className="font-semibold text-ink-700">Prescription:</span> {lastVisit.prescription}</p>
+            )}
+          </div>
         </div>
       )}
 

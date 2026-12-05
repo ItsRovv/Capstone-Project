@@ -343,7 +343,14 @@ const laborEntrySchema = Joi.object({
   fetal_heart_rate: Joi.number().integer().min(VALID_RANGES.fetal_heart_rate[0]).max(VALID_RANGES.fetal_heart_rate[1]).allow(null, ''),
   membranes: Joi.string().valid(...MEMBRANES).allow(null, ''),
   occurred_at: Joi.date().allow(null, ''),
-  notes: shortText(2000)
+  notes: shortText(2000),
+  // Maternal vitals on the same labor check (partograph entry).
+  bp_systolic: Joi.number().integer().min(VALID_RANGES.bp_systolic[0]).max(VALID_RANGES.bp_systolic[1]).allow(null, ''),
+  bp_diastolic: Joi.number().integer().min(VALID_RANGES.bp_diastolic[0]).max(VALID_RANGES.bp_diastolic[1]).allow(null, ''),
+  pulse: Joi.number().integer().min(20).max(250).allow(null, ''),
+  resp_rate: Joi.number().integer().min(5).max(80).allow(null, ''),
+  temperature: Joi.number().min(VALID_RANGES.temperature[0]).max(VALID_RANGES.temperature[1]).allow(null, ''),
+  spo2: Joi.number().integer().min(VALID_RANGES.spo2[0]).max(VALID_RANGES.spo2[1]).allow(null, '')
 }).unknown(false);
 
 const vitalsSchema = Joi.object({

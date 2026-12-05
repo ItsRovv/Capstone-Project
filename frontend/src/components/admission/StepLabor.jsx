@@ -10,7 +10,8 @@ import { admissionService } from '../../services/admissionService';
 import { apiError } from '../../services/api';
 import { formatDay, toLocalInput } from '../../lib/admission';
 
-const EMPTY = { contractions: '', contraction_freq: '', contraction_secs: '', cervix_cm: '', station: '', fetal_heart_rate: '', membranes: '', occurred_at: '', notes: '' };
+const EMPTY = { contractions: '', contraction_freq: '', contraction_secs: '', cervix_cm: '', station: '', fetal_heart_rate: '', membranes: '', occurred_at: '', notes: '', bp_systolic: '', bp_diastolic: '', pulse: '', resp_rate: '', temperature: '', spo2: '' };
+const NUMERIC_KEYS = ['cervix_cm', 'fetal_heart_rate', 'contraction_freq', 'contraction_secs', 'bp_systolic', 'bp_diastolic', 'pulse', 'resp_rate', 'temperature', 'spo2'];
 const MEMBRANES = {
   not_checked: 'Not checked',
   intact: 'Intact',
@@ -40,6 +41,7 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
   const [form, setForm] = useDraftState(`adm:${admission.id}:labor`, EMPTY);
   const [saving, setSaving] = useState(false);
   const [fhrAlert, setFhrAlert] = useState(null);
+  const [maternalAlert, setMaternalAlert] = useState([]);
   const [alertsHidden, setAlertsHidden] = useState(false);
   const [dismissing, setDismissing] = useState(false);
   const [dismissReason, setDismissReason] = useDraftState(`adm:${admission.id}:labor-dismiss`, '');
@@ -59,16 +61,19 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
 
   async function save() {
     const payload = Object.fromEntries(
-      Object.entries(form).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, ['cervix_cm', 'fetal_heart_rate', 'contraction_freq', 'contraction_secs'].includes(k) ? Number(v) : k === 'occurred_at' ? new Date(v).toISOString() : v.trim()])
+      Object.entries(form).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, NUMERIC_KEYS.includes(k) ? Number(v) : k === 'occurred_at' ? new Date(v).toISOString() : v.trim()])
     );
     setSaving(true);
     try {
-      await admissionService.addLabor(admission.id, payload);
+      const res = await admissionService.addLabor(admission.id, payload);
       setForm(EMPTY);
       setAlertsHidden(false);
       const fhr = payload.fetal_heart_rate;
       if (fhr !== undefined && (fhr < FHR_MIN || fhr > FHR_MAX)) setFhrAlert(fhr);
-      toast.success('Labor entry saved');
+      setMaternalAlert(res.referralReasons || []);
+      toast[res.score?.level === 'urgent' || res.referralReasons?.length ? 'error' : 'success'](
+        res.referralReasons?.length ? 'Saved. Some signs need attention now.' : 'Labor entry saved'
+      );
       await load();
     } catch (err) {
       toast.error(apiError(err, 'Could not save the labor entry'));
@@ -145,6 +150,16 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
           )}
         </div>
       )}
+      {maternalAlert.length > 0 && (
+        <div role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 mb-4 space-y-2">
+          <p className="font-bold">Mother's reading needs attention: {maternalAlert.join(', ')}</p>
+          <p>Create a referral, or dismiss.</p>
+          <div className="flex gap-2">
+            {onRefer && <Button size="sm" variant="danger" onClick={() => onRefer(`Labor vitals: ${maternalAlert.join(', ')}`)}>Create referral</Button>}
+            <Button size="sm" variant="ghost" onClick={() => setMaternalAlert([])}>Dismiss</Button>
+          </div>
+        </div>
+      )}
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
           <h3 className="text-base sm:text-lg font-semibold text-ink-900">Labor chart</h3>
@@ -182,6 +197,17 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
               onChange={set('occurred_at')}
             />
           </div>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-2">Mother's vitals (same check)</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <Input label="BP top" labelLg="BP top (systolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_systolic} onChange={set('bp_systolic')} />
+              <Input label="BP bottom" labelLg="BP bottom (diastolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_diastolic} onChange={set('bp_diastolic')} />
+              <Input label="Pulse" labelLg="Pulse (per min)" inputMode="numeric" placeholder="bpm" value={form.pulse} onChange={set('pulse')} />
+              <Input label="Breathing" labelLg="Breathing (per min)" inputMode="numeric" placeholder="per min" value={form.resp_rate} onChange={set('resp_rate')} />
+              <Input label="Temperature" labelLg="Temperature (°C)" inputMode="decimal" placeholder="°C" value={form.temperature} onChange={set('temperature')} />
+              <Input label="SpO2" labelLg="Oxygen (SpO2 %)" inputMode="numeric" placeholder="%" value={form.spo2} onChange={set('spo2')} />
+            </div>
+          </div>
           <Textarea label="Notes" rows={2} value={form.notes} onChange={set('notes')} />
           <div className="flex justify-end">
             <Button onClick={save} loading={saving} disabled={!hasInput}>Add entry</Button>
@@ -203,6 +229,7 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
                 <th className="px-3 py-2.5 font-semibold">Cervix</th>
                 <th className="px-3 py-2.5 font-semibold">Station</th>
                 <th className="px-3 py-2.5 font-semibold">Baby</th>
+                <th className="px-3 py-2.5 font-semibold">Mother</th>
                 <th className="px-3 py-2.5 font-semibold">Water bag</th>
                 <th className="text-left px-3 py-2.5 font-semibold">Notes</th>
                 <th className="text-left px-3 py-2.5 font-semibold">By</th>
@@ -223,6 +250,14 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
                   <td className="px-3 py-2.5 text-center whitespace-nowrap">{r.cervix_cm === null || r.cervix_cm === undefined ? '—' : `${r.cervix_cm} cm`}</td>
                   <td className="px-3 py-2.5 text-center whitespace-nowrap">{r.station || '—'}</td>
                   <td className={`px-3 py-2.5 text-center whitespace-nowrap ${r.fetal_heart_rate && (r.fetal_heart_rate < 110 || r.fetal_heart_rate > 160) ? 'bg-red-100 text-red-800 font-semibold' : ''}`}>{r.fetal_heart_rate ?? '—'}</td>
+                  <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                    {[
+                      r.bp_systolic || r.bp_diastolic ? `BP ${r.bp_systolic ?? '—'}/${r.bp_diastolic ?? '—'}` : null,
+                      r.pulse != null ? `P ${r.pulse}` : null,
+                      r.temperature != null ? `T ${r.temperature}` : null,
+                      r.spo2 != null ? `SpO2 ${r.spo2}` : null
+                    ].filter(Boolean).join(' · ') || '—'}
+                  </td>
                   <td className="px-3 py-2.5 text-center whitespace-nowrap">{MEMBRANES[r.membranes] || '—'}</td>
                   <td className="px-3 py-2.5 whitespace-pre-line break-words">{r.notes || '—'}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap text-ink-600">{r.recorded_by_name || '—'}</td>

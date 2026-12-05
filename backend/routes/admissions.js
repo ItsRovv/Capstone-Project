@@ -688,7 +688,13 @@ router.post('/:id/labor', requireClinicalSigner, loadAdmission(), async (req, re
     if (error) return bad(res, error);
     const id = await Admission.addLabor(req.params.id, value, req.user.id);
     await audit(req, 'CREATE', id, undefined, { admission_id: Number(req.params.id) }, 'labor_entries');
-    res.status(201).json({ id, message: 'Labor entry saved' });
+    // Maternal vitals ride on the same entry — score them like a vitals reading.
+    const hasVitals = ['bp_systolic', 'bp_diastolic', 'pulse', 'resp_rate', 'temperature', 'spo2']
+      .some((k) => value[k] !== null && value[k] !== undefined && value[k] !== '');
+    res.status(201).json({
+      id, message: 'Labor entry saved',
+      ...(hasVitals ? { score: svc.scoreVitals(value), referralReasons: svc.vitalsReferralReasons(value) } : {})
+    });
   } catch (err) { routeError(res, err); }
 });
 

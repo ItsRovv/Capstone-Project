@@ -636,10 +636,12 @@ class Admission {
     const d = enc(data, LABOR_ENC);
     const [result] = await db.execute(
       `INSERT INTO labor_entries (admission_id, contractions, cervix_cm, fetal_heart_rate, membranes, notes, recorded_by,
-                                  contraction_freq, contraction_secs, station, occurred_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                  contraction_freq, contraction_secs, station, occurred_at,
+                                  bp_systolic, bp_diastolic, pulse, resp_rate, temperature, spo2)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [admissionId, clean(d.contractions), clean(d.cervix_cm), clean(d.fetal_heart_rate), clean(d.membranes), clean(d.notes), userId ?? null,
-       clean(d.contraction_freq), clean(d.contraction_secs), clean(d.station), clean(d.occurred_at)]
+       clean(d.contraction_freq), clean(d.contraction_secs), clean(d.station), clean(d.occurred_at),
+       clean(d.bp_systolic), clean(d.bp_diastolic), clean(d.pulse), clean(d.resp_rate), clean(d.temperature), clean(d.spo2)]
     );
     return result.insertId;
   }

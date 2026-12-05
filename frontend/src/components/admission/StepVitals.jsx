@@ -126,7 +126,8 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
         <div className="mb-5 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <Select label="Phase" labelLg="This reading is for" value={form.phase} onChange={set('phase')}>
-              {Object.entries(PHASES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {/* Labor-phase readings live on the labor check now; 'labor' stays in PHASES for old rows. */}
+              {Object.entries(PHASES).filter(([v]) => v !== 'labor').map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
             <Input label="BP top" labelLg="BP top (systolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_systolic} onChange={set('bp_systolic')} />
             <Input label="BP bottom" labelLg="BP bottom (diastolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_diastolic} onChange={set('bp_diastolic')} />

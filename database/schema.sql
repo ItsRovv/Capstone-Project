@@ -505,6 +505,14 @@ ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS station VARCHAR(20);
 ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS contraction_freq INT;
 ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS contraction_secs INT;
 ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS occurred_at TIMESTAMPTZ;
+-- Maternal vitals recorded on the same labor check (partograph style: one
+-- entry covers both the mother's readings and the labor progress).
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS bp_systolic INT;
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS bp_diastolic INT;
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS pulse INT;
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS resp_rate INT;
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS temperature NUMERIC(4, 1);
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS spo2 INT;
 
 -- Delivery: problems checklist, mother-side fields, several attendants.
 ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS problems JSONB NOT NULL DEFAULT '[]';

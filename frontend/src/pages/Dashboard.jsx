@@ -358,6 +358,13 @@ export function Dashboard() {
                   {returnVisits.slice(0, 6).map((p) => {
                     const overdue = p.days_until != null && p.days_until < 0;
                     const dueToday = p.days_until === 0;
+                    // Traffic-light urgency: overdue/today red, within a week
+                    // amber, further out green. Returned patients stay green.
+                    const dueTone = p.returned_today ? 'text-emerald-600'
+                      : !p.due_date ? 'text-ink-500'
+                      : overdue || dueToday ? 'text-red-600'
+                      : p.days_until <= 7 ? 'text-amber-600'
+                      : 'text-emerald-600';
                     const typeLabel =
                       p.due_kind === 'postnatal' || p.latest_type === 'postnatal' ? 'Postnatal'
                       : p.due_kind === 'prenatal' || p.latest_type === 'prenatal' ? 'Prenatal'
@@ -374,7 +381,7 @@ export function Dashboard() {
                         <p className="text-xs text-ink-500 truncate mt-0.5">
                           {typeLabel}{p.trimester ? ` · ${p.trimester}${p.weeks != null && p.weeks !== '' ? ` ${p.weeks}wks` : ''}` : ''}
                         </p>
-                        <p className={`text-xs mt-1 font-medium ${p.returned_today ? 'text-emerald-600' : overdue ? 'text-red-600' : 'text-primary-700'}`}>
+                        <p className={`text-xs mt-1 font-medium ${dueTone}`}>
                           {p.returned_today
                             ? 'Returned today'
                             : p.due_date

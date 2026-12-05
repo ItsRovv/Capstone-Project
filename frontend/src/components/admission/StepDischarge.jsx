@@ -116,7 +116,7 @@ function PreDischargeChecklist({ admission, definition, value, hasDelivery, canE
               <span>{i.label}</span>
             </label>
             {i.code === 'danger_signs_checked' && (
-              <div className="ml-6 mt-2 space-y-1.5">
+              <div className="mt-2 space-y-1.5">
                 <p className="text-xs font-medium text-ink-600">{items.danger_signs_checked ? 'Tick any danger sign that is present:' : 'Tick "Observed for danger signs" first, then mark any sign you found.'}</p>
                 <div className={`space-y-1.5 ${items.danger_signs_checked ? '' : 'opacity-50 pointer-events-none'}`} aria-disabled={!items.danger_signs_checked}>
                   {(definition?.dangerSigns || []).map((d) => (

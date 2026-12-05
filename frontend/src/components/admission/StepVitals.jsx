@@ -97,10 +97,6 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
   return (
     <Card>
       <h3 className="text-base sm:text-lg font-semibold text-ink-900">Vital signs</h3>
-      <p className="text-sm text-ink-500 mb-4">
-        Add a reading each time vitals are taken. The time and your name are added automatically. Colours follow the
-        maternity early warning chart: yellow means watch, red means act.
-      </p>
 
       {latest && (
         <div className={`rounded-lg border px-3.5 py-2.5 text-sm mb-4 ${level.box}`}>

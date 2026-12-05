@@ -141,7 +141,7 @@ export function formToPayload(form) {
   };
 }
 
-export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false }) {
+export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false, onBedChange, bedBusy = false }) {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const toggleFlag = (code) =>
     setForm((f) => ({
@@ -158,8 +158,8 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
         ward={ward}
         value={form.bed_number}
         currentAdmissionId={currentAdmissionId}
-        disabled={disabled}
-        onChange={(n) => setForm((f) => ({ ...f, bed_number: n }))}
+        disabled={disabled || bedBusy}
+        onChange={(n) => (onBedChange ? onBedChange(n) : setForm((f) => ({ ...f, bed_number: n })))}
       />
 
       <div className="grid sm:grid-cols-2 gap-3">

@@ -67,6 +67,7 @@ export function AdmissionDetail() {
   const [form, setForm] = useState(() => readFormDraft(formDraftKey) ?? emptyAdmissionForm);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState('');
+  const [movingBed, setMovingBed] = useState(false);
   const [refer, setRefer] = useState({ open: false, context: '' });
   const [patientEdit, setPatientEdit] = useState({ open: false, patient: null, submitting: false }); // full patient object while the edit modal is open
   const [patientEditSubmitting, setPatientEditSubmitting] = useState(false);
@@ -228,6 +229,26 @@ export function AdmissionDetail() {
     reloadWard();
     return res;
   };
+  // Picking a bed saves immediately — it is a one-field change, so there is
+  // no reason to wait for the whole Admit form's "Save changes".
+  const moveBed = async (n) => {
+    if (movingBed || Number(n) === Number(form.bed_number)) return;
+    const previous = form.bed_number;
+    setForm((f) => ({ ...f, bed_number: n }));
+    setMovingBed(true);
+    try {
+      await admissionService.update(id, { bed_number: n });
+      toast.success(`Moved to Bed ${n}`);
+      await load({ resetForms: false });
+      reloadWard();
+    } catch (err) {
+      setForm((f) => ({ ...f, bed_number: previous }));
+      toast.error(apiError(err, 'Could not move the bed'));
+      reloadWard();
+    } finally {
+      setMovingBed(false);
+    }
+  };
   const markInLabor = () => run('labor', () => admissionService.markInLabor(id), 'Marked as in labor');
   const saveDelivery = async () => {
     if (!draft.delivered_at) return toast.error('Please enter the date and time of birth.');
@@ -329,6 +350,8 @@ export function AdmissionDetail() {
                 form={form} setForm={setForm} byGroup={byGroup} disabled={!canAdmitEdit}
                 ward={detail.locked ? null : ward} currentAdmissionId={admission.id}
                 hideClinical={user?.role === 'clinical_staff'}
+                onBedChange={canAdmitEdit ? moveBed : undefined}
+                bedBusy={movingBed}
               />
               {canAdmitEdit && (
                 <div className="mt-5 flex justify-end">

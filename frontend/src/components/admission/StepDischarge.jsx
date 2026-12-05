@@ -108,17 +108,17 @@ function PreDischargeChecklist({ admission, definition, value, hasDelivery, canE
         Reminder to the midwife: tick each box once it is done, within 24 hours and before discharge.
         {!hasDelivery && ' No delivery was recorded, so only the danger-sign check is needed.'}
       </p>
-      <fieldset disabled={!canEdit} className="grid sm:grid-cols-2 gap-2.5">
+      <fieldset disabled={!canEdit} className="space-y-2.5">
         {(definition?.items || []).filter((i) => hasDelivery || !i.requiresDelivery).map((i) => (
-          <div key={i.code} className={i.code === 'danger_signs_checked' ? 'sm:col-span-2' : ''}>
-            <label className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer h-full ${items[i.code] ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700'}`}>
+          <div key={i.code}>
+            <label className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${items[i.code] ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700'}`}>
               <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600" checked={Boolean(items[i.code])} onChange={() => toggleItem(i.code)} />
               <span>{i.label}</span>
             </label>
             {i.code === 'danger_signs_checked' && (
               <div className="ml-6 mt-2 space-y-1.5">
                 <p className="text-xs font-medium text-ink-600">{items.danger_signs_checked ? 'Tick any danger sign that is present:' : 'Tick "Observed for danger signs" first, then mark any sign you found.'}</p>
-                <div className={`grid sm:grid-cols-2 gap-1.5 ${items.danger_signs_checked ? '' : 'opacity-50 pointer-events-none'}`} aria-disabled={!items.danger_signs_checked}>
+                <div className={`space-y-1.5 ${items.danger_signs_checked ? '' : 'opacity-50 pointer-events-none'}`} aria-disabled={!items.danger_signs_checked}>
                   {(definition?.dangerSigns || []).map((d) => (
                     <label key={d.code} className={`flex items-start gap-2.5 rounded-lg border px-3 py-1.5 text-sm cursor-pointer ${signs.includes(d.code) ? 'border-red-300 bg-red-50 text-red-900' : 'border-ink-200 bg-white text-ink-700'}`}>
                       <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-ink-300 text-red-600" checked={signs.includes(d.code)} onChange={() => toggleSign(d.code)} />

@@ -197,12 +197,16 @@ function ReturningPatientsCard({ rows, month, onMonthChange, upcoming, queuedIds
         return (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || a.due_date.localeCompare(b.due_date);
       })
   }));
+  // A patient with a scheduled follow-up this month doesn't need a second,
+  // estimated "expected visit" row — the real appointment wins.
+  const scheduledIds = new Set(rows.map((r) => r.patient_id));
+  const unscheduled = upcoming.filter((p) => !scheduledIds.has(p.patient_id));
   return (
     <Card>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-3">
         <div>
           <h3 className="text-base sm:text-lg font-semibold text-ink-900">Returning patients</h3>
-          <p className="text-sm text-ink-500">Follow-up schedule and next expected visits.</p>
+          <p className="text-sm text-ink-500">Scheduled follow-ups and returnees with no visit booked.</p>
         </div>
         <input
           type="month"
@@ -241,12 +245,12 @@ function ReturningPatientsCard({ rows, month, onMonthChange, upcoming, queuedIds
         ))
       )}
 
-      {upcoming.length > 0 && (
+      {unscheduled.length > 0 && (
         <>
           <div className="border-t border-ink-100 my-3" />
-          <p className="text-xs font-bold text-ink-500 uppercase tracking-wider mb-1.5">Next expected visits</p>
+          <p className="text-xs font-bold text-ink-500 uppercase tracking-wider mb-1.5">Unscheduled returnees</p>
           <div className="space-y-1.5">
-            {upcoming.map((p) => (
+            {unscheduled.map((p) => (
               <UpcomingMiniRow
                 key={p.patient_id}
                 p={p}
@@ -288,7 +292,9 @@ export function DoctorConsultations() {
   const [editing, setEditing] = useState(null);
   const [activeAdmission, setActiveAdmission] = useState(null);
   const [followUpRows, setFollowUpRows] = useState([]);
-  const [followUpMonth, setFollowUpMonth] = useDraftState('doctor:followup-month', (() => {
+  // Plain state, not a persisted draft — the roster always opens on the
+  // current month; the picker is for browsing history.
+  const [followUpMonth, setFollowUpMonth] = useState((() => {
     const n = new Date();
     return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
   })());

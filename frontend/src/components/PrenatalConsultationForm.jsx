@@ -5,6 +5,7 @@ import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { pregnancyService } from '../services/pregnancyService';
+import { consultationService } from '../services/consultationService';
 import { DeliveryLocationField } from './ConsultationForm';
 
 const BLOOD_TYPES = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
@@ -98,6 +99,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
 
   const draftBase = initial?.id ? null : `consult:prenatal:${patientId || 'new'}`;
   const [pregnancy, setPregnancy] = useState(null);
+  const [lastVisit, setLastVisit] = useState(null);
   const [loadingPreg, setLoadingPreg] = useState(true);
   const [baseline, setBaseline, baselineDraft] = useDraftState(draftBase && `${draftBase}:baseline`, blankBaseline);
   const [historyRows, setHistoryRows, historyDraft] = useDraftState(draftBase && `${draftBase}:history`, []);
@@ -171,20 +173,41 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
       setLoadingPreg(false);
       return;
     }
-    pregnancyService
-      .listForPatient(patientId)
-      .then((rows) => {
-        if (!cancelled) setPregnancy(rows?.[0] || null);
-      })
-      .catch(() => {
-        if (!cancelled) setPregnancy(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingPreg(false);
-      });
+    Promise.all([
+      pregnancyService.listForPatient(patientId).catch(() => []),
+      consultationService.listForPatient(patientId).catch(() => [])
+    ]).then(([pregnancies, consultations]) => {
+      if (cancelled) return;
+      setPregnancy(pregnancies?.[0] || null);
+      // Latest earlier prenatal visit — its readings prefill this visit's vitals
+      // (standard prenatal-chart carryforward) and show as a reference strip.
+      const prior = (consultations || [])
+        .filter((c) => c.consultation_type === 'prenatal' && c.id !== initial?.id && c.prenatal_data)
+        .sort((a, b) => new Date(b.visit_date) - new Date(a.visit_date))[0];
+      if (prior?.prenatal_data) {
+        const d = prior.prenatal_data;
+        setLastVisit({ date: prior.visit_date || d.visit_date, data: d });
+        // Only on a fresh form (not when editing a saved consult): carry the
+        // routine vitals forward, leave labs/danger signs/remarks blank —
+        // those are assessed fresh each visit.
+        if (!initial?.id) {
+          const carry = ['bp', 'temperature', 'pulse_rate', 'spo2', 'weight_kg', 'fundic_height_cm', 'fetal_heart_tone', 'fetal_position'];
+          setVisit((v) => {
+            const next = { ...v };
+            for (const k of carry) {
+              if ((next[k] === undefined || next[k] === null || next[k] === '') && d[k] !== undefined && d[k] !== null && d[k] !== '') next[k] = d[k];
+            }
+            return next;
+          });
+        }
+      }
+    }).finally(() => {
+      if (!cancelled) setLoadingPreg(false);
+    });
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patientId]);
 
   // Auto-compute EDD from baseline LMP.
@@ -301,8 +324,8 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
       {showBaseline && (
         <div className="rounded-lg border border-primary-200 bg-primary-50/40 p-4 space-y-4">
           <div>
-            <p className="text-sm font-semibold text-primary-800">First Prenatal Visit — Baseline Data</p>
-            <p className="text-xs text-primary-600">Fill this in once for this pregnancy. It creates the pregnancy record.</p>
+            <p className="text-xs font-bold text-primary-700 uppercase tracking-wider">First Prenatal Visit — Baseline Data</p>
+            <p className="text-xs text-primary-600 mt-0.5">Fill this in once for this pregnancy. It creates the pregnancy record.</p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <Input type="date" label="Last Menstrual Period (1st day)" value={baseline.lmp} onChange={updateBaseline('lmp')} />
@@ -393,6 +416,20 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
       {/* Today's visit */}
       <div className="rounded-lg border border-ink-200 p-4 space-y-4">
         <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Today's Visit</p>
+
+        {lastVisit && (
+          <div className="rounded-lg bg-ink-50 border border-ink-200 px-3 py-2 text-xs text-ink-600">
+            <span className="font-semibold text-ink-700">Last visit {lastVisit.date ? `(${new Date(lastVisit.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })})` : ''}:</span>{' '}
+            {[
+              lastVisit.data.bp && `BP ${lastVisit.data.bp}`,
+              lastVisit.data.weight_kg && `Wt ${lastVisit.data.weight_kg}kg`,
+              lastVisit.data.fundic_height_cm && `FH ${lastVisit.data.fundic_height_cm}cm`,
+              lastVisit.data.fetal_heart_tone && `FHT ${lastVisit.data.fetal_heart_tone}`,
+              lastVisit.data.next_visit && `next was ${lastVisit.data.next_visit}`
+            ].filter(Boolean).join(' · ') || 'no readings recorded'}
+            {!initial?.id && ' — vitals below were carried forward; update anything that changed.'}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Input type="date" label="Date of Visit" value={visit.visit_date} onChange={updateVisit('visit_date')} />
@@ -496,12 +533,12 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           <Input type="date" label="Next Visit" value={visit.next_visit} onChange={updateVisit('next_visit')} />
           <Input label="Name of Health Service Provider" value={visit.provider_name} onChange={updateVisit('provider_name')} />
         </div>
-
-        <DeliveryLocationField
-          value={visit.delivery_location}
-          onChange={(value) => setVisit((v) => ({ ...v, delivery_location: value }))}
-        />
       </div>
+
+      <DeliveryLocationField
+        value={visit.delivery_location}
+        onChange={(value) => setVisit((v) => ({ ...v, delivery_location: value }))}
+      />
 
       <div className="flex justify-end gap-2 pt-2 border-t border-ink-100">
         {onCancel && (

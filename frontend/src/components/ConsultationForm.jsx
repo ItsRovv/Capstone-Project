@@ -57,7 +57,8 @@ export function DeliveryLocationField({ value, onChange }) {
   }
 
   return (
-    <div className="rounded-lg border border-ink-200 p-3 space-y-3">
+    <div className="rounded-lg border border-ink-200 p-4 space-y-3">
+      <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Delivery location</p>
       <Select label="Planned delivery location" value={selectValue} onChange={handleSelect}>
         <option value="">Not specified</option>
         <option value="JLMC">JLMC</option>
@@ -215,14 +216,35 @@ export function ConsultationForm({
         </div>
       )}
 
-      <Input
-        label="Chief complaint"
-        value={structured.chiefComplaint}
-        onChange={update('chiefComplaint')}
-        placeholder="e.g. First prenatal visit, headache, fever"
-      />
+      {/* Visit details */}
+      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Visit details</p>
+        <Input
+          label="Chief complaint"
+          value={structured.chiefComplaint}
+          onChange={update('chiefComplaint')}
+          placeholder="e.g. First prenatal visit, headache, fever"
+        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <Input
+            label="Diagnosis"
+            value={structured.diagnosis}
+            onChange={update('diagnosis')}
+            placeholder="Final diagnosis or clinical impression"
+          />
+          <Input
+            type="date"
+            label="Follow-up check-up date"
+            value={structured.followUp}
+            onChange={update('followUp')}
+            placeholder="Select follow-up date"
+          />
+        </div>
+      </div>
 
       {/* S.O.A.P. Notes — 2x2 grid for landscape */}
+      <div>
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider mb-3">SOAP notes</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div className="rounded-lg border border-ink-200 p-3">
           <label className="block text-xs font-bold text-sky-700 uppercase tracking-wide mb-1.5">S — Subjective</label>
@@ -297,6 +319,7 @@ export function ConsultationForm({
           />
         </div>
       </div>
+      </div>
 
       {/* Delivery location */}
       <DeliveryLocationField
@@ -304,24 +327,9 @@ export function ConsultationForm({
         onChange={(value) => setStructured((s) => ({ ...s, deliveryLocation: value }))}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <Input
-          label="Diagnosis"
-          value={structured.diagnosis}
-          onChange={update('diagnosis')}
-          placeholder="Final diagnosis or clinical impression"
-        />
-        <Input
-          type="date"
-          label="Follow-up check-up date"
-          value={structured.followUp}
-          onChange={update('followUp')}
-          placeholder="Select follow-up date"
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <label className="block text-sm font-medium text-ink-700">Prescription</label>
+      {/* Prescription */}
+      <div className="rounded-lg border border-ink-200 p-4 space-y-3">
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Prescription</p>
         <AutoTextarea
           value={structured.prescription}
           onChange={update('prescription')}

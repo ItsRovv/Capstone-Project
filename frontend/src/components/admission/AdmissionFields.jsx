@@ -144,6 +144,14 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
     }));
   const flags = byGroup.risk_flag || [];
   const [staff, setStaff] = useState([]);
+  const [signsOpen, setSignsOpen] = useState(false);
+  // Open when the midwife ticks "yes" or when saved flags already exist.
+  const signsChecked = signsOpen || form.risk_flags.length > 0;
+  const toggleSigns = (e) => {
+    const on = e.target.checked;
+    setSignsOpen(on);
+    if (!on) setForm((f) => ({ ...f, risk_flags: [] }));
+  };
   useEffect(() => { admissionService.staff().then(setStaff).catch(() => setStaff([])); }, []);
 
   return (
@@ -276,11 +284,19 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
 
       {!hideClinical && flags.length > 0 && (
         <div className="space-y-3">
-          <div>
-            <p className="text-sm font-medium text-ink-700">Any warning signs?</p>
-            <p className="text-xs text-ink-500">If any box is checked, think about sending the patient to a hospital.</p>
-          </div>
-          {[['history', 'From her history'], ['today', 'Found today']].map(([group, title]) => {
+          <label className="flex items-start gap-2.5 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-700 cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+              checked={signsChecked}
+              onChange={toggleSigns}
+            />
+            <span>
+              <span className="font-medium">Any warning signs?</span>
+              <span className="block text-xs text-ink-500">If yes, tick the signs below — if any box is checked, think about sending the patient to a hospital.</span>
+            </span>
+          </label>
+          {signsChecked && [['history', 'From her history'], ['today', 'Found today']].map(([group, title]) => {
             const list = flags.filter((f) => (f.group || 'today') === group);
             if (!list.length) return null;
             return (

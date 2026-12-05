@@ -246,10 +246,10 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
             </div>
           )}
 
-          {/* Part II — today's visit */}
+          {/* Today's visit — same section-card pattern as the other consult forms */}
           <div className="rounded-lg border border-ink-200 p-4 space-y-4">
             <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">
-              Today's Visit — Postnatal Care No. {visitNo}
+              Visit details — Postnatal Care No. {visitNo}
             </p>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -258,17 +258,20 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
               <Input type="number" label="Temperature (°C)" value={visit.temperature} onChange={updateVisit('temperature')} step="0.1" min="30" max="45" />
               <Input type="number" label="Weight (kg)" value={visit.weight_kg} onChange={updateVisit('weight_kg')} min="0" step="0.1" />
             </div>
+          </div>
 
+          <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+            <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Findings</p>
             <Textarea
               label="General Survey / Pertinent Findings"
               value={visit.general_survey}
               onChange={updateVisit('general_survey')}
               placeholder="Physical examination findings per system"
             />
+          </div>
 
-            {/* Services provided */}
-            <div>
-              <p className="text-xs font-bold text-ink-700 uppercase tracking-wider mb-2">Services Provided</p>
+          <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+            <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Services provided</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {SUPPLEMENT_SERVICES.map(({ key, label }) => (
                   <div key={key} className="flex items-center gap-2">
@@ -304,9 +307,10 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
                   </label>
                 ))}
               </div>
-            </div>
+          </div>
 
-            {/* Referred */}
+          <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+            <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Referral &amp; provider</p>
             <div className="flex items-start gap-3">
               <label className="flex items-center gap-2 text-sm text-ink-700 cursor-pointer">
                 <input

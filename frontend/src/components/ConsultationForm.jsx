@@ -57,7 +57,7 @@ export function DeliveryLocationField({ value, onChange }) {
   }
 
   return (
-    <div className="rounded-lg border border-ink-200 p-4 space-y-3">
+    <div className="rounded-lg border border-ink-200 p-4 space-y-4">
       <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Delivery location</p>
       <Select label="Planned delivery location" value={selectValue} onChange={handleSelect}>
         <option value="">Not specified</option>
@@ -243,10 +243,10 @@ export function ConsultationForm({
       </div>
 
       {/* S.O.A.P. Notes — 2x2 grid for landscape */}
-      <div>
-        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider mb-3">SOAP notes</p>
+      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">SOAP notes</p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div className="rounded-lg border border-ink-200 p-3">
+        <div>
           <label className="block text-xs font-bold text-sky-700 uppercase tracking-wide mb-1.5">S — Subjective</label>
           <AutoTextarea
             value={structured.subjective}
@@ -255,7 +255,7 @@ export function ConsultationForm({
             className="focus:border-sky-400 focus:ring-sky-200"
           />
         </div>
-        <div className="rounded-lg border border-ink-200 p-3">
+        <div>
           <label className="block text-xs font-bold text-emerald-700 uppercase tracking-wide mb-1.5">O — Objective</label>
           <AutoTextarea
             value={structured.objective}
@@ -264,7 +264,7 @@ export function ConsultationForm({
             className="focus:border-emerald-400 focus:ring-emerald-200"
           />
         </div>
-        <div className="rounded-lg border border-ink-200 p-3">
+        <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="block text-xs font-bold text-amber-700 uppercase tracking-wide">A — Assessment</label>
             <button
@@ -291,7 +291,7 @@ export function ConsultationForm({
             className="focus:border-amber-400 focus:ring-amber-200"
           />
         </div>
-        <div className="rounded-lg border border-ink-200 p-3">
+        <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="block text-xs font-bold text-primary-700 uppercase tracking-wide">P — Plan</label>
             <button
@@ -328,7 +328,7 @@ export function ConsultationForm({
       />
 
       {/* Prescription */}
-      <div className="rounded-lg border border-ink-200 p-4 space-y-3">
+      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
         <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Prescription</p>
         <AutoTextarea
           value={structured.prescription}

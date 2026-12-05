@@ -413,9 +413,9 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         </div>
       )}
 
-      {/* Today's visit */}
+      {/* Visit details */}
       <div className="rounded-lg border border-ink-200 p-4 space-y-4">
-        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Today's Visit</p>
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Visit details</p>
 
         {lastVisit && (
           <div className="rounded-lg bg-ink-50 border border-ink-200 px-3 py-2 text-xs text-ink-600">
@@ -448,7 +448,11 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
             → This visit goes to the <strong>{trackingTarget.monthYear}</strong> tracking form · <strong>{trackingTarget.label}</strong> column
           </p>
         )}
+      </div>
 
+      {/* Vitals & exam */}
+      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Vitals &amp; exam</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <Input label="Blood Pressure" value={visit.bp} onChange={updateVisit('bp')} placeholder="e.g. 110/70" />
           <Input type="number" label="Temperature (°C)" value={visit.temperature} onChange={updateVisit('temperature')} step="0.1" min="30" max="45" />
@@ -457,7 +461,6 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           <Input type="number" label="Weight (kg)" value={visit.weight_kg} onChange={updateVisit('weight_kg')} min="0" step="0.1" />
           <Input type="number" label="Fundic Height (cm)" value={visit.fundic_height_cm} onChange={updateVisit('fundic_height_cm')} min="0" step="0.1" />
         </div>
-
         <div className="grid grid-cols-2 gap-3">
           <Input type="number" label="Fetal Heart Tone (bpm)" value={visit.fetal_heart_tone} onChange={updateVisit('fetal_heart_tone')} min="0" />
           <Select label="Fetal Position (C,B,O,T)" value={visit.fetal_position} onChange={updateVisit('fetal_position')}>
@@ -467,18 +470,21 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
             ))}
           </Select>
         </div>
+      </div>
 
-        {/* Laboratory tests */}
-        <div>
-          <p className="text-xs font-bold text-ink-700 uppercase tracking-wider mb-2">Laboratory Tests Done</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Input label="Hemoglobin Count" value={visit.lab_hemoglobin} onChange={updateVisit('lab_hemoglobin')} placeholder="e.g. 120 g/L" />
-            <Input label="Urinalysis" value={visit.lab_urinalysis} onChange={updateVisit('lab_urinalysis')} placeholder="Result / remarks" />
-            <Input label="STIs (Syphilis, HIV, Hepatitis B)" value={visit.lab_stis} onChange={updateVisit('lab_stis')} placeholder="Result / remarks" />
-          </div>
+      {/* Laboratory tests */}
+      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Laboratory tests done</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Input label="Hemoglobin Count" value={visit.lab_hemoglobin} onChange={updateVisit('lab_hemoglobin')} placeholder="e.g. 120 g/L" />
+          <Input label="Urinalysis" value={visit.lab_urinalysis} onChange={updateVisit('lab_urinalysis')} placeholder="Result / remarks" />
+          <Input label="STIs (Syphilis, HIV, Hepatitis B)" value={visit.lab_stis} onChange={updateVisit('lab_stis')} placeholder="Result / remarks" />
         </div>
+      </div>
 
-        {/* Danger signs */}
+      {/* Danger signs */}
+      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Danger signs</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <Select label="Swelling of face and hands" value={visit.swelling_face_hands} onChange={updateVisit('swelling_face_hands')}>
             <option value="">Not assessed</option>
@@ -496,8 +502,11 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
             <option value="N">No</option>
           </Select>
         </div>
+      </div>
 
-        {/* Counseling */}
+      {/* Counseling & plan */}
+      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Counseling &amp; plan</p>
         <div>
           <p className="text-xs font-bold text-ink-700 uppercase tracking-wider mb-2">Pinag-usapan / Serbisyong Ibinigay</p>
           <div className="space-y-1.5">

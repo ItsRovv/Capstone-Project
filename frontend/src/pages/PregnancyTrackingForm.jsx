@@ -87,9 +87,6 @@ export function PregnancyTrackingForm() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-ink-900">Visit schedule</h2>
-              <p className="text-sm text-ink-500">
-                Next visit comes from each patient's prenatal check-up. Overdue and due-today visits are listed first.
-              </p>
             </div>
             <div className="flex items-center gap-2">
               {FILTERS.map((f) => (

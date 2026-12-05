@@ -560,12 +560,12 @@ export function ConsultationTransactions() {
         open={breakdown !== null}
         onClose={() => setBreakdown(null)}
         title={breakdownMeta?.title || 'Breakdown'}
-        size="md"
+        size="full"
       >
         {breakdownMeta && (
-          <div className="space-y-3">
-            <p className="text-sm text-ink-500">{breakdownMeta.hint}</p>
-            <div className="rounded-lg border border-ink-200 divide-y divide-ink-100 max-h-96 overflow-y-auto">
+          <div className="flex flex-col gap-3 h-full">
+            <p className="text-sm text-ink-500 flex-shrink-0">{breakdownMeta.hint}</p>
+            <div className="rounded-lg border border-ink-200 divide-y divide-ink-100 flex-1 min-h-0 overflow-y-auto">
               {breakdownRows.length === 0 ? (
                 <p className="text-sm text-ink-400 text-center py-4">Nothing here yet.</p>
               ) : breakdownRows.map((r) => (
@@ -585,7 +585,7 @@ export function ConsultationTransactions() {
                 </Link>
               ))}
             </div>
-            <div className="flex items-center justify-between border-t border-ink-200 pt-2">
+            <div className="flex items-center justify-between border-t border-ink-200 pt-2 flex-shrink-0">
               <span className="text-xs font-bold text-ink-500 uppercase tracking-wider">Total</span>
               <span className="text-sm font-bold text-ink-900">{formatCurrency(breakdownMeta.total)}</span>
             </div>

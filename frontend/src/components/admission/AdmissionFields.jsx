@@ -252,9 +252,9 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
             <summary className="cursor-pointer text-sm font-medium text-ink-700">Check-up on arrival</summary>
             <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
               <Input label="Blood pressure" placeholder="e.g. 110/70" value={form.bp} onChange={set('bp')} />
-              <Input label="Pulse" placeholder="bpm" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
-              <Input label="Breathing" placeholder="per min" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
-              <Input label="Temperature" placeholder="°C" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
+              <Input label="Pulse" labelLg="Pulse (per min)" placeholder="bpm" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
+              <Input label="Breathing" labelLg="Breathing (per min)" placeholder="per min" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
+              <Input label="Temperature" labelLg="Temperature (°C)" placeholder="°C" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
             </div>
           </details>
 

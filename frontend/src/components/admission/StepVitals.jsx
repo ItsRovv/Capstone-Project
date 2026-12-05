@@ -125,17 +125,20 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
       {canEdit && (
         <div className="mb-5 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Select label="Phase" value={form.phase} onChange={set('phase')}>
+            <Select label="Phase" labelLg="This reading is for" value={form.phase} onChange={set('phase')}>
               {Object.entries(PHASES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
-            <Input label="BP top" inputMode="numeric" placeholder="mmHg" value={form.bp_systolic} onChange={set('bp_systolic')} />
-            <Input label="BP bottom" inputMode="numeric" placeholder="mmHg" value={form.bp_diastolic} onChange={set('bp_diastolic')} />
-            <Input label="Pulse" inputMode="numeric" placeholder="bpm" value={form.pulse} onChange={set('pulse')} />
-            <Input label="Breathing" inputMode="numeric" placeholder="per min" value={form.resp_rate} onChange={set('resp_rate')} />
-            <Input label="Temperature" inputMode="decimal" placeholder="°C" value={form.temperature} onChange={set('temperature')} />
-            <Input label="SpO2" inputMode="numeric" placeholder="%" value={form.spo2} onChange={set('spo2')} />
+            <Input label="BP top" labelLg="BP top (systolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_systolic} onChange={set('bp_systolic')} />
+            <Input label="BP bottom" labelLg="BP bottom (diastolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_diastolic} onChange={set('bp_diastolic')} />
+            <Input label="Pulse" labelLg="Pulse (per min)" inputMode="numeric" placeholder="bpm" value={form.pulse} onChange={set('pulse')} />
+            <Input label="Breathing" labelLg="Breathing (per min)" inputMode="numeric" placeholder="per min" value={form.resp_rate} onChange={set('resp_rate')} />
+            <Input label="Temperature" labelLg="Temperature (°C)" inputMode="decimal" placeholder="°C" value={form.temperature} onChange={set('temperature')} />
+            <Input label="SpO2" labelLg="Oxygen (SpO2 %)" inputMode="numeric" placeholder="%" value={form.spo2} onChange={set('spo2')} />
             <div className="space-y-1.5">
-              <p className="text-sm font-medium text-ink-700">Baby's heartbeat</p>
+              <p className="text-sm font-medium text-ink-700">
+                <span className="hidden lg:inline">Baby's heartbeat (labor)</span>
+                <span className="lg:hidden">Baby's heartbeat</span>
+              </p>
               <div className="input-base bg-ink-50 text-ink-600 flex items-center">
                 {babyBeat ? `${babyBeat.fetal_heart_rate} bpm` : 'Not recorded'}
               </div>

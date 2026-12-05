@@ -148,9 +148,6 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
           <h3 className="text-base sm:text-lg font-semibold text-ink-900">Labor chart</h3>
-          <p className="text-sm text-ink-500">
-            Add an entry each time labor is checked. The time and your name are added automatically.
-          </p>
         </div>
         {canEdit && admission.status === 'admitted' && (
           <Button variant="secondary" size="sm" onClick={onMarkInLabor} loading={markingLabor}>
@@ -162,21 +159,22 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
       {canEdit && (
         <div className="mb-5 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Input label="Contractions" inputMode="numeric" placeholder="per 10 min, e.g. 3" value={form.contraction_freq} onChange={set('contraction_freq')} />
-            <Input label="Duration" inputMode="numeric" placeholder="sec, e.g. 40" value={form.contraction_secs} onChange={set('contraction_secs')} />
-            <Input label="Cervix" inputMode="numeric" placeholder="cm, 0–10" value={form.cervix_cm} onChange={set('cervix_cm')} />
-            <Select label="Station" value={form.station} onChange={set('station')}>
+            <Input label="Contractions" labelLg="Contractions per 10 min" inputMode="numeric" placeholder="e.g. 3" value={form.contraction_freq} onChange={set('contraction_freq')} />
+            <Input label="Duration" labelLg="Each lasting (seconds)" inputMode="numeric" placeholder="e.g. 40" value={form.contraction_secs} onChange={set('contraction_secs')} />
+            <Input label="Cervix" labelLg="Cervix opening (0 to 10 cm)" inputMode="numeric" placeholder="cm, 0–10" value={form.cervix_cm} onChange={set('cervix_cm')} />
+            <Select label="Station" labelLg="Baby's head station" value={form.station} onChange={set('station')}>
               <option value="">Not recorded</option>
               {STATIONS.map((st) => <option key={st} value={st}>{st}</option>)}
             </Select>
-            <Input label="Baby heartbeat" inputMode="numeric" placeholder="bpm" value={form.fetal_heart_rate} onChange={set('fetal_heart_rate')} />
+            <Input label="Baby heartbeat" labelLg="Baby's heartbeat (per min)" inputMode="numeric" placeholder="bpm" value={form.fetal_heart_rate} onChange={set('fetal_heart_rate')} />
             <Select label="Water bag" value={form.membranes} onChange={set('membranes')}>
               <option value="">Not checked</option>
               {['intact', 'ruptured_clear', 'ruptured_meconium', 'ruptured_bloody', 'unknown'].map((m) => <option key={m} value={m}>{MEMBRANES[m]}</option>)}
             </Select>
-            <Input label="Pattern" placeholder="e.g. every 4 min, strong" value={form.contractions} onChange={set('contractions')} />
+            <Input label="Pattern" labelLg="Contractions, in words (optional)" placeholder="e.g. every 4 min, strong" value={form.contractions} onChange={set('contractions')} />
             <Input
               label="When"
+              labelLg="When it happened"
               type="datetime-local"
               hint="Empty = now. Change for a late entry."
               value={form.occurred_at}

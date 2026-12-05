@@ -1,10 +1,22 @@
-export function Input({ label, error, hint, className = '', id, ...rest }) {
+// labelLg shows a fuller label on lg+ screens while `label` stays short for
+// narrow ones — keeps dense form grids readable at every width.
+function LabelText({ label, labelLg }) {
+  if (!labelLg) return label;
+  return (
+    <>
+      <span className="hidden lg:inline">{labelLg}</span>
+      <span className="lg:hidden">{label}</span>
+    </>
+  );
+}
+
+export function Input({ label, labelLg, error, hint, className = '', id, ...rest }) {
   const inputId = id || `in-${label?.replace(/\s+/g, '-').toLowerCase()}`;
   return (
     <div className="space-y-1.5">
       {label && (
         <label htmlFor={inputId} className="block text-sm font-medium text-ink-700">
-          {label}
+          <LabelText label={label} labelLg={labelLg} />
         </label>
       )}
       <input
@@ -18,13 +30,13 @@ export function Input({ label, error, hint, className = '', id, ...rest }) {
   );
 }
 
-export function Textarea({ label, error, hint, className = '', id, rows = 4, ...rest }) {
+export function Textarea({ label, labelLg, error, hint, className = '', id, rows = 4, ...rest }) {
   const inputId = id || `ta-${label?.replace(/\s+/g, '-').toLowerCase()}`;
   return (
     <div className="space-y-1.5">
       {label && (
         <label htmlFor={inputId} className="block text-sm font-medium text-ink-700">
-          {label}
+          <LabelText label={label} labelLg={labelLg} />
         </label>
       )}
       <textarea
@@ -39,13 +51,13 @@ export function Textarea({ label, error, hint, className = '', id, rows = 4, ...
   );
 }
 
-export function Select({ label, error, hint, children, className = '', id, ...rest }) {
+export function Select({ label, labelLg, error, hint, children, className = '', id, ...rest }) {
   const inputId = id || `sel-${label?.replace(/\s+/g, '-').toLowerCase()}`;
   return (
     <div className="space-y-1.5">
       {label && (
         <label htmlFor={inputId} className="block text-sm font-medium text-ink-700">
-          {label}
+          <LabelText label={label} labelLg={labelLg} />
         </label>
       )}
       <select

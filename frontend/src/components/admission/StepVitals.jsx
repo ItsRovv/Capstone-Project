@@ -129,22 +129,24 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
       {canEdit && (
         <div className="mb-5 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Select label="This reading is for" value={form.phase} onChange={set('phase')}>
+            <Select label="Phase" value={form.phase} onChange={set('phase')}>
               {Object.entries(PHASES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
-            <Input label="BP top (systolic)" inputMode="numeric" placeholder="e.g. 110" value={form.bp_systolic} onChange={set('bp_systolic')} />
-            <Input label="BP bottom (diastolic)" inputMode="numeric" placeholder="e.g. 70" value={form.bp_diastolic} onChange={set('bp_diastolic')} />
-            <Input label="Pulse (per min)" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
-            <Input label="Breathing (per min)" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
-            <Input label="Temperature (°C)" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
-            <Input label="Oxygen (SpO2 %)" inputMode="numeric" value={form.spo2} onChange={set('spo2')} />
-            <div className="rounded-lg border border-ink-200 bg-ink-50 px-3 py-2 text-sm">
-              <p className="text-xs text-ink-500">Baby's heartbeat (from the Labor chart)</p>
-              <p className="font-semibold text-ink-900">{babyBeat ? `${babyBeat.fetal_heart_rate} per min` : 'Not recorded'}</p>
+            <Input label="BP top" inputMode="numeric" placeholder="mmHg" value={form.bp_systolic} onChange={set('bp_systolic')} />
+            <Input label="BP bottom" inputMode="numeric" placeholder="mmHg" value={form.bp_diastolic} onChange={set('bp_diastolic')} />
+            <Input label="Pulse" inputMode="numeric" placeholder="bpm" value={form.pulse} onChange={set('pulse')} />
+            <Input label="Breathing" inputMode="numeric" placeholder="per min" value={form.resp_rate} onChange={set('resp_rate')} />
+            <Input label="Temperature" inputMode="decimal" placeholder="°C" value={form.temperature} onChange={set('temperature')} />
+            <Input label="SpO2" inputMode="numeric" placeholder="%" value={form.spo2} onChange={set('spo2')} />
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-ink-700">Baby's heartbeat</p>
+              <div className="input-base bg-ink-50 text-ink-600 flex items-center">
+                {babyBeat ? `${babyBeat.fetal_heart_rate} bpm` : 'Not recorded'}
+              </div>
             </div>
           </div>
           {form.phase === 'postpartum' && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Select label="Vaginal bleeding" value={form.bleeding} onChange={set('bleeding')}>
                 <option value="">Not recorded</option>
                 {Object.entries(BLEEDING).map(([v, l]) => <option key={v} value={v}>{l}</option>)}

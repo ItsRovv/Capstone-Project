@@ -3,6 +3,20 @@ const db = require('../config/db');
 const CLAIM_STATUSES = ['not_submitted', 'submitted', 'returned', 'paid', 'denied'];
 const DOCUMENT_KEYS = ['pin', 'consent_form', 'philhealth_id', 'partograph', 'claim_forms'];
 
+// Every stay's statement-of-account transactions roll up into the claim so the
+// encoder sees what was actually billed — OOP collected from the patient and
+// the PhilHealth receivable — without opening the Transactions module.
+const TX_JOIN = `LEFT JOIN (
+  SELECT admission_id,
+         SUM(total_amount) AS billed_oop,
+         SUM(philhealth_total) AS billed_philhealth,
+         SUM(total_amount + philhealth_total) AS billed_total,
+         MAX(transaction_date) AS last_transaction_at
+  FROM consultation_transactions
+  WHERE admission_id IS NOT NULL
+  GROUP BY admission_id
+) t ON t.admission_id = c.admission_id`;
+
 function parseJson(value, fallback) {
   if (value === null || value === undefined) return fallback;
   if (typeof value === 'string') {
@@ -33,10 +47,12 @@ class PhilhealthClaim {
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const [rows] = await db.execute(
-      `SELECT c.*, a.status AS admission_status, a.medicare, u.name AS updated_by_name
+      `SELECT c.*, a.status AS admission_status, a.medicare, u.name AS updated_by_name,
+              t.billed_oop, t.billed_philhealth, t.billed_total, t.last_transaction_at
        FROM philhealth_claims c
        JOIN admissions a ON a.id = c.admission_id
        LEFT JOIN users u ON u.id = c.updated_by
+       ${TX_JOIN}
        ${where}
        ORDER BY c.discharged_at ASC NULLS LAST, c.id ASC`,
       values
@@ -47,11 +63,13 @@ class PhilhealthClaim {
   static async findById(id) {
     const [rows] = await db.execute(
       `SELECT c.*, a.status AS admission_status, a.medicare, u.name AS updated_by_name,
-              p.first_name AS patient_first, p.last_name AS patient_last
+              p.first_name AS patient_first, p.last_name AS patient_last,
+              t.billed_oop, t.billed_philhealth, t.billed_total, t.last_transaction_at
        FROM philhealth_claims c
        JOIN admissions a ON a.id = c.admission_id
        JOIN patients p ON p.id = c.patient_id
        LEFT JOIN users u ON u.id = c.updated_by
+       ${TX_JOIN}
        WHERE c.id = ?`,
       [id]
     );
@@ -110,6 +128,19 @@ class PhilhealthClaim {
     sets.push('updated_by = ?', 'updated_at = NOW()');
     values.push(userId || null, id);
     const [result] = await db.execute(`UPDATE philhealth_claims SET ${sets.join(', ')} WHERE id = ?`, values);
+    return result.affectedRows > 0;
+  }
+
+  // Keep an unsubmitted claim's expected amount in step with the statement of
+  // account. Once a claim is submitted the filed amount is frozen — the encoder
+  // may have encoded something different on purpose.
+  static async syncPackageAmount(admissionId, amount, userId) {
+    const [result] = await db.execute(
+      `UPDATE philhealth_claims
+       SET package_amount = ?, updated_by = ?, updated_at = NOW()
+       WHERE admission_id = ? AND status = 'not_submitted'`,
+      [amount, userId || null, admissionId]
+    );
     return result.affectedRows > 0;
   }
 

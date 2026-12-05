@@ -82,15 +82,16 @@ class ConsultationTransaction {
 
   // Update transaction by ID
   static async update(id, data) {
-    const { patient_id, consultation_id, transaction_date, packages, vitamins, recommendations, total_amount, philhealth_total } = encryptTransaction(data);
+    const { patient_id, consultation_id, admission_id, transaction_date, packages, vitamins, recommendations, total_amount, philhealth_total } = encryptTransaction(data);
     const query = `
       UPDATE consultation_transactions
-      SET patient_id = ?, consultation_id = ?, transaction_date = ?, packages = ?::jsonb, vitamins = ?::jsonb, recommendations = ?, total_amount = ?, philhealth_total = ?
+      SET patient_id = ?, consultation_id = ?, admission_id = ?, transaction_date = ?, packages = ?::jsonb, vitamins = ?::jsonb, recommendations = ?, total_amount = ?, philhealth_total = ?
       WHERE id = ?
     `;
     const values = [
       patient_id,
       consultation_id ?? null,
+      admission_id ?? null,
       transaction_date ?? null,
       JSON.stringify(packages ?? []),
       JSON.stringify(vitamins ?? []),

@@ -289,6 +289,8 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         <div className="grid sm:grid-cols-2 gap-4">
           <Row label="Sent to" value={referral?.facility} />
           <Row label="When" value={formatDateTime(referral?.referred_at)} />
+          <Row label="Left the clinic" value={formatDateTime(referral?.departed_at)} />
+          <Row label="Arrived at hospital" value={formatDateTime(referral?.arrived_at)} />
           <Row label="Reason" value={referral?.reason} />
           <Row label="How she was taken" value={referral?.transport} />
           <Row label="Notes" value={referral?.notes} />
@@ -336,6 +338,12 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
               detail={(detail.progress?.labor || 0) > 0 ? undefined : 'Needed for the PhilHealth claim — record them on the Labor step.'}
             />
           </ul>
+          {detail.transaction && (
+            <p className="mt-3 text-xs text-ink-600 rounded-lg bg-ink-50 border border-ink-200 px-3 py-2">
+              Statement of account sent to the cashier: patient pays <span className="font-semibold">{peso(detail.transaction.total_amount)}</span>
+              {' · '}PhilHealth share <span className="font-semibold">{peso(detail.transaction.philhealth_total)}</span>
+            </p>
+          )}
           <p className="mt-4 text-xs text-ink-500">
             Missing items do not block discharge — billing can complete them on the PhilHealth Claims page.
           </p>

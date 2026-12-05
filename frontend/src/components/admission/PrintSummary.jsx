@@ -133,6 +133,8 @@ export function PrintSummary({ detail, labelFor }) {
       {referral && (
         <Section title="Referral">
           <Line label="Sent to" value={referral.facility} />
+          <Line label="Left the clinic" value={formatDateTime(referral.departed_at || referral.referred_at)} />
+          <Line label="Arrived at hospital" value={referral.arrived_at ? formatDateTime(referral.arrived_at) : 'Still in transit'} />
           <Line label="Reason" value={referral.reason} />
           <Line label="Transport" value={referral.transport} />
         </Section>

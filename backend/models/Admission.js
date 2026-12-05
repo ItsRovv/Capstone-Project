@@ -388,13 +388,14 @@ class Admission {
     const d = enc(data, REFERRAL_ENC);
     return db.transaction(async (tx) => {
       const [result] = await tx.execute(
-        `INSERT INTO referrals (admission_id, facility, reason, referred_at, transport, notes, referred_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO referrals (admission_id, facility, reason, referred_at, departed_at, arrived_at, transport, notes, referred_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (admission_id) DO UPDATE SET
            facility = EXCLUDED.facility, reason = EXCLUDED.reason, referred_at = EXCLUDED.referred_at,
+           departed_at = EXCLUDED.departed_at, arrived_at = EXCLUDED.arrived_at,
            transport = EXCLUDED.transport, notes = EXCLUDED.notes, referred_by = EXCLUDED.referred_by,
            reversed_at = NULL, reversed_by = NULL, reverse_reason = NULL`,
-        [admissionId, d.facility, clean(d.reason), d.referred_at ?? new Date(), clean(d.transport), clean(d.notes), userId ?? null]
+        [admissionId, d.facility, clean(d.reason), d.referred_at ?? new Date(), d.departed_at ?? d.referred_at ?? new Date(), d.arrived_at ?? null, clean(d.transport), clean(d.notes), userId ?? null]
       );
       await tx.execute("UPDATE admissions SET status = 'referred' WHERE id = ?", [admissionId]);
       return result.insertId;

@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const db = require('../config/db');
 const ConsultationTransaction = require('../models/ConsultationTransaction');
 const Patient = require('../models/Patient');
 const AuditLog = require('../models/AuditLog');
@@ -11,6 +12,34 @@ const { routeError } = require('../utils/routeError');
 
 // Clinic staff only (the admission midwife may view the statement of accounts, not change it).
 router.use(auth, requireStaff);
+
+const ACTIVE_ADMISSION_STATUSES = new Set(['admitted', 'in_labor', 'delivered']);
+const LINK_WINDOW_DAYS = 30;
+
+// A manually added transaction still belongs to the patient's stay. When the
+// form doesn't link one, attach the most recent admission if it's still open
+// or closed within the last 30 days — so admission reports and PhilHealth
+// claims see the charges. Older stays are left alone on purpose.
+async function latestLinkableAdmission(patientId) {
+  const [rows] = await db.execute(
+    `SELECT a.id, a.status,
+            GREATEST(
+              (SELECT MAX(d.discharged_at) FROM discharges d WHERE d.admission_id = a.id),
+              (SELECT MAX(r.referred_at) FROM referrals r WHERE r.admission_id = a.id AND r.reversed_at IS NULL)
+            ) AS closed_at
+     FROM admissions a
+     WHERE a.patient_id = ?
+     ORDER BY a.admitted_at DESC
+     LIMIT 1`,
+    [patientId]
+  );
+  const a = rows[0];
+  if (!a) return null;
+  if (ACTIVE_ADMISSION_STATUSES.has(a.status)) return a.id;
+  const closed = a.closed_at ? new Date(a.closed_at) : null;
+  if (closed && Date.now() - closed.getTime() <= LINK_WINDOW_DAYS * 86400000) return a.id;
+  return null;
+}
 
 // Get all transactions
 router.get('/', auth, async (req, res) => {
@@ -68,8 +97,10 @@ router.post('/', auth, async (req, res) => {
       return res.status(404).json({ message: 'Patient not found' });
     }
 
+    const admissionId = value.admission_id ?? (await latestLinkableAdmission(value.patient_id));
     const transactionId = await ConsultationTransaction.create({
       ...value,
+      admission_id: admissionId,
       created_by: req.user?.id
     });
     await AuditLog.create({

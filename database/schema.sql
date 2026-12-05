@@ -438,6 +438,9 @@ CREATE TABLE IF NOT EXISTS referrals (
 ALTER TABLE referrals ADD COLUMN IF NOT EXISTS reversed_at TIMESTAMPTZ;
 ALTER TABLE referrals ADD COLUMN IF NOT EXISTS reversed_by BIGINT REFERENCES users(id) ON DELETE SET NULL;
 ALTER TABLE referrals ADD COLUMN IF NOT EXISTS reverse_reason TEXT;
+-- PhilHealth step-up referral claims need departure/arrival times at the facility.
+ALTER TABLE referrals ADD COLUMN IF NOT EXISTS departed_at TIMESTAMPTZ;
+ALTER TABLE referrals ADD COLUMN IF NOT EXISTS arrived_at TIMESTAMPTZ;
 
 -- Item usage tracking: every item used is item + quantity + unit + time + who. No stock levels.
 ALTER TABLE clinic_options ADD COLUMN IF NOT EXISTS unit VARCHAR(20);

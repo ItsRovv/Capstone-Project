@@ -285,6 +285,8 @@ const referralSchema = Joi.object({
   facility: Joi.string().trim().min(1).max(200).required(),
   reason: shortText(2000),
   referred_at: Joi.date(),
+  departed_at: Joi.date(),
+  arrived_at: Joi.date().allow(null, ''),
   transport: shortText(100),
   notes: shortText(2000)
 }).unknown(false);

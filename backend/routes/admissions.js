@@ -412,10 +412,11 @@ router.post('/', requireAdmissionOps, async (req, res) => {
 router.get('/:id', loadAdmission(), async (req, res) => {
   try {
     const a = req.admission;
-    const [delivery, items, discharge, followups, referral, settings, checklist] = await Promise.all([
+    const [delivery, items, discharge, followups, referral, settings, checklist, stayTransactions] = await Promise.all([
       Admission.getDelivery(a.id), Admission.listItems(a.id), Admission.getDischarge(a.id),
       Admission.listFollowupsForAdmission(a.id), Admission.getReferral(a.id), ClinicOption.getSettingsMap(),
-      Admission.getChecklist(a.id)
+      Admission.getChecklist(a.id),
+      Promise.resolve(ConsultationTransaction.findByAdmissionId(a.id)).then((r) => r || []).catch(() => [])
     ]);
     const warnings = [];
     if (settings.require_consent !== 'false' && !a.consent_signed && svc.isActiveStatus(a.status)) {
@@ -455,6 +456,7 @@ router.get('/:id', loadAdmission(), async (req, res) => {
       packages, philhealthTotal: Math.round((packages.reduce((s, p) => s + p.amount, 0) + Number.EPSILON) * 100) / 100,
       grandTotal: Math.round((itemsSum + bed.amount + Number.EPSILON) * 100) / 100,
       discharge, followups, referral, warnings, locked: !svc.isActiveStatus(a.status),
+      transaction: stayTransactions[0] || null,
       progress: (await Admission.stepCounts(a.id)) || { notes: 0, completeVitals: 0, labor: 0 },
       checklist: checklist || null, checklistDefinition: svc.CHECKLIST_DEFINITION, dischargeResults: svc.DISCHARGE_RESULTS,
       checklistStatus: svc.checklistStatus({ checklist, hasDelivery: Boolean(delivery) })
@@ -899,6 +901,11 @@ router.post('/:id/transaction', requireClinical, loadAdmission({ allowLockedFor:
       });
     }
     await audit(req, existing ? 'UPDATE' : 'CREATE', transactionId, undefined, { admission_id: a.id, ...payload }, 'consultation_transactions');
+    // If the stay already has a PhilHealth claim, keep its expected amount in
+    // step with the statement of account while it hasn't been filed yet.
+    try {
+      await PhilhealthClaim.syncPackageAmount(a.id, payload.philhealth_total, req.user.id);
+    } catch { /* claim sync is best-effort — never fail the transaction save */ }
     res.status(existing ? 200 : 201).json({
       id: transactionId, updated: Boolean(existing), total_amount: payload.total_amount,
       message: existing ? 'Transaction updated with the latest items' : 'Transaction created for the front desk'

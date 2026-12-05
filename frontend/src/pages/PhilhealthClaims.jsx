@@ -157,6 +157,34 @@ function ClaimDetail({ claim, canEdit, onClose, onChanged }) {
           ) : <p className="text-sm text-ink-500">No packages recorded for this stay.</p>}
         </div>
 
+        {claim.billed_total != null && (
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-1.5">Statement of account</p>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg border border-ink-200 px-2 py-2">
+                <p className="text-[10px] font-bold text-ink-400 uppercase tracking-wider">Billed</p>
+                <p className="text-sm font-bold text-ink-900 mt-0.5">{peso(claim.billed_total)}</p>
+              </div>
+              <div className="rounded-lg border border-violet-200 bg-violet-50/50 px-2 py-2">
+                <p className="text-[10px] font-bold text-violet-500 uppercase tracking-wider">PhilHealth</p>
+                <p className="text-sm font-bold text-violet-800 mt-0.5">{peso(claim.billed_philhealth)}</p>
+              </div>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 px-2 py-2">
+                <p className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Patient paid</p>
+                <p className="text-sm font-bold text-emerald-800 mt-0.5">{peso(claim.billed_oop)}</p>
+              </div>
+            </div>
+            {claim.last_transaction_at && (
+              <p className="text-xs text-ink-500 mt-1.5">Last transaction {formatDateTime(claim.last_transaction_at)}</p>
+            )}
+            {Math.abs(Number(claim.package_amount || 0) - Number(claim.billed_philhealth || 0)) > 0.01 && (
+              <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
+                The claim expects {peso(claim.package_amount)} but the statement bills {peso(claim.billed_philhealth)} to PhilHealth — check the packages or the transaction before filing.
+              </p>
+            )}
+          </div>
+        )}
+
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-1.5">Documents</p>
           <div className="space-y-1.5">

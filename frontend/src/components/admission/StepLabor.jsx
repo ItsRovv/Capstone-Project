@@ -162,19 +162,19 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
       {canEdit && (
         <div className="mb-5 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <Input label="Contractions /10min" inputMode="numeric" placeholder="e.g. 3" value={form.contraction_freq} onChange={set('contraction_freq')} />
-            <Input label="Duration (sec)" inputMode="numeric" placeholder="e.g. 40" value={form.contraction_secs} onChange={set('contraction_secs')} />
-            <Input label="Cervix (cm)" inputMode="numeric" placeholder="0–10" value={form.cervix_cm} onChange={set('cervix_cm')} />
+            <Input label="Contractions" inputMode="numeric" placeholder="per 10 min, e.g. 3" value={form.contraction_freq} onChange={set('contraction_freq')} />
+            <Input label="Duration" inputMode="numeric" placeholder="sec, e.g. 40" value={form.contraction_secs} onChange={set('contraction_secs')} />
+            <Input label="Cervix" inputMode="numeric" placeholder="cm, 0–10" value={form.cervix_cm} onChange={set('cervix_cm')} />
             <Select label="Station" value={form.station} onChange={set('station')}>
               <option value="">Not recorded</option>
               {STATIONS.map((st) => <option key={st} value={st}>{st}</option>)}
             </Select>
-            <Input label="Baby's heartbeat" inputMode="numeric" placeholder="bpm" value={form.fetal_heart_rate} onChange={set('fetal_heart_rate')} />
+            <Input label="Baby heartbeat" inputMode="numeric" placeholder="bpm" value={form.fetal_heart_rate} onChange={set('fetal_heart_rate')} />
             <Select label="Water bag" value={form.membranes} onChange={set('membranes')}>
               <option value="">Not checked</option>
               {['intact', 'ruptured_clear', 'ruptured_meconium', 'ruptured_bloody', 'unknown'].map((m) => <option key={m} value={m}>{MEMBRANES[m]}</option>)}
             </Select>
-            <Input label="Contraction pattern" placeholder="e.g. every 4 min, strong" value={form.contractions} onChange={set('contractions')} />
+            <Input label="Pattern" placeholder="e.g. every 4 min, strong" value={form.contractions} onChange={set('contractions')} />
             <Input
               label="When"
               type="datetime-local"

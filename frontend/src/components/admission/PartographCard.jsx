@@ -37,6 +37,10 @@ export function PartographCard({ admissionId, refreshKey }) {
         admissionService.labor(admissionId),
         admissionService.vitals(admissionId).catch(() => [])
       ]);
+      // Once real labor entries exist, older standalone labor-phase vitals are
+      // leftovers from before the merge — drop them so they can't stretch the axis.
+      const laborTimes = labor.map((r) => new Date(r.occurred_at || r.recorded_at).getTime()).filter(Boolean);
+      const firstLabor = laborTimes.length ? Math.min(...laborTimes) : null;
       const points = [
         ...labor.map((r) => ({
           at: r.occurred_at || r.recorded_at,
@@ -52,7 +56,7 @@ export function PartographCard({ admissionId, refreshKey }) {
           by: r.recorded_by_name
         })),
         // Older labor-phase vitals (recorded before the merge) still count as checks.
-        ...vitals.filter((v) => v.phase === 'labor').map((v) => ({
+        ...vitals.filter((v) => v.phase === 'labor' && (!firstLabor || new Date(v.recorded_at).getTime() >= firstLabor - 2 * 3600000)).map((v) => ({
           at: v.recorded_at,
           cervix: null, station: null, fhr: v.fetal_heart_rate,
           membranes: null, contractionFreq: null, contractionSecs: null, contractions: null,
@@ -80,7 +84,7 @@ export function PartographCard({ admissionId, refreshKey }) {
     // Anchor the alert line where labor reached 4 cm (or the first check).
     const anchor = withCervix.find((p) => p.cervix >= 4) || rows[0];
     const anchorHour = hourOf(anchor);
-    const maxHour = Math.max(6, Math.ceil(Math.max(...rows.map(hourOf)) + 0.5));
+    const maxHour = Math.min(24, Math.max(6, Math.ceil(Math.max(...rows.map(hourOf)) + 0.5)));
 
     const x = (h) => PAD.l + (h / maxHour) * PW;
     const y = (cm) => PAD.t + ((10 - cm) / 10) * PH;
@@ -89,12 +93,12 @@ export function PartographCard({ admissionId, refreshKey }) {
     const actionY = (h) => alertY(h) - 4;
 
     const cervixPts = withCervix.map((p) => {
-      const h = hourOf(p);
+      const h = Math.min(hourOf(p), maxHour);
       return { ...p, h, x: x(h), y: y(p.cervix), zone: zoneOf(p.cervix, h, anchorHour) };
     });
 
     const fhrPts = rows.filter((p) => p.fhr != null).map((p) => {
-      const h = hourOf(p);
+      const h = Math.min(hourOf(p), maxHour);
       const fy = PAD.t + ((200 - p.fhr) / (200 - 60)) * PH;
       return { ...p, h, x: x(h), y: fy, bad: p.fhr < FHR_MIN || p.fhr > FHR_MAX };
     });
@@ -103,7 +107,8 @@ export function PartographCard({ admissionId, refreshKey }) {
       p.cervix != null || p.fhr != null || p.bpS != null || p.pulse != null || p.contractionFreq != null
     ) || rows[rows.length - 1];
 
-    const hourTicks = Array.from({ length: Math.floor(maxHour) + 1 }, (_, i) => i);
+    const tickStep = Math.max(1, Math.ceil(maxHour / 12));
+    const hourTicks = Array.from({ length: Math.floor(maxHour / tickStep) + 1 }, (_, i) => i * tickStep);
     const cmTicks = [0, 2, 4, 6, 8, 10];
 
     return { t0, maxHour, x, y, alertY, actionY, cervixPts, fhrPts, latest, hourTicks, cmTicks, anchorHour };

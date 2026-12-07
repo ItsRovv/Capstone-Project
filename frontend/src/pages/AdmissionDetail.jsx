@@ -252,10 +252,13 @@ export function AdmissionDetail() {
   const minute = (v) => (v ? new Date(v).toISOString().slice(0, 16) : v);
   const canonDelivery = (payload) => JSON.stringify({
     ...payload,
+    // Checkbox fields are sets — click order must not count as an edit.
+    attendant_ids: [...(payload.attendant_ids || [])].map(Number).sort((a, b) => a - b),
+    problems: [...(payload.problems || [])].sort(),
     delivered_at: minute(payload.delivered_at),
     placenta_at: minute(payload.placenta_at),
     oxytocin_at: minute(payload.oxytocin_at),
-    newborns: payload.newborns.map((b) => ({ ...b, born_at: minute(b.born_at) }))
+    newborns: payload.newborns.map((b) => ({ ...b, born_at: minute(b.born_at), essential_care: [...(b.essential_care || [])].sort() }))
   });
   const savedDraft = canonDelivery(stripTime(draftToPayload(deliveryToDraft(delivery))));
   // Admit paperwork auto-saves on step change; the delivery/baby draft still

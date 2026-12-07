@@ -884,6 +884,20 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     expect(ok.status).toBe(201);
     expect((await as('clinical_staff', 'post', '/admissions/10/medications').send({ drug: 'x' })).status).toBe(403);
   });
+
+  test('a medication can be billed in the same save, linked both ways', async () => {
+    Admission.findById.mockResolvedValue(stay());
+    Patient.findById.mockResolvedValue({ id: 1, allergies: '' });
+    ClinicOption.findById.mockResolvedValue({ id: 9, option_group: 'item', label: 'Oxytocin 10U', price: 120, unit: 'ampoule', charged: true, active: true });
+    Admission.addMedication.mockResolvedValue(4);
+    Admission.addItem.mockResolvedValue(8);
+    const res = await as('clinical_consultant', 'post', '/admissions/10/medications')
+      .send({ drug: 'Oxytocin', dose: '10 units', route: 'IV', bill_option_id: 9 });
+    expect(res.status).toBe(201);
+    expect(res.body.billed).toBe(true);
+    expect(Admission.addItem).toHaveBeenCalledWith('10', expect.objectContaining({ option_id: 9, ref_key: 'med:4', used_for: 'mother' }), 5);
+    expect(Admission.linkMedicationItem).toHaveBeenCalledWith(4, 8);
+  });
 });
 
 describe('Monitoring lists and statistics', () => {

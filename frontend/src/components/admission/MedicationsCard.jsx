@@ -10,10 +10,12 @@ import { apiError } from '../../services/api';
 import { formatDateTime } from '../../lib/admission';
 
 const ROUTES = ['oral', 'IV', 'IM', 'SC', 'topical', 'other'];
-const EMPTY = { drug: '', dose: '', route: 'oral' };
+const BILLABLE = new Set(['medicine', 'antibiotic']);
+const EMPTY = { drug: '', dose: '', route: 'oral', bill_option_id: '' };
 
-// What was given, how much, how, when and by whom. A clinical record, separate from the items summary.
-export function MedicationsCard({ admission, canEdit }) {
+// What was given, how much, how, when and by whom — and optionally the billable item it used,
+// so the front desk sees it in the stay's items without typing it twice.
+export function MedicationsCard({ admission, canEdit, byGroup, onChanged }) {
   const toast = useToast();
   const [rows, setRows] = useState([]);
   const [form, setForm] = useDraftState(`adm:${admission.id}:meds`, EMPTY);
@@ -34,12 +36,13 @@ export function MedicationsCard({ admission, canEdit }) {
   async function save(extra = {}) {
     setBusy(true);
     try {
-      await admissionService.addMedication(admission.id, { ...form, ...extra });
+      const res = await admissionService.addMedication(admission.id, { ...form, ...extra, bill_option_id: form.bill_option_id || undefined });
       setForm(EMPTY);
       setAllergy(null);
       setReason('');
-      toast.success('Medication recorded');
+      toast.success(res?.billed ? 'Medication recorded and added to the bill' : 'Medication recorded');
       await load();
+      onChanged?.();
     } catch (err) {
       const data = err?.response?.data;
       if (data?.code === 'ALLERGY') setAllergy(data.message);
@@ -52,14 +55,20 @@ export function MedicationsCard({ admission, canEdit }) {
   return (
     <Card>
       <h3 className="text-base sm:text-lg font-semibold text-ink-900">Medications given</h3>
-      <p className="text-sm text-ink-500 mb-3">A clinical record of what was given. Your name and the time are added automatically.</p>
+      <p className="text-sm text-ink-500 mb-3">A clinical record of what was given — who gave it and when is added automatically. Pick a billable item to send it to the front desk's list at the same time.</p>
 
       {canEdit && (
-        <div className="grid sm:grid-cols-[1fr_9rem_8rem_auto] gap-3 items-end mb-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-[1fr_8rem_7rem_13rem_auto] gap-3 items-end mb-4">
           <Input label="Drug" placeholder="e.g. Oxytocin" value={form.drug} onChange={(e) => setForm((f) => ({ ...f, drug: e.target.value }))} />
           <Input label="Dose" placeholder="e.g. 10 units" value={form.dose} onChange={(e) => setForm((f) => ({ ...f, dose: e.target.value }))} />
           <Select label="Route" value={form.route} onChange={(e) => setForm((f) => ({ ...f, route: e.target.value }))}>
             {ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}
+          </Select>
+          <Select label="Add to bill as" value={form.bill_option_id} onChange={(e) => setForm((f) => ({ ...f, bill_option_id: e.target.value }))}>
+            <option value="">Not billed</option>
+            {(byGroup?.item || []).filter((o) => BILLABLE.has(o.category) && o.active !== false).map((o) => (
+              <option key={o.id} value={o.id}>{o.label}</option>
+            ))}
           </Select>
           <Button onClick={() => save()} loading={busy && !allergy} disabled={!form.drug.trim()}>Record</Button>
         </div>
@@ -73,6 +82,7 @@ export function MedicationsCard({ admission, canEdit }) {
             <li key={m.id} className="py-2.5 text-sm">
               <p className="font-medium text-ink-900">{m.drug}{m.dose ? `, ${m.dose}` : ''}{m.route ? ` (${m.route})` : ''}</p>
               <p className="text-xs text-ink-500">{formatDateTime(m.given_at)}{m.given_by_name ? ` · ${m.given_by_name}` : ''}</p>
+              {m.billed_label && <p className="text-xs text-emerald-700 mt-0.5">On the bill: {m.billed_label}</p>}
               {m.note && <p className="text-xs text-red-700 mt-0.5">{m.note}</p>}
             </li>
           ))}

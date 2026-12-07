@@ -687,9 +687,21 @@ router.post('/:id/medications', requireClinicalSigner, loadAdmission(), async (r
       return res.status(409).json({ code: 'ALLERGY', allergy, message: `Allergy warning: the patient is allergic to ${allergy}. Confirm with a reason to continue.` });
     }
     const note = allergy ? `Allergy warning (${allergy}) confirmed: ${value.allergy_reason}` : null;
-    const id = await Admission.addMedication(req.params.id, { ...value, note }, req.user.id);
-    await audit(req, 'CREATE', id, undefined, { admission_id: Number(req.params.id), drug: value.drug }, 'medications_given');
-    res.status(201).json({ id, message: 'Medication recorded' });
+    // Optionally bill the drug at the same time: one catalog pick becomes the usage line,
+    // linked back so the bill and the medication record never disagree.
+    let billLine = null;
+    if (value.bill_option_id) {
+      const built = await buildItemLine({ option_id: value.bill_option_id, quantity: 1, allergy_reason: value.allergy_reason }, req.admission);
+      if (built.fail) return res.status(built.fail.status).json(built.fail.body);
+      billLine = built.line;
+    }
+    const medId = await Admission.addMedication(req.params.id, { ...value, note }, req.user.id);
+    if (billLine) {
+      const itemId = await Admission.addItem(req.params.id, { ...billLine, ref_key: `med:${medId}`, used_for: 'mother' }, req.user.id);
+      await Admission.linkMedicationItem(medId, itemId);
+    }
+    await audit(req, 'CREATE', medId, undefined, { admission_id: Number(req.params.id), drug: value.drug, billed: Boolean(billLine) }, 'medications_given');
+    res.status(201).json({ id: medId, billed: Boolean(billLine), message: billLine ? 'Medication recorded and added to the bill' : 'Medication recorded' });
   } catch (err) { routeError(res, err); }
 });
 

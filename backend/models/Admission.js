@@ -714,8 +714,10 @@ class Admission {
   // ── Medications given (clinical record) ────────────────────────────────
   static async listMedications(admissionId) {
     const [rows] = await db.execute(
-      `SELECT m.*, u.name AS given_by_name FROM medications_given m
-       LEFT JOIN users u ON u.id = m.given_by WHERE m.admission_id = ? ORDER BY m.given_at, m.id`,
+      `SELECT m.*, u.name AS given_by_name, ai.label AS billed_label FROM medications_given m
+       LEFT JOIN users u ON u.id = m.given_by
+       LEFT JOIN admission_items ai ON ai.id = m.item_id
+       WHERE m.admission_id = ? ORDER BY m.given_at, m.id`,
       [admissionId]
     );
     return rows.map((r) => dec(r, MED_ENC));
@@ -729,6 +731,11 @@ class Admission {
       [admissionId, m.drug, clean(m.dose), clean(m.route), m.given_at ?? new Date(), userId ?? null, clean(m.item_id), clean(d.note)]
     );
     return result.insertId;
+  }
+
+  // Points a medication record at the billable line created for it.
+  static async linkMedicationItem(medicationId, itemId) {
+    await db.execute('UPDATE medications_given SET item_id = ? WHERE id = ?', [itemId, medicationId]);
   }
 
   // ── Bed moves ────────────────────────────────────────────────────────────

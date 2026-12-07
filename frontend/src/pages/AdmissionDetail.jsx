@@ -37,7 +37,7 @@ import { readFormDraft, clearFormDraft, writeFormDraft } from '../hooks/useFormD
 
 const STEPS = [
   { key: 'admission', label: 'Admit' },
-  { key: 'midwife-notes', label: "Midwife's notes" },
+  { key: 'midwife-notes', label: 'Charting' },
   { key: 'delivery', label: 'Delivery' },
   { key: 'baby', label: 'Baby' },
   { key: 'discharge', label: 'Discharge' }
@@ -386,21 +386,24 @@ export function AdmissionDetail() {
               {canRecord ? (
                 <>
                   <section>
-                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Notes</h3>
-                    <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog />
+                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart</h3>
+                    <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer} />
+                    <div className="mt-4">
+                      <PartographCard admissionId={admission.id} refreshKey={detail} />
+                    </div>
                   </section>
                   <section>
                     <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
                     <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} />
                   </section>
+                  <MedicationsCard admission={admission} canEdit={canEdit} byGroup={byGroup} onChanged={() => load()} />
                   <section>
-                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart</h3>
-                    <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer} />
+                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Notes</h3>
+                    <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog />
                   </section>
-                  <PartographCard admissionId={admission.id} refreshKey={detail} />
                 </>
               ) : (
-                <Card><p className="text-sm text-ink-600">Notes, vital signs and the labor chart are clinical records. Consultants and the owner midwife record them.</p></Card>
+                <Card><p className="text-sm text-ink-600">The chart — labor notes, vital signs, medications and the partograph — is a clinical record. Consultants and the owner midwife record it.</p></Card>
               )}
               <section>
                 <h3 className="text-sm font-semibold text-ink-700 mb-2">Items used</h3>
@@ -408,7 +411,6 @@ export function AdmissionDetail() {
                   admission={admission} items={items} itemsTotal={detail.itemsTotal} totalStatus={detail.totalStatus} babyCount={delivery?.newborns?.length || 0} bed={detail.bed} grandTotal={detail.grandTotal} packages={detail.packages} philhealthTotal={detail.philhealthTotal} byGroup={byGroup}
                   canEdit={canEditItems} onChanged={() => load()}
                 />
-                {canRecord && <MedicationsCard admission={admission} canEdit={canEdit} />}
               </section>
               <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />
             </div>

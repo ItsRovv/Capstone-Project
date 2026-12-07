@@ -14,7 +14,7 @@ import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { KIND_META, feedSummary, EntryDetails } from '../components/admission/ChartingHistory';
 
 const TABS = [
-  { key: 'charting-activity', label: "Midwife's notes" }
+  { key: 'charting-activity', label: 'Charting' }
 ];
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

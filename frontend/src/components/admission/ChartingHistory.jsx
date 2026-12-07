@@ -11,7 +11,7 @@ import { formatDay } from '../../lib/admission';
 import { readFormDraft, writeFormDraft, clearFormDraft } from '../../hooks/useFormDraft';
 
 // Shared pieces for the merged charting feed (notes + vitals + labor + items),
-// used by both Monitoring (all admissions) and the admission's Midwife's notes step.
+// used by both Monitoring (all admissions) and the admission's Charting step.
 
 export const KIND_META = {
   note: { label: 'Note', cls: 'bg-violet-100 text-violet-800' },

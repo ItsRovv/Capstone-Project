@@ -460,6 +460,7 @@ const medicationSchema = Joi.object({
   route: Joi.string().trim().max(40).allow('', null),
   given_at: Joi.date(),
   item_id: Joi.number().integer().positive().allow(null, ''),
+  bill_option_id: Joi.number().integer().positive().allow(null, ''),
   allergy_reason: Joi.string().trim().min(3).max(500)
 }).unknown(false);
 function validateMedication(data) { return runValidation(medicationSchema, data, ['drug', 'dose', 'route', 'allergy_reason']); }

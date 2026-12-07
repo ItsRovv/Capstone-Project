@@ -79,9 +79,12 @@ export function blankEmergencyContact() {
 }
 
 export function blankPersonalInfo() {
-  return {
+  const info = {
     mother: blankPersonInfo(),
     father: blankPersonInfo(),
     emergency_contact: blankEmergencyContact()
   };
+  // The father is male by definition.
+  info.father.sex = 'Male';
+  return info;
 }

@@ -106,6 +106,8 @@ function mergePersonalInfo(initial, patientTopLevel) {
   const legacyFather = initial.father || initial.daddy || null;
   const mother = { ...blankInfo.mother, ...(legacyMother || {}) };
   const father = { ...blankInfo.father, ...(legacyFather || {}) };
+  // The father is male by definition — legacy rows may carry a wrong value.
+  father.sex = 'Male';
   const emergency = { ...blankInfo.emergency_contact, ...(initial.emergency_contact || {}) };
 
   // Backward compat: old data used `name`, `birthday`, `phone` instead of
@@ -199,6 +201,11 @@ function AddressAutocomplete({ value, onChange, label }) {
 
 export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
   const isNew = !initial?.id;
+  // Two profiling layouts: a plain patient record, or the pregnancy "baby book"
+  // (mother + father + OB details). The choice persists inside personal_info.
+  const [profileType, setProfileType] = useState(
+    initial?.personal_info?.profile_type === 'standard' ? 'standard' : 'pregnancy'
+  );
   // Drafts apply to both create and edit — keyed per patient so an abandoned
   // edit is restored on the next open instead of being lost on refresh.
   const draftBase = isNew ? 'patient:new' : `patient:edit:${initial.id}`;
@@ -230,7 +237,7 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
   }
 
   // Sex for isOb check comes from the patient (mother) sub-form, not form.sex
-  const isOb = (personalInfo.mother.sex || 'Female').toLowerCase() !== 'male';
+  const isOb = profileType === 'pregnancy' && (personalInfo.mother.sex || 'Female').toLowerCase() !== 'male';
 
   function scrollTo(id) {
     const ref = id === 'personal' ? personalRef : medicalRef;
@@ -334,7 +341,7 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
       address: patient.address || null,
       contact_number: patient.contact_number || null,
       emergency_contact: emergencyStr || null,
-      personal_info: personalInfo,
+      personal_info: { ...personalInfo, profile_type: profileType },
       medical_info: medicalInfo
     };
 
@@ -355,6 +362,30 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
           {error}
         </div>
       )}
+
+      {/* Profile type — standard record vs pregnancy "baby book" */}
+      <div className="flex gap-1 rounded-lg border border-ink-200 bg-ink-50/60 p-1">
+        {[
+          { v: 'standard', label: 'Standard patient', hint: 'Name, contact, medical info' },
+          { v: 'pregnancy', label: 'Pregnancy (baby book)', hint: 'Mother, father & OB details' }
+        ].map((opt) => (
+          <button
+            key={opt.v}
+            type="button"
+            onClick={() => setProfileType(opt.v)}
+            className={`flex-1 rounded-md px-3 py-2 text-left transition-colors ${
+              profileType === opt.v
+                ? 'bg-white shadow-sm border border-primary-200'
+                : 'border border-transparent hover:bg-white/60'
+            }`}
+          >
+            <p className={`text-sm font-semibold ${profileType === opt.v ? 'text-primary-700' : 'text-ink-600'}`}>
+              {opt.label}
+            </p>
+            <p className="text-[11px] text-ink-400">{opt.hint}</p>
+          </button>
+        ))}
+      </div>
 
       {/* Section tabs */}
       <div className="flex gap-1 border-b border-ink-100">
@@ -392,7 +423,7 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
           />
         </ExpandableSection>
 
-        {/* Father — OB patients only */}
+        {/* Father — pregnancy profiling only */}
         {isOb && (
           <ExpandableSection
             title="Father's Information"
@@ -403,6 +434,7 @@ export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
               person={personalInfo.father}
               onChange={(field) => updatePerson('father', field)}
               useAutocomplete
+              lockedSex="Male"
             />
           </ExpandableSection>
         )}
@@ -840,7 +872,7 @@ const ADDITIONAL_PERSON_FIELDS = [
   'fb_messenger', 'address'
 ];
 
-function PersonSubForm({ title, person, onChange, useAutocomplete, required }) {
+function PersonSubForm({ title, person, onChange, useAutocomplete, required, lockedSex }) {
   const [showAdditional, setShowAdditional] = useState(() =>
     ADDITIONAL_PERSON_FIELDS.some((f) => person?.[f])
   );
@@ -868,11 +900,17 @@ function PersonSubForm({ title, person, onChange, useAutocomplete, required }) {
             min="0"
             max="150"
           />
-          <Select label="Sex" value={person.sex || 'Female'} onChange={onChange('sex')}>
-            <option value="Female">Female</option>
-            <option value="Male">Male</option>
-            <option value="Other">Other</option>
-          </Select>
+          {lockedSex ? (
+            <Select label="Sex" value={lockedSex} disabled>
+              <option value={lockedSex}>{lockedSex}</option>
+            </Select>
+          ) : (
+            <Select label="Sex" value={person.sex || 'Female'} onChange={onChange('sex')}>
+              <option value="Female">Female</option>
+              <option value="Male">Male</option>
+              <option value="Other">Other</option>
+            </Select>
+          )}
         </div>
 
         <ExpandableSection

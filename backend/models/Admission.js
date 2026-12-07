@@ -665,11 +665,11 @@ class Admission {
     const [result] = await db.execute(
       `INSERT INTO admission_vitals
          (admission_id, bp_systolic, bp_diastolic, pulse, resp_rate, temperature, spo2, fetal_heart_rate, recorded_by,
-          phase, bleeding, uterus, perineum)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          phase, bleeding, uterus, perineum, bladder)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [admissionId, clean(v.bp_systolic), clean(v.bp_diastolic), clean(v.pulse), clean(v.resp_rate),
        clean(v.temperature), clean(v.spo2), clean(v.fetal_heart_rate), userId ?? null,
-       v.phase || 'admission', clean(v.bleeding), clean(v.uterus), clean(v.perineum)]
+       v.phase || 'admission', clean(v.bleeding), clean(v.uterus), clean(v.perineum), clean(v.bladder)]
     );
     return result.insertId;
   }

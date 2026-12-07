@@ -416,7 +416,8 @@ const vitalsSchema = Joi.object({
   fetal_heart_rate: Joi.number().integer().min(VALID_RANGES.fetal_heart_rate[0]).max(VALID_RANGES.fetal_heart_rate[1]).allow(null, ''),
   bleeding: Joi.string().valid('none', 'light', 'moderate', 'heavy').allow(null, ''),
   uterus: Joi.string().valid('firm', 'soft').allow(null, ''),
-  perineum: Joi.string().valid('intact', 'swollen', 'tear', 'stitched').allow(null, '')
+  perineum: Joi.string().valid('intact', 'swollen', 'tear', 'stitched').allow(null, ''),
+  bladder: Joi.string().valid('voided', 'not_yet', 'catheter').allow(null, '')
 }).unknown(false);
 
 const packagesSchema = Joi.object({ packages: Joi.array().items(optionCode).max(10).unique().required() }).unknown(false);

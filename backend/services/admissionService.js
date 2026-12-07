@@ -509,7 +509,9 @@ const DANGER_SIGNS = [
   { code: 'fever', label: 'Fever' },
   { code: 'severe_abdominal_pain', label: 'Severe lower abdominal pain' },
   { code: 'foul_discharge', label: 'Foul-smelling vaginal discharge' },
-  { code: 'excessive_bleeding', label: 'Excessive bleeding' }
+  { code: 'excessive_bleeding', label: 'Excessive bleeding' },
+  { code: 'severe_headache', label: 'Severe headache or blurred vision' },
+  { code: 'leg_pain_swelling', label: 'Calf pain, swelling or chest pain' }
 ];
 
 // The "RESULTS" box at the bottom of the paper form. The 24h/48h entries only make

@@ -33,6 +33,7 @@ export const feedSummary = (r) => {
     for (const [k, label] of [['bleeding', 'Bleeding'], ['uterus', 'Uterus'], ['perineum', 'Perineum']]) {
       if (r[k]) parts.push(`${label}: ${r[k]}`);
     }
+    if (r.bladder) parts.push(`Bladder: ${({ voided: 'passed urine', not_yet: 'not yet', catheter: 'catheter' })[r.bladder] || r.bladder}`);
     return parts.join(' · ') || '—';
   }
   if (r.kind === 'labor') {
@@ -106,6 +107,7 @@ export function EntryDetails({ row }) {
         <Field label="Bleeding" value={row.bleeding} />
         <Field label="Uterus" value={row.uterus} />
         <Field label="Perineum" value={row.perineum} />
+        <Field label="Bladder" value={row.bladder === 'voided' ? 'Passed urine' : row.bladder === 'not_yet' ? 'Not yet' : row.bladder === 'catheter' ? 'Catheter' : row.bladder} />
       </div>
     );
   }

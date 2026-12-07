@@ -9,13 +9,18 @@ import { admissionService } from '../../services/admissionService';
 import { apiError } from '../../services/api';
 import { formatDay } from '../../lib/admission';
 
-const EMPTY = { phase: 'admission', bp_systolic: '', bp_diastolic: '', pulse: '', resp_rate: '', temperature: '', spo2: '', bleeding: '', uterus: '', perineum: '' };
+const EMPTY = { phase: 'admission', bp_systolic: '', bp_diastolic: '', pulse: '', resp_rate: '', temperature: '', spo2: '', bleeding: '', uterus: '', perineum: '', bladder: '' };
 const NUMERIC = ['bp_systolic', 'bp_diastolic', 'pulse', 'resp_rate', 'temperature', 'spo2'];
 const PHASES = { admission: 'Admission', labor: 'Labor', postpartum: 'Postpartum' };
 const BLEEDING = { none: 'None', light: 'Light', moderate: 'Moderate', heavy: 'Heavy' };
 // Default, to be confirmed by the clinic midwife/doctor (backend/config/clinicalThresholds.js).
-const POSTPARTUM_EVERY_MIN = 15;
-const POSTPARTUM_FOR_HOURS = 2;
+// Postpartum observations per WHO/maternity guidance: closely for the first
+// hours, then routine checks through the first day — bleeding, uterine tone,
+// temperature, pulse and that she has passed urine.
+const POSTPARTUM_CLOSE_HOURS = 2;
+const POSTPARTUM_CLOSE_EVERY_MIN = 15;
+const POSTPARTUM_FOR_HOURS = 24;
+const POSTPARTUM_LATER_EVERY_HOURS = 4;
 
 const REQUIRED = [
   ['bp_systolic', 'BP top (systolic)'],
@@ -68,7 +73,7 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
 
   async function save() {
     const payload = Object.fromEntries(Object.entries(form).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, NUMERIC.includes(k) ? Number(v) : v]));
-    if (form.phase !== 'postpartum') { delete payload.bleeding; delete payload.uterus; delete payload.perineum; }
+    if (form.phase !== 'postpartum') { delete payload.bleeding; delete payload.uterus; delete payload.perineum; delete payload.bladder; }
     setSaving(true);
     try {
       const res = await admissionService.addVitals(admission.id, payload);
@@ -146,7 +151,7 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
             </div>
           </div>
           {form.phase === 'postpartum' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <Select label="Vaginal bleeding" value={form.bleeding} onChange={set('bleeding')}>
                 <option value="">Not recorded</option>
                 {Object.entries(BLEEDING).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -163,14 +168,27 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
                 <option value="tear">Tear</option>
                 <option value="stitched">Stitched</option>
               </Select>
+              <Select label="Bladder" labelLg="Passed urine" value={form.bladder} onChange={set('bladder')}>
+                <option value="">Not recorded</option>
+                <option value="voided">Passed urine</option>
+                <option value="not_yet">Not yet</option>
+                <option value="catheter">Catheter</option>
+              </Select>
             </div>
           )}
-          {postpartumDue && (
-            <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-              First {POSTPARTUM_FOR_HOURS} hours after birth: check BP, pulse, bleeding and uterus every {POSTPARTUM_EVERY_MIN} minutes.
-              {minutesSincePostpartum !== null && minutesSincePostpartum >= POSTPARTUM_EVERY_MIN ? ` Last check was ${Math.round(minutesSincePostpartum)} minutes ago.` : ''}
-            </p>
-          )}
+          {postpartumDue && (() => {
+            const closePhase = sinceBirthMin <= POSTPARTUM_CLOSE_HOURS * 60;
+            const everyMin = closePhase ? POSTPARTUM_CLOSE_EVERY_MIN : POSTPARTUM_LATER_EVERY_HOURS * 60;
+            const schedule = closePhase
+              ? `every ${POSTPARTUM_CLOSE_EVERY_MIN} minutes for the first ${POSTPARTUM_CLOSE_HOURS} hours`
+              : `every ${POSTPARTUM_LATER_EVERY_HOURS} hours until ${POSTPARTUM_FOR_HOURS} hours after birth`;
+            return (
+              <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Postpartum checks: BP, pulse, breathing, temperature, bleeding, uterus and bladder {schedule}. She should pass urine within 6 hours of birth.
+                {minutesSincePostpartum !== null && minutesSincePostpartum >= everyMin ? ` Last check was ${Math.round(minutesSincePostpartum)} minutes ago.` : ''}
+              </p>
+            );
+          })()}
           {hasInput && missingNow.length > 0 && (
             <p className="text-xs text-amber-800">Still needed before you can save: {missingNow.join(', ')}.</p>
           )}
@@ -215,7 +233,7 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
                     <Cell value={r.spo2} points={s.spo2} />
                     <td className="px-3 py-2.5 text-center whitespace-nowrap text-ink-600">{PHASES[r.phase] || 'Admission'}</td>
                     <td className="px-3 py-2.5 text-xs text-ink-700">
-                      {[r.bleeding ? `Bleeding ${BLEEDING[r.bleeding]?.toLowerCase()}` : null, r.uterus ? `Uterus ${r.uterus}` : null, r.perineum ? `Perineum ${r.perineum}` : null].filter(Boolean).join(', ') || '—'}
+                      {[r.bleeding ? `Bleeding ${BLEEDING[r.bleeding]?.toLowerCase()}` : null, r.uterus ? `Uterus ${r.uterus}` : null, r.perineum ? `Perineum ${r.perineum}` : null, r.bladder ? `Bladder ${r.bladder === 'not_yet' ? 'not yet' : r.bladder === 'voided' ? 'passed urine' : 'catheter'}` : null].filter(Boolean).join(', ') || '—'}
                     </td>
                     <td className="px-3 py-2.5 whitespace-nowrap text-ink-600">{r.recorded_by_name || '—'}</td>
                   </tr>

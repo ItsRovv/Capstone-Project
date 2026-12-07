@@ -504,6 +504,7 @@ ALTER TABLE admission_vitals ADD COLUMN IF NOT EXISTS phase VARCHAR(12) NOT NULL
 ALTER TABLE admission_vitals ADD COLUMN IF NOT EXISTS bleeding VARCHAR(10);
 ALTER TABLE admission_vitals ADD COLUMN IF NOT EXISTS uterus VARCHAR(10);
 ALTER TABLE admission_vitals ADD COLUMN IF NOT EXISTS perineum VARCHAR(20);
+ALTER TABLE admission_vitals ADD COLUMN IF NOT EXISTS bladder VARCHAR(12);
 
 -- Labor: richer water-bag options, station, contraction numbers, and the time it happened.
 ALTER TABLE labor_entries DROP CONSTRAINT IF EXISTS labor_entries_membranes_check;

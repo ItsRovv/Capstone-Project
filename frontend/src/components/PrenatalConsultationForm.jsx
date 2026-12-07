@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { pregnancyService } from '../services/pregnancyService';
 import { consultationService } from '../services/consultationService';
 import { DeliveryLocationField } from './ConsultationForm';
+import { vitalAlerts } from '../lib/vitals';
 
 const BLOOD_TYPES = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
 const FETAL_POSITIONS = [
@@ -499,6 +500,11 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
             ))}
           </Select>
         </div>
+        {vitalAlerts({ bp: visit.bp, temperature: visit.temperature, pulse_rate: visit.pulse_rate, spo2: visit.spo2 }).length > 0 && (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <span className="font-semibold">Abnormal reading:</span> {vitalAlerts({ bp: visit.bp, temperature: visit.temperature, pulse_rate: visit.pulse_rate, spo2: visit.spo2 }).join(' · ')} — consider referral.
+          </div>
+        )}
       </div>
 
       {/* Internal examination */}

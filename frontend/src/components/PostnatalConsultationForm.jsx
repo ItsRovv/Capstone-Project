@@ -10,6 +10,7 @@ import { admissionService } from '../services/admissionService';
 import { apiError } from '../services/api';
 import { patientService } from '../services/patientService';
 import { DeliveryLocationField } from './ConsultationForm';
+import { vitalAlerts } from '../lib/vitals';
 
 // Services shown on the paper POSTPARTUM CARE RECORD.
 const SUPPLEMENT_SERVICES = [
@@ -341,6 +342,11 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
                 onChange={(e) => setTimes((t) => ({ ...t, consult_end: e.target.value }))}
               />
             </div>
+            {vitalAlerts({ bp: visit.bp, temperature: visit.temperature }).length > 0 && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                <span className="font-semibold">Abnormal reading:</span> {vitalAlerts({ bp: visit.bp, temperature: visit.temperature }).join(' · ')} — consider referral.
+              </div>
+            )}
           </div>
 
           <div className="rounded-lg border border-ink-200 p-4 space-y-4">

@@ -457,6 +457,41 @@ function newbornItemRefs(newborns = []) {
   return refs;
 }
 
+// The labor chart writes its own narrative: a labor entry without handwritten
+// notes still leaves a readable midwife-note summary, so the diary stays filled
+// without a second typing step.
+const MEMBRANE_NOTE_LABELS = {
+  intact: 'water bag intact',
+  ruptured_clear: 'water bag ruptured, clear',
+  ruptured_meconium: 'water bag ruptured, meconium-stained',
+  ruptured_bloody: 'water bag ruptured, bloody',
+  ruptured: 'water bag ruptured',
+  unknown: 'water bag not known'
+};
+
+function laborNoteSummary(v = {}) {
+  const seg = [];
+  if (v.contraction_freq != null || v.contraction_secs != null || v.contractions) {
+    const bits = [];
+    if (v.contraction_freq != null) bits.push(`${v.contraction_freq} per 10 min`);
+    if (v.contraction_secs != null) bits.push(`${v.contraction_secs} sec each`);
+    seg.push(`contractions${bits.length ? ` ${bits.join(', ')}` : ''}${v.contractions ? ` (${v.contractions})` : ''}`);
+  }
+  if (v.cervix_cm != null) seg.push(`cervix ${v.cervix_cm} cm`);
+  if (v.station) seg.push(`station ${v.station}`);
+  if (v.fetal_heart_rate != null) seg.push(`baby heartbeat ${v.fetal_heart_rate}`);
+  if (MEMBRANE_NOTE_LABELS[v.membranes]) seg.push(MEMBRANE_NOTE_LABELS[v.membranes]);
+  let text = seg.length ? `Labor check: ${seg.join('; ')}.` : 'Labor check recorded.';
+  const mother = [];
+  if (v.bp_systolic != null || v.bp_diastolic != null) mother.push(`BP ${v.bp_systolic ?? '—'}/${v.bp_diastolic ?? '—'}`);
+  if (v.pulse != null) mother.push(`pulse ${v.pulse}`);
+  if (v.resp_rate != null) mother.push(`breathing ${v.resp_rate}`);
+  if (v.temperature != null) mother.push(`temp ${v.temperature}°C`);
+  if (v.spo2 != null) mother.push(`SpO2 ${v.spo2}%`);
+  if (mother.length) text += ` Mother: ${mother.join(', ')}.`;
+  return text;
+}
+
 // -- Pre-discharge checklist --------------------------------------------------
 // From the clinic's checklist, column "Within 24 hours and before discharge".
 const CHECKLIST_ITEMS = [
@@ -543,6 +578,7 @@ module.exports = {
   ITEM_UNITS,
   NEWBORN_ITEM_MAP,
   newbornItemRefs,
+  laborNoteSummary,
   checkQuantity,
   incompleteTotal,
   allergyConflict,

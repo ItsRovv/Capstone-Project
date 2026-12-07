@@ -1014,6 +1014,25 @@ describe('Labor chart and baby card', () => {
     expect((await as('clinical_consultant', 'post', '/admissions/10/labor').send({ cervix_cm: 3, recorded_by: 2 })).status).toBe(400);
   });
 
+  test('a labor entry without handwritten notes writes its own summary note', async () => {
+    Admission.findById.mockResolvedValue(stay({ status: 'in_labor' }));
+    Admission.addLabor.mockResolvedValue(4);
+    Admission.addNote.mockResolvedValue(9);
+    const auto = await as('clinical_consultant', 'post', '/admissions/10/labor')
+      .send({ contraction_freq: 3, contraction_secs: 40, cervix_cm: 5, fetal_heart_rate: 140, membranes: 'ruptured_clear', bp_systolic: 120, bp_diastolic: 80, pulse: 88 });
+    expect(auto.status).toBe(201);
+    expect(auto.body.autoNote).toBe(true);
+    expect(Admission.addNote).toHaveBeenCalledWith('10', expect.stringContaining('Labor check'), 5);
+    expect(Admission.addNote.mock.calls[0][1]).toContain('cervix 5 cm');
+    expect(Admission.addNote.mock.calls[0][1]).toContain('Mother: BP 120/80, pulse 88');
+    // Handwritten notes on the entry mean no auto summary — the midwife already said it.
+    const manual = await as('clinical_consultant', 'post', '/admissions/10/labor')
+      .send({ cervix_cm: 6, notes: 'Patient comfortable, husband at bedside' });
+    expect(manual.status).toBe(201);
+    expect(manual.body.autoNote).toBe(false);
+    expect(Admission.addNote).toHaveBeenCalledTimes(1);
+  });
+
   test('front desk cannot read the labor chart', async () => {
     Admission.findById.mockResolvedValue(stay());
     expect((await as('clinical_staff', 'get', '/admissions/10/labor')).status).toBe(403);

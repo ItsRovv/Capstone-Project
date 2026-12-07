@@ -748,11 +748,19 @@ router.post('/:id/labor', requireClinicalSigner, loadAdmission(), async (req, re
     if (error) return bad(res, error);
     const id = await Admission.addLabor(req.params.id, value, req.user.id);
     await audit(req, 'CREATE', id, undefined, { admission_id: Number(req.params.id) }, 'labor_entries');
+    // The chart writes its own narrative: an entry without handwritten notes still
+    // leaves a midwife-note summary, so the diary fills itself.
+    let autoNote = false;
+    if (!String(value.notes || '').trim()) {
+      const noteId = await Admission.addNote(req.params.id, svc.laborNoteSummary(value), req.user.id);
+      await audit(req, 'CREATE', noteId, undefined, { admission_id: Number(req.params.id), auto: true }, 'midwife_notes');
+      autoNote = true;
+    }
     // Maternal vitals ride on the same entry — score them like a vitals reading.
     const hasVitals = ['bp_systolic', 'bp_diastolic', 'pulse', 'resp_rate', 'temperature', 'spo2']
       .some((k) => value[k] !== null && value[k] !== undefined && value[k] !== '');
     res.status(201).json({
-      id, message: 'Labor entry saved',
+      id, autoNote, message: 'Labor entry saved',
       ...(hasVitals ? { score: svc.scoreVitals(value), referralReasons: svc.vitalsReferralReasons(value) } : {})
     });
   } catch (err) { routeError(res, err); }

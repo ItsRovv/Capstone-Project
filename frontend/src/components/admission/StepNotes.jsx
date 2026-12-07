@@ -24,6 +24,7 @@ export function StepNotes({ admission, canEdit, isAdmin, hideLog = false, bare =
   const [text, setText] = useDraftState(`adm:${admission.id}:notes-text`, '');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [boxOpen, setBoxOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -82,13 +83,24 @@ export function StepNotes({ admission, canEdit, isAdmin, hideLog = false, bare =
     </div>
   );
 
-  // Embedded inside the labor chart: just the note box, no card of its own.
+  // Embedded inside the labor chart: an optional, collapsed note box. Labor and
+  // vitals entries write their own summary notes, so this is only for words the
+  // chart cannot say. A half-typed draft keeps the box open.
   if (bare) {
     if (!canEdit) return null;
+    const open = boxOpen || Boolean(text.trim());
     return (
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-2">Midwife's notes</p>
-        {addForm}
+        <button
+          type="button"
+          onClick={() => setBoxOpen((o) => !o)}
+          className="text-xs font-semibold uppercase tracking-wide text-primary-700 hover:text-primary-800"
+          aria-expanded={open}
+        >
+          {open ? '− Hide the note box' : '+ Add a midwife note (optional)'}
+        </button>
+        {!open && <p className="text-xs text-ink-400 mt-1">Labor and vitals entries already write a summary here — open this only for extra words.</p>}
+        {open && <div className="mt-2">{addForm}</div>}
       </div>
     );
   }

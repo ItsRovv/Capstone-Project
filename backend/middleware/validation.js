@@ -232,6 +232,12 @@ const newbornSchema = Joi.object({
   notes: shortText(2000)
 }).unknown(false);
 
+// Post-discharge update of a baby's care checklist (e.g. newborn screening
+// done after the family went home).
+const newbornCareSchema = Joi.object({
+  essential_care: Joi.array().items(optionCode).max(30).required()
+}).unknown(false);
+
 const DELIVERY_PROBLEMS = ['prolonged_labor', 'fetal_distress', 'shoulder_dystocia', 'cord_around_neck', 'heavy_bleeding', 'retained_placenta', 'severe_tear'];
 
 const deliverySchema = Joi.object({
@@ -468,6 +474,7 @@ function validateDelivery(data) {
   return result;
 }
 function validateAdmissionItem(data) { return runValidation(admissionItemSchema, data, ['label', 'allergy_reason']); }
+function validateNewbornCare(data) { return runValidation(newbornCareSchema, data); }
 function validateItemQuantity(data) { return runValidation(itemQuantitySchema, data, ['reason']); }
 function validateDischarge(data) { return runValidation(dischargeSchema, data, ['disposition', 'final_diagnosis', 'instructions', 'override_reason']); }
 function validateReferral(data) { return runValidation(referralSchema, data, ['facility', 'reason', 'transport', 'notes']); }
@@ -490,6 +497,7 @@ module.exports = {
   validateAdmissionUpdate,
   validateDelivery,
   validateAdmissionItem,
+  validateNewbornCare,
   validateDischarge,
   validateReferral,
   validateClaimUpdate,

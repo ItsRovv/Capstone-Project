@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { pregnancyService } from '../services/pregnancyService';
 import { consultationService } from '../services/consultationService';
 import { admissionService } from '../services/admissionService';
+import { apiError } from '../services/api';
 import { patientService } from '../services/patientService';
 import { DeliveryLocationField } from './ConsultationForm';
 
@@ -60,6 +61,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
   const [patient, setPatient] = useState(null);
   const [pregnancy, setPregnancy] = useState(null);
   const [delivery, setDelivery] = useState(null);
+  const [savingScreening, setSavingScreening] = useState(null);
   const [previousVisits, setPreviousVisits] = useState([]);
   const [lastVisit, setLastVisit] = useState(null);
   const draftBase = initial?.id ? null : `consult:postnatal:${patientId || 'new'}`;
@@ -139,6 +141,33 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
     const plain = PLAIN_SERVICES.filter(({ key }) => data.services[key]).map(({ label }) => label);
     return [...parts, ...plain].join(', ') || '—';
   }
+
+  const careOf = (baby) => {
+    const c = baby?.essential_care;
+    if (Array.isArray(c)) return c;
+    try { return JSON.parse(c || '[]'); } catch { return []; }
+  };
+
+  // Heel-prick newborn screening is collected after 24 hours from birth —
+  // record it here at the first postnatal visit if it wasn't done before
+  // discharge. Saves immediately; not part of the consult payload.
+  async function toggleScreening(baby) {
+    const care = careOf(baby);
+    const done = care.includes('newborn_screening');
+    const next = done ? care.filter((c) => c !== 'newborn_screening') : [...care, 'newborn_screening'];
+    setSavingScreening(baby.id);
+    try {
+      await admissionService.updateNewbornCare(delivery.admission_id, baby.id, next);
+      setDelivery((d) => ({ ...d, newborns: d.newborns.map((b) => (b.id === baby.id ? { ...b, essential_care: next } : b)) }));
+      toast.success(done ? 'Screening mark removed' : 'Newborn screening recorded');
+    } catch (err) {
+      toast.error(apiError(err, 'Could not save screening'));
+    } finally {
+      setSavingScreening(null);
+    }
+  }
+
+  const screeningBabies = (delivery?.newborns || []).filter((b) => b.birth_status !== 'stillbirth');
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -291,6 +320,48 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
               placeholder="Physical examination findings per system"
             />
           </div>
+
+          {screeningBabies.length > 0 && (
+            <div className="rounded-lg border border-ink-200 p-4 space-y-3">
+              <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Newborn screening</p>
+              <p className="text-xs text-ink-500">
+                Heel-prick screening is done after 24 hours from birth. Tick it here if it wasn't recorded before discharge.
+              </p>
+              <div className="space-y-2">
+                {screeningBabies.map((baby) => {
+                  const born = baby.born_at || delivery.delivered_at;
+                  const bornMs = born ? new Date(born).getTime() : null;
+                  const ready = !bornMs || Date.now() >= bornMs + 24 * 3600 * 1000;
+                  const done = careOf(baby).includes('newborn_screening');
+                  const label = baby.name || `Baby${screeningBabies.length > 1 ? ` ${baby.id}` : ''}`;
+                  return (
+                    <label
+                      key={baby.id}
+                      className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm ${
+                        !ready && !done ? 'border-ink-200 bg-ink-50 text-ink-400 cursor-not-allowed' : 'cursor-pointer ' + (done ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700')
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+                        checked={done}
+                        disabled={!ready || savingScreening === baby.id}
+                        onChange={() => toggleScreening(baby)}
+                      />
+                      <span>
+                        {label} — newborn screening done
+                        {!ready && !done && bornMs && (
+                          <span className="block text-xs text-ink-400">
+                            Available {new Date(bornMs + 24 * 3600 * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="rounded-lg border border-ink-200 p-4 space-y-4">
             <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Services provided</p>

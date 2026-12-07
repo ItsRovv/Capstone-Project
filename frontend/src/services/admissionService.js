@@ -15,6 +15,7 @@ export const admissionService = {
   update: (id, payload) => api.put(`/admissions/${id}`, payload).then(data),
   markInLabor: (id) => api.post(`/admissions/${id}/status`, { status: 'in_labor' }).then(data),
   saveDelivery: (id, payload) => api.put(`/admissions/${id}/delivery`, payload).then(data),
+  updateNewbornCare: (admissionId, newbornId, essentialCare) => api.patch(`/admissions/${admissionId}/newborns/${newbornId}/care`, { essential_care: essentialCare }).then(data),
   addItem: (id, payload) => api.post(`/admissions/${id}/items`, payload).then(data),
   saveChecklist: (id, payload) => api.put(`/admissions/${id}/checklist`, payload).then(data),
   labor: (id) => api.get(`/admissions/${id}/labor`).then(data),

@@ -17,7 +17,7 @@ const { requireAdmissionAccess, requireStaff, requireClinical, requireClinicalSi
 const {
   validateAdmission, validateAdmissionUpdate, validateDelivery, validateAdmissionItem,
   validateDischarge, validateReferral, validatePackages, validateMidwifeNote, validateVitals, validateLaborEntry, validateChecklist,
-  validateReason, validateItemQuantity, validateNoteCorrection, validateMedication, validateAdmissionClaim
+  validateReason, validateItemQuantity, validateNoteCorrection, validateMedication, validateAdmissionClaim, validateNewbornCare
 } = require('../middleware/validation');
 const User = require('../models/User');
 const svc = require('../services/admissionService');
@@ -604,6 +604,33 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
 // Date, time and author are set here, never by the browser. Saved notes are locked:
 // only the administrator can correct one (and the correction is logged).
 const withNoteMeta = (n) => ({ ...n, initials: svc.initialsOf(n.author_name), shift: svc.shiftOf(n.noted_at) });
+
+// Post-discharge update of a baby's care checklist — e.g. heel-prick newborn
+// screening done after the family went home. Allowed on closed stays because
+// clinical staff legitimately record it at the first postnatal visit.
+router.patch('/:id/newborns/:newbornId/care', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+  try {
+    const { error, value } = validateNewbornCare(req.body);
+    if (error) return bad(res, error);
+    const baby = await Admission.findNewbornForAdmission(req.params.id, req.params.newbornId);
+    if (!baby) return res.status(404).json({ message: 'Baby record not found for this stay.' });
+    const care = value.essential_care || [];
+    const prevCare = typeof baby.essential_care === 'string' ? JSON.parse(baby.essential_care || '[]') : (baby.essential_care || []);
+    const wasDone = prevCare.includes('newborn_screening');
+    if (!wasDone && care.includes('newborn_screening')) {
+      const born = baby.born_at || baby.delivered_at;
+      if (born && Date.now() < new Date(born).getTime() + 24 * 3600 * 1000) {
+        return res.status(400).json({
+          code: 'SCREENING_TOO_EARLY',
+          message: 'Newborn screening is done after 24 hours from birth — earlier samples can give false results.'
+        });
+      }
+    }
+    await Admission.updateNewbornCare(baby.id, care);
+    await audit(req, 'UPDATE', baby.id, { essential_care: baby.essential_care }, { essential_care: care }, 'newborns');
+    res.json({ message: 'Baby care updated' });
+  } catch (err) { routeError(res, err); }
+});
 
 router.get('/:id/notes', requireClinical, loadAdmission(), async (req, res) => {
   try {

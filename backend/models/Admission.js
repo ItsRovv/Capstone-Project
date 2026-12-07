@@ -794,7 +794,27 @@ class Admission {
       LIMIT 1
     `;
     const [rows] = await db.execute(query, [patientId]);
-    return rows[0] || null;
+    const delivery = rows[0] || null;
+    if (delivery) {
+      const [babies] = await db.execute('SELECT * FROM newborns WHERE delivery_id = ? ORDER BY id', [delivery.id]);
+      delivery.newborns = babies.map((b) => dec(b, NEWBORN_ENC));
+    }
+    return delivery;
+  }
+
+  // A baby record belonging to this stay — used by post-discharge care updates.
+  static async findNewbornForAdmission(admissionId, newbornId) {
+    const [rows] = await db.execute(
+      `SELECT n.*, d.delivered_at FROM newborns n
+       JOIN deliveries d ON d.id = n.delivery_id
+       WHERE n.id = ? AND d.admission_id = ?`,
+      [newbornId, admissionId]
+    );
+    return rows[0] ? dec(rows[0], NEWBORN_ENC) : null;
+  }
+
+  static async updateNewbornCare(newbornId, essentialCare) {
+    await db.execute('UPDATE newborns SET essential_care = ?::jsonb WHERE id = ?', [JSON.stringify(essentialCare ?? []), newbornId]);
   }
 }
 

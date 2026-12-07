@@ -8,8 +8,48 @@ function computeBmi(weightKg, heightCm) {
   return Math.round((weightKg / (heightM * heightM)) * 10) / 10;
 }
 
+const INACTIVE_STATUSES = new Set(['delivered', 'discharged', 'completed']);
+const isActiveStatus = (status) => !INACTIVE_STATUSES.has(String(status ?? '').toLowerCase());
+
 class Pregnancy {
+  // Returns true when the patient already has an active (ongoing) pregnancy.
+  static async hasActive(patientId, excludeId = null) {
+    const [rows] = await db.execute(
+      `SELECT id FROM pregnancies
+       WHERE patient_id = ? AND LOWER(COALESCE(status, '')) NOT IN ('delivered','discharged','completed')
+         AND (? IS NULL OR id <> ?)
+       LIMIT 1`,
+      [patientId, excludeId, excludeId]
+    );
+    return rows.length > 0;
+  }
+
   static async create(patientId, data) {
+    // Safety net: an active pregnancy can only exist once per patient. When the
+    // incoming record is itself active and one already exists, merge into it
+    // instead of inserting a duplicate (every caller benefits, not just the route).
+    if (isActiveStatus(data?.status)) {
+      const [activeRows] = await db.execute(
+        `SELECT * FROM pregnancies
+         WHERE patient_id = ? AND LOWER(COALESCE(status, '')) NOT IN ('delivered','discharged','completed')
+         ORDER BY created_at DESC LIMIT 1`,
+        [patientId]
+      );
+      const active = activeRows[0];
+      if (active) {
+        const merged = { ...active, ...data };
+        // pregnancy_history comes back as a JSON string; an empty incoming
+        // history must not wipe earlier pregnancies.
+        let existingHistory = active.pregnancy_history;
+        if (typeof existingHistory === 'string') {
+          try { existingHistory = JSON.parse(existingHistory); } catch { existingHistory = []; }
+        }
+        const incomingHistory = Array.isArray(data?.pregnancy_history) ? data.pregnancy_history : null;
+        merged.pregnancy_history = incomingHistory?.length ? incomingHistory : (existingHistory?.length ? existingHistory : incomingHistory || []);
+        await Pregnancy.update(active.id, merged);
+        return active.id;
+      }
+    }
     const {
       lmp, edd, gp, trimester, weeks, status, notes,
       baseline_weight_kg, baseline_height_cm, aog, ob_index, blood_type,

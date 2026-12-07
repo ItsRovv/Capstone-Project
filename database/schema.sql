@@ -975,3 +975,8 @@ ALTER TABLE philhealth_claims ADD COLUMN IF NOT EXISTS benefit_amount NUMERIC(12
 
 -- When the queue ticket moved to "serving" — the consultation's start time.
 ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS served_at TIMESTAMPTZ;
+
+-- A patient can have only ONE active (ongoing) pregnancy at a time.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pregnancies_one_active
+  ON pregnancies (patient_id)
+  WHERE LOWER(COALESCE(status, '')) NOT IN ('delivered', 'discharged', 'completed');

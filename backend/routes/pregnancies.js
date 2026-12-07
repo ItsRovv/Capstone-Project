@@ -79,6 +79,18 @@ router.put('/:id', requireClinical, async (req, res) => {
     if ('baseline_weight_kg' in req.body || 'baseline_height_cm' in req.body) {
       delete merged.baseline_bmi;
     }
+    // Only one active pregnancy per patient — reopening an old record as
+    // "Ongoing" while another is active would create the duplicate-record bug.
+    const INACTIVE = new Set(['delivered', 'discharged', 'completed']);
+    if (!INACTIVE.has(String(merged.status || '').toLowerCase()) && oldPregnancy?.patient_id) {
+      const wasActive = !INACTIVE.has(String(oldPregnancy.status || '').toLowerCase());
+      if (!wasActive && await Pregnancy.hasActive(oldPregnancy.patient_id, Number(req.params.id))) {
+        return res.status(409).json({
+          code: 'ACTIVE_PREGNANCY_EXISTS',
+          message: 'This patient already has an ongoing pregnancy. Complete or delete it before marking another as ongoing.'
+        });
+      }
+    }
     const updated = await Pregnancy.update(req.params.id, merged);
     if (!updated) {
       return res.status(404).json({ message: 'Pregnancy record not found' });

@@ -610,9 +610,20 @@ function PregnancyCard({ patient, pregnancies, onAddNew, onEdit, onDelete, onUpd
               ))}
             </div>
           )}
-          <Button size="sm" variant="secondary" onClick={onAddNew} className="w-full">
-            <Icon.Plus width={14} height={14} /> Add pregnancy record
-          </Button>
+          {(() => {
+            const hasActive = pregnancies.some((p) =>
+              !['delivered', 'discharged', 'completed'].includes(String(p.status || '').toLowerCase())
+            );
+            return hasActive ? (
+              <p className="text-xs text-ink-400 text-center">
+                She already has an ongoing pregnancy — mark it completed before adding another.
+              </p>
+            ) : (
+              <Button size="sm" variant="secondary" onClick={onAddNew} className="w-full">
+                <Icon.Plus width={14} height={14} /> Add pregnancy record
+              </Button>
+            );
+          })()}
         </div>
       )}
     </Card>

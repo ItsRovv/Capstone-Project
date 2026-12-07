@@ -71,6 +71,15 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
 
   useEffect(() => { load(); }, [load]);
 
+  // Once the baby is born every reading is postpartum — flip the phase so staff
+  // don't have to remember. A manual pick afterwards is respected (effect runs once).
+  useEffect(() => {
+    if (deliveredAt) {
+      setForm((f) => (f.phase === 'admission' || f.phase === 'labor' ? { ...f, phase: 'postpartum' } : f));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deliveredAt]);
+
   async function save() {
     const payload = Object.fromEntries(Object.entries(form).filter(([, v]) => String(v).trim() !== '').map(([k, v]) => [k, NUMERIC.includes(k) ? Number(v) : v]));
     if (form.phase !== 'postpartum') { delete payload.bleeding; delete payload.uterus; delete payload.perineum; delete payload.bladder; }

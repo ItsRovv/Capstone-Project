@@ -158,6 +158,64 @@ export function AdmissionDetail() {
   const canEditPatient = canEditModule(user, 'patients');
   const openRefer = (context = '') => setRefer({ open: true, context });
 
+  // The Charting step in two modes: before birth it leads with the labor chart;
+  // once the baby is born it becomes postpartum care — vitals first, a status
+  // banner with the screening clock, then the same labor record underneath.
+  function chartingStep() {
+    const postpartum = Boolean(delivery?.delivered_at);
+    const babyNames = (delivery?.newborns || []).map((b) => b.name).filter(Boolean);
+    const screeningAt = delivery?.delivered_at ? new Date(new Date(delivery.delivered_at).getTime() + 24 * 3600e3) : null;
+    const screeningOpen = screeningAt && screeningAt.getTime() <= Date.now();
+    const laborSection = (
+      <section>
+        <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart &amp; midwife notes</h3>
+        <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer}>
+          <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog bare />
+        </StepLabor>
+        <div className="mt-4">
+          <PartographCard admissionId={admission.id} refreshKey={detail} />
+        </div>
+      </section>
+    );
+    const vitalsSection = (
+      <section>
+        <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
+        <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} />
+      </section>
+    );
+    return (
+      <div className="space-y-6">
+        {postpartum && (
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+            <p className="font-semibold">
+              Postpartum care{babyNames.length ? ` — ${babyNames.join(', ')}` : ''} born {formatDateTime(delivery.delivered_at)}
+            </p>
+            <p className="text-xs mt-0.5">
+              Postpartum vitals every 15 minutes for the first 2 hours, then every 4 hours until 24 hours after birth.
+              {' '}Newborn screening {screeningOpen ? 'can be recorded now' : `opens ${formatDateTime(screeningAt)}`} — tick it on the Baby step or at the postnatal visit.
+            </p>
+          </div>
+        )}
+        {canRecord ? (
+          <>
+            {postpartum ? vitalsSection : laborSection}
+            {postpartum ? laborSection : vitalsSection}
+          </>
+        ) : (
+          <Card><p className="text-sm text-ink-600">The chart — labor notes, vital signs, medications and the partograph — is a clinical record. Consultants and the owner midwife record it.</p></Card>
+        )}
+        <section>
+          <h3 className="text-sm font-semibold text-ink-700 mb-2">Items &amp; medications used</h3>
+          <StepItems
+            admission={admission} items={items} itemsTotal={detail.itemsTotal} totalStatus={detail.totalStatus} babyCount={delivery?.newborns?.length || 0} bed={detail.bed} grandTotal={detail.grandTotal} packages={detail.packages} philhealthTotal={detail.philhealthTotal} byGroup={byGroup}
+            canEdit={canEditItems} onChanged={() => load()}
+          />
+        </section>
+        <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />
+      </div>
+    );
+  }
+
   async function openPatientEdit() {
     setPatientEditLoading(true);
     try {
@@ -380,37 +438,7 @@ export function AdmissionDetail() {
               )}
             </Card>
           )}
-          {step === 'midwife-notes' && (
-            <div className="space-y-6">
-              {canRecord ? (
-                <>
-                  <section>
-                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart &amp; midwife notes</h3>
-                    <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer}>
-                      <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog bare />
-                    </StepLabor>
-                    <div className="mt-4">
-                      <PartographCard admissionId={admission.id} refreshKey={detail} />
-                    </div>
-                  </section>
-                  <section>
-                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
-                    <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} />
-                  </section>
-                </>
-              ) : (
-                <Card><p className="text-sm text-ink-600">The chart — labor notes, vital signs, medications and the partograph — is a clinical record. Consultants and the owner midwife record it.</p></Card>
-              )}
-              <section>
-                <h3 className="text-sm font-semibold text-ink-700 mb-2">Items &amp; medications used</h3>
-                <StepItems
-                  admission={admission} items={items} itemsTotal={detail.itemsTotal} totalStatus={detail.totalStatus} babyCount={delivery?.newborns?.length || 0} bed={detail.bed} grandTotal={detail.grandTotal} packages={detail.packages} philhealthTotal={detail.philhealthTotal} byGroup={byGroup}
-                  canEdit={canEditItems} onChanged={() => load()}
-                />
-              </section>
-              <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />
-            </div>
-          )}
+          {step === 'midwife-notes' && chartingStep()}
           {step === 'delivery' && (
             <StepDelivery
               draft={draft} setDraft={setDraft} byGroup={byGroup}

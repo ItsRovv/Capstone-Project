@@ -392,7 +392,7 @@ export function AdmissionDetail() {
                     type="button"
                     onClick={() => goToStep(s.key)}
                     aria-current={active ? 'step' : undefined}
-                    className={`relative flex-1 min-w-[4.25rem] sm:min-w-[5.25rem] rounded-xl px-3 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] ${
+                    className={`relative flex-1 min-w-[4rem] sm:min-w-[5.25rem] rounded-xl px-3 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold whitespace-nowrap transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] ${
                       active
                         ? 'bg-primary-600 text-white shadow-md shadow-primary-600/30'
                         : done[s.key]
@@ -400,17 +400,16 @@ export function AdmissionDetail() {
                           : 'text-ink-600 hover:bg-white hover:text-ink-900 hover:shadow-sm'
                     }`}
                   >
-                    <span className="flex items-center justify-center gap-1.5">
-                      {s.label}
-                      {warn[s.key] && (
-                        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-white shadow-sm">!</span>
-                      )}
-                      {done[s.key] && !active && (
-                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
-                          <Icon.Check width={10} height={10} strokeWidth={3} />
-                        </span>
-                      )}
-                    </span>
+                    {s.label}
+                    {(warn[s.key] || done[s.key]) && !active && (
+                      <span
+                        className={`absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white shadow ${
+                          warn[s.key] ? 'bg-amber-400' : 'bg-emerald-500'
+                        }`}
+                      >
+                        {warn[s.key] ? '!' : <Icon.Check width={10} height={10} strokeWidth={3} />}
+                      </span>
+                    )}
                   </button>
                 );
               })}

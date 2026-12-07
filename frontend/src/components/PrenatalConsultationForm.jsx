@@ -461,7 +461,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           <Input type="number" label="Weight (kg)" value={visit.weight_kg} onChange={updateVisit('weight_kg')} min="0" step="0.1" />
           <Input type="number" label="Fundic Height (cm)" value={visit.fundic_height_cm} onChange={updateVisit('fundic_height_cm')} min="0" step="0.1" />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input type="number" label="Fetal Heart Tone (bpm)" value={visit.fetal_heart_tone} onChange={updateVisit('fetal_heart_tone')} min="0" />
           <Select label="Fetal Position (C,B,O,T)" value={visit.fetal_position} onChange={updateVisit('fetal_position')}>
             <option value="">Not specified</option>
@@ -538,7 +538,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           placeholder="Other observations, complaints, or instructions"
         />
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Input type="date" label="Next Visit" value={visit.next_visit} onChange={updateVisit('next_visit')} />
           <Input label="Name of Health Service Provider" value={visit.provider_name} onChange={updateVisit('provider_name')} />
         </div>

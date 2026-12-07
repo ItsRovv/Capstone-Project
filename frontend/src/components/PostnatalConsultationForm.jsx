@@ -65,13 +65,23 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
   const [previousVisits, setPreviousVisits] = useState([]);
   const [lastVisit, setLastVisit] = useState(null);
   const draftBase = initial?.id ? `consult:postnatal:edit:${initial.id}` : `consult:postnatal:${patientId || 'new'}`;
+  // When editing, the saved visit's postnatal_data seeds the initial value —
+  // a stored draft still wins over it inside useDraftState.
   const [visit, setVisit, visitDraft] = useDraftState(
     draftBase && `${draftBase}:visit`,
-    { ...blankVisit, services: blankServices(), provider_name: providerName }
+    (() => {
+      const base = { ...blankVisit, services: blankServices(), provider_name: providerName };
+      const data = initial?.postnatal_data;
+      if (!data) return base;
+      const seeded = { ...base, ...Object.fromEntries(Object.keys(blankVisit).map((k) => [k, data[k] ?? base[k]])) };
+      seeded.services = { ...blankServices(), ...(data.services || {}) };
+      return seeded;
+    })()
   );
   const [manualDod, setManualDod, dodDraft] = useDraftState(draftBase && `${draftBase}:manualDod`, '');
 
-  const visitNo = previousVisits.length + 1;
+  // Editing keeps the saved visit number; a visit being edited is not "previous".
+  const visitNo = initial?.postnatal_data?.visit_no ?? previousVisits.length + 1;
 
   useEffect(() => {
     setVisit((v) => (v.provider_name ? v : { ...v, provider_name: providerName }));
@@ -94,7 +104,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
       setPregnancy(pregnancies?.[0] || null);
       setDelivery(latestDelivery || null);
       setPatient(patientData || null);
-      const postnatal = (consultations || []).filter((c) => c.consultation_type === 'postnatal');
+      const postnatal = (consultations || []).filter((c) => c.consultation_type === 'postnatal' && c.id !== initial?.id);
       setPreviousVisits(postnatal);
       const last = postnatal[0];
       if (last?.postnatal_data) {
@@ -251,7 +261,8 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
           {previousVisits.length > 0 && (
             <div className="rounded-lg border border-ink-200 overflow-hidden">
               <p className="px-3 py-2 bg-ink-50 text-xs font-bold text-ink-600 uppercase tracking-wider">Previous postnatal visits</p>
-              <table className="w-full text-xs">
+              <div className="overflow-x-auto">
+              <table className="w-full text-xs min-w-[560px]">
                 <thead>
                   <tr className="text-left text-ink-500">
                     <th className="px-3 py-1.5">#</th>
@@ -280,6 +291,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 

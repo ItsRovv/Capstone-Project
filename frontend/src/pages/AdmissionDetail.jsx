@@ -383,7 +383,7 @@ export function AdmissionDetail() {
           )}
 
           <nav aria-label="Steps" className="rounded-2xl bg-ink-100/70 p-1.5 sm:p-2">
-            <div className="flex gap-1 sm:gap-1.5 overflow-x-auto">
+            <div className="flex gap-1 sm:gap-1.5 overflow-x-auto px-1.5 pt-2">
               {STEPS.map((s) => {
                 const active = step === s.key;
                 return (

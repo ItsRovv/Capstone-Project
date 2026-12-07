@@ -192,6 +192,7 @@ export function buildReportModel(metrics, date, type) {
         { label: 'Deliveries', value: admissions.deliveries },
         { label: 'Live births', value: admissions.liveBirths },
         { label: 'Stillbirths', value: admissions.stillbirths },
+        { label: 'Neonatal deaths', value: admissions.neonatalDeaths },
         { label: 'Discharges', value: admissions.discharges },
         { label: 'Referrals', value: admissions.referrals },
         { label: 'Newborn screenings', value: admissions.newbornScreenings },

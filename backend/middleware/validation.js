@@ -219,8 +219,10 @@ const admissionUpdateSchema = admissionSchema.fork(['patient_id'], (f) => f.forb
 const newbornSchema = Joi.object({
   name: shortText(150),
   sex: Joi.string().valid('Male', 'Female', 'Other').allow(null, ''),
-  birth_status: Joi.string().valid('live', 'stillbirth').default('live'),
+  birth_status: Joi.string().valid('live', 'stillbirth', 'early_neonatal_death', 'late_neonatal_death').default('live'),
   born_at: Joi.date().allow(null, ''),
+  death_at: Joi.date().allow(null, ''),
+  death_cause: shortText(500),
   weight_grams: Joi.number().integer().min(VALID_RANGES.birth_weight_grams[0]).max(VALID_RANGES.birth_weight_grams[1]).allow(null, ''),
   length_cm: Joi.number().min(20).max(70).allow(null, ''),
   head_circumference_cm: Joi.number().min(15).max(50).allow(null, ''),

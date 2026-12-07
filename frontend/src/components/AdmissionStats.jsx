@@ -20,7 +20,7 @@ function range(kind) {
 const ROWS = [
   ['admissions', 'Admissions'], ['discharges', 'Discharges'], ['referrals', 'Referrals'],
   ['averageStayHours', 'Average stay (hours)'], ['deliveries', 'Deliveries'], ['liveBirths', 'Live births'],
-  ['stillbirths', 'Stillbirths'], ['newbornScreenings', 'Newborn screenings done']
+  ['stillbirths', 'Stillbirths'], ['neonatalDeaths', 'Neonatal deaths'], ['newbornScreenings', 'Newborn screenings done']
 ];
 
 // The counts the clinic used to tally by hand, for a day, week, month or trimester.

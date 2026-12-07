@@ -413,6 +413,7 @@ export function ReportDocument({ metrics, date, type }) {
                 <StatBadge label="Deliveries" value={admissions.deliveries} tone="warning" />
                 <StatBadge label="Live births" value={admissions.liveBirths} tone="success" />
                 <StatBadge label="Stillbirths" value={admissions.stillbirths} tone="danger" />
+                <StatBadge label="Neonatal deaths" value={admissions.neonatalDeaths} tone="danger" />
                 <StatBadge label="Discharges" value={admissions.discharges} tone="info" />
                 <StatBadge label="Referrals" value={admissions.referrals} tone="danger" />
                 <StatBadge label="Newborn screenings" value={admissions.newbornScreenings} tone="success" />

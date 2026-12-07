@@ -531,9 +531,13 @@ ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS oxytocin_given BOOLEAN;
 ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS oxytocin_at TIMESTAMPTZ;
 ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS attendant_ids JSONB NOT NULL DEFAULT '[]';
 
--- Babies: live birth or stillbirth, and each baby's own birth time.
-ALTER TABLE newborns ADD COLUMN IF NOT EXISTS birth_status VARCHAR(12) NOT NULL DEFAULT 'live';
+-- Babies: live birth, stillbirth, or neonatal death (ICD-PM early/late),
+-- and each baby's own birth time.
+ALTER TABLE newborns ADD COLUMN IF NOT EXISTS birth_status VARCHAR(24) NOT NULL DEFAULT 'live';
+ALTER TABLE newborns ALTER COLUMN birth_status TYPE VARCHAR(24);
 ALTER TABLE newborns ADD COLUMN IF NOT EXISTS born_at TIMESTAMPTZ;
+ALTER TABLE newborns ADD COLUMN IF NOT EXISTS death_at TIMESTAMPTZ;
+ALTER TABLE newborns ADD COLUMN IF NOT EXISTS death_cause TEXT;
 
 -- Discharge: type, mother and newborn condition, follow-up date, death details.
 ALTER TABLE discharges ADD COLUMN IF NOT EXISTS mother_condition VARCHAR(12);

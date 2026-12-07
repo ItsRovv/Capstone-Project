@@ -7,7 +7,7 @@ const ADMISSION_ENC = ['chief_complaint', 'admitting_diagnosis', 'labor_notes', 
   'informant_name', 'informant_address', 'informant_relationship', 'icd_code', 'risk_ack_reason'];
 const DELIVERY_ENC = ['attendant', 'complications'];
 const MED_ENC = ['note'];
-const NEWBORN_ENC = ['notes', 'name'];
+const NEWBORN_ENC = ['notes', 'name', 'death_cause'];
 const LABOR_ENC = ['notes'];
 const DISCHARGE_ENC = ['final_diagnosis', 'instructions', 'override_reason', 'death_cause'];
 const REFERRAL_ENC = ['reason', 'notes', 'reverse_reason'];
@@ -184,12 +184,13 @@ class Admission {
         await tx.execute(
           `INSERT INTO newborns (delivery_id, name, sex, weight_grams, length_cm, head_circumference_cm,
                                  chest_circumference_cm, abdominal_circumference_cm, apgar_1, apgar_5, essential_care, notes,
-                                 birth_status, born_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)`,
+                                 birth_status, born_at, death_at, death_cause)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)`,
           [deliveryId, clean(b.name), clean(b.sex), clean(b.weight_grams), clean(b.length_cm),
            clean(b.head_circumference_cm), clean(b.chest_circumference_cm), clean(b.abdominal_circumference_cm),
            clean(b.apgar_1), clean(b.apgar_5), JSON.stringify(b.essential_care ?? []), clean(b.notes),
-           b.birth_status || 'live', clean(b.born_at) ?? d.delivered_at ?? null]
+           b.birth_status || 'live', clean(b.born_at) ?? d.delivered_at ?? null,
+           clean(b.death_at), clean(b.death_cause)]
         );
       }
       await tx.execute(
@@ -683,8 +684,9 @@ class Admission {
       one(`SELECT COUNT(*) AS n, AVG(EXTRACT(EPOCH FROM (d.discharged_at - a.admitted_at)) / 3600) AS avg_hours
            FROM discharges d JOIN admissions a ON a.id = d.admission_id WHERE ${range.replace('%s', 'd.discharged_at')}`, [from, to]),
       one(`SELECT COUNT(*) AS n FROM referrals WHERE reversed_at IS NULL AND ${range.replace('%s', 'referred_at')}`, [from, to]),
-      one(`SELECT COUNT(*) FILTER (WHERE n.birth_status = 'live') AS live_births,
+      one(`SELECT COUNT(*) FILTER (WHERE n.birth_status IN ('live', 'early_neonatal_death', 'late_neonatal_death')) AS live_births,
                   COUNT(*) FILTER (WHERE n.birth_status = 'stillbirth') AS stillbirths,
+                  COUNT(*) FILTER (WHERE n.birth_status IN ('early_neonatal_death', 'late_neonatal_death')) AS neonatal_deaths,
                   COUNT(*) FILTER (WHERE n.essential_care @> '["newborn_screening"]'::jsonb) AS screenings,
                   COUNT(DISTINCT d.id) AS deliveries
            FROM newborns n JOIN deliveries d ON d.id = n.delivery_id WHERE ${range.replace('%s', 'd.delivered_at')}`, [from, to])
@@ -697,6 +699,7 @@ class Admission {
       deliveries: Number(births.deliveries || 0),
       liveBirths: Number(births.live_births || 0),
       stillbirths: Number(births.stillbirths || 0),
+      neonatalDeaths: Number(births.neonatal_deaths || 0),
       newbornScreenings: Number(births.screenings || 0)
     };
   }

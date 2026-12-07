@@ -566,7 +566,7 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
     // the premature screening tick and tell the client to record it later.
     let screeningDeferred = false;
     for (const b of value.newborns || []) {
-      if (b.birth_status === 'stillbirth' || !(b.essential_care || []).includes('newborn_screening')) continue;
+      if (b.birth_status !== 'live' || !(b.essential_care || []).includes('newborn_screening')) continue;
       const born = b.born_at || value.delivered_at;
       if (born && Date.now() < new Date(born).getTime() + 24 * 3600 * 1000) {
         b.essential_care = b.essential_care.filter((c) => c !== 'newborn_screening');

@@ -17,9 +17,14 @@ const PROBLEMS = [
 ];
 
 const blankBaby = () => ({
-  birth_status: 'live', born_at: '', name: '', sex: '', weight_grams: '', length_cm: '', head_circumference_cm: '', chest_circumference_cm: '',
+  birth_status: 'live', born_at: '', death_at: '', death_cause: '', name: '', sex: '', weight_grams: '', length_cm: '', head_circumference_cm: '', chest_circumference_cm: '',
   abdominal_circumference_cm: '', apgar_1: '', apgar_5: '', essential_care: [], notes: ''
 });
+
+// ICD-PM perinatal categories: a neonatal death is a live birth that died —
+// early = day 0–6, late = day 7–27. Stillbirth never breathed.
+export const NEONATAL_DEATH = ['early_neonatal_death', 'late_neonatal_death'];
+const isDeath = (b) => NEONATAL_DEATH.includes(b?.birth_status);
 
 export function deliveryToDraft(delivery) {
   if (!delivery) {
@@ -46,6 +51,8 @@ export function deliveryToDraft(delivery) {
       ? delivery.newborns.map((b) => ({
           birth_status: b.birth_status || 'live',
           born_at: b.born_at && delivery.delivered_at && new Date(b.born_at).getTime() !== new Date(delivery.delivered_at).getTime() ? toLocalInput(b.born_at) : '',
+          death_at: b.death_at ? toLocalInput(b.death_at) : '',
+          death_cause: b.death_cause || '',
           name: b.name || '',
           sex: b.sex || '',
           weight_grams: b.weight_grams ?? '',
@@ -81,9 +88,11 @@ export function draftToPayload(draft) {
     oxytocin_at: draft.oxytocin_given === 'yes' && draft.oxytocin_at ? fromLocalInput(draft.oxytocin_at) : null,
     // A baby row the staff never touched is not sent.
     newborns: draft.newborns
-      .filter((b) => b.name || b.sex || b.birth_status === 'stillbirth' || ['weight_grams', 'length_cm', 'head_circumference_cm', 'chest_circumference_cm', 'abdominal_circumference_cm', 'apgar_1', 'apgar_5'].some((k) => b[k] !== '') || b.essential_care.length || b.notes)
+      .filter((b) => b.name || b.sex || (b.birth_status && b.birth_status !== 'live') || ['weight_grams', 'length_cm', 'head_circumference_cm', 'chest_circumference_cm', 'abdominal_circumference_cm', 'apgar_1', 'apgar_5'].some((k) => b[k] !== '') || b.essential_care.length || b.notes || b.death_at || b.death_cause)
       .map((b) => ({
         birth_status: b.birth_status || 'live', born_at: b.born_at ? fromLocalInput(b.born_at) : null,
+        death_at: isDeath(b) && b.death_at ? fromLocalInput(b.death_at) : null,
+        death_cause: isDeath(b) ? text(b.death_cause) : null,
         name: text(b.name), sex: text(b.sex), weight_grams: num(b.weight_grams), length_cm: num(b.length_cm),
         head_circumference_cm: num(b.head_circumference_cm), chest_circumference_cm: num(b.chest_circumference_cm),
         abdominal_circumference_cm: num(b.abdominal_circumference_cm), apgar_1: num(b.apgar_1), apgar_5: num(b.apgar_5),
@@ -231,7 +240,7 @@ const PLURALITY = {
 const MAX_BABIES = 10;
 const babyTouched = (b) => b.name || b.sex || b.weight_grams !== '' || b.length_cm !== '' ||
   b.head_circumference_cm !== '' || b.chest_circumference_cm !== '' || b.abdominal_circumference_cm !== '' ||
-  b.apgar_1 !== '' || b.apgar_5 !== '' || b.essential_care.length || b.notes || b.birth_status === 'stillbirth' || b.born_at;
+  b.apgar_1 !== '' || b.apgar_5 !== '' || b.essential_care.length || b.notes || b.birth_status !== 'live' || b.born_at || b.death_at || b.death_cause;
 
 export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, record, onRefer, multiplePregnancy }) {
   const care = byGroup.newborn_care || [];
@@ -297,14 +306,25 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
           <fieldset disabled={!canEdit} className="space-y-4 mt-4">
             <Input label="Baby's name" value={b.name} onChange={(e) => setBaby(i, { name: e.target.value })} />
             <div className="grid sm:grid-cols-2 gap-4">
-              <Select label="Live birth or stillbirth" value={b.birth_status} onChange={(e) => setBaby(i, { birth_status: e.target.value })}>
+              <Select label="Birth outcome" value={b.birth_status} onChange={(e) => setBaby(i, { birth_status: e.target.value })}>
                 <option value="live">Live birth</option>
                 <option value="stillbirth">Stillbirth</option>
+                <option value="early_neonatal_death">Early neonatal death (day 0–6)</option>
+                <option value="late_neonatal_death">Late neonatal death (day 7–27)</option>
               </Select>
               <Input
                 type="datetime-local" label="This baby's birth time" value={b.born_at} max={toLocalInput()}
                 hint="Leave empty to use the delivery time." onChange={(e) => setBaby(i, { born_at: e.target.value })}
               />
+              {isDeath(b) && (
+                <>
+                  <Input
+                    type="datetime-local" label="Time of death" value={b.death_at} max={toLocalInput()}
+                    hint="Needed for the death report." onChange={(e) => setBaby(i, { death_at: e.target.value })}
+                  />
+                  <Input label="Cause of death" value={b.death_cause} onChange={(e) => setBaby(i, { death_cause: e.target.value })} />
+                </>
+              )}
               <Select
                 label="Sex" value={b.sex} onChange={(e) => setBaby(i, { sex: e.target.value })}
                 hint={b.birth_status !== 'stillbirth' && !b.sex
@@ -326,7 +346,7 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
               <Input label="Baby's score at 1 minute (0 to 10)" inputMode="numeric" hint="Also called APGAR." value={b.apgar_1} onChange={(e) => setBaby(i, { apgar_1: e.target.value })} />
               <Input label="Baby's score at 5 minutes (0 to 10)" inputMode="numeric" value={b.apgar_5} onChange={(e) => setBaby(i, { apgar_5: e.target.value })} />
             </div>
-            {care.length > 0 && (() => {
+            {care.length > 0 && b.birth_status === 'live' && (() => {
               // DOH timing: immediate newborn care at birth; vaccines and the
               // heel-prick screen happen before discharge — screening only
               // after the baby is 24 hours old.

@@ -177,7 +177,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
     }
   }
 
-  const screeningBabies = (delivery?.newborns || []).filter((b) => b.birth_status !== 'stillbirth');
+  const screeningBabies = (delivery?.newborns || []).filter((b) => b.birth_status === 'live');
 
   async function handleSubmit(e) {
     e.preventDefault();

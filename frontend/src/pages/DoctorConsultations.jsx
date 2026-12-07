@@ -520,6 +520,11 @@ export function DoctorConsultations() {
       const matchedVitamins = explicitItems.length
         ? explicitItems.map((v) => ({ id: v.id, label: v.label, price: Number(v.price) || 0, quantity: Number(v.quantity) || 1, custom: !!v.custom }))
         : matchPrescriptionToVitamins(payload.prescription);
+      // Dose/frequency instructions ride on the transaction's recommendations
+      // so billing and the patient handout show how to take each item.
+      const rxInstructions = explicitItems.length
+        ? explicitItems.map((v) => `${v.label}${v.hint ? ` — ${v.hint}` : ''}`).join('\n')
+        : null;
       if (matchedVitamins.length > 0 && consultationId) {
         const total = calculateVitaminsTotal(matchedVitamins);
         try {
@@ -528,7 +533,7 @@ export function DoctorConsultations() {
             consultation_id: consultationId,
             packages: [],
             vitamins: matchedVitamins.map(({ id, label, price, quantity, custom }) => ({ id, label, price, quantity: Number(quantity || 1), custom: !!custom })),
-            recommendations: null,
+            recommendations: rxInstructions,
             total_amount: total,
             philhealth_total: 0
           });

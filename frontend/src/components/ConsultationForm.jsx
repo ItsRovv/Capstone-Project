@@ -114,7 +114,6 @@ export function ConsultationForm({
       assessment: initial?.assessment || '',
       plan: initial?.plan || '',
       diagnosis: initial?.diagnosis || '',
-      prescription: initial?.prescription || '',
       followUp: initial?.next_visit || ''
     }
   );
@@ -149,8 +148,7 @@ export function ConsultationForm({
     if (!lastVisit) return;
     setStructured((s) => ({
       ...s,
-      plan: s.plan || lastVisit.plan || '',
-      prescription: s.prescription || lastVisit.prescription || ''
+      plan: s.plan || lastVisit.plan || ''
     }));
   }
 
@@ -223,7 +221,9 @@ export function ConsultationForm({
       assessment: structured.assessment || null,
       plan: structured.plan || null,
       diagnosis: structured.diagnosis || null,
-      prescription: structured.prescription || null,
+      prescription: rxItems.length
+        ? rxItems.map((v) => `${v.label}${v.hint ? ` — ${v.hint}` : ''}`).join('\n')
+        : null,
       consult_start: times.consult_start || null,
       consult_end: times.consult_end || null,
       next_visit: structured.followUp || null,
@@ -420,15 +420,9 @@ export function ConsultationForm({
       </div>
       </div>
 
-      {/* Prescription */}
+      {/* Prescription — items are picked below; the Rx text is generated from them */}
       <div className="rounded-lg border border-ink-200 p-4 space-y-4">
         <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Prescription</p>
-        <AutoTextarea
-          value={structured.prescription}
-          onChange={update('prescription')}
-          placeholder="1. Prenatal vitamins 1 tab OD&#10;2. Ferrous sulfate 325mg OD&#10;3. Calcium carbonate 500mg BID"
-          className="focus:border-teal-400 focus:ring-teal-200"
-        />
         <ConsultItemsPicker type="normal" value={rxItems} onChange={setRxItems} />
       </div>
 

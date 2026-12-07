@@ -335,19 +335,23 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           baselineCreated = true;
         }
       }
+      const rxText = rxItems.length
+        ? rxItems.map((v) => `${v.label}${v.hint ? ` — ${v.hint}` : ''}`).join('\n')
+        : null;
       const payload = {
         patient_id: patientId,
         consultation_type: 'prenatal',
         visit_date: visit.visit_date || null,
         chief_complaint: 'Prenatal check-up',
         subjective: visit.remarks || null,
-        prescription: visit.rx_supplements || null,
+        prescription: rxText || visit.rx_supplements || null,
         delivery_location: visit.delivery_location || null,
         consult_start: times.consult_start || null,
         consult_end: times.consult_end || null,
         rx_items: rxItems.length ? rxItems : null,
         prenatal_data: {
           ...visit,
+          rx_supplements: rxText || visit.rx_supplements || '',
           baseline_created: baselineCreated
         },
         ai_summary_used: false
@@ -663,13 +667,6 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
             ))}
           </div>
         </div>
-
-        <Textarea
-          label="Rx and Supplements"
-          value={visit.rx_supplements}
-          onChange={updateVisit('rx_supplements')}
-          placeholder="e.g. Ferrous sulfate 325mg OD, Folic acid 400mcg OD"
-        />
 
         <ConsultItemsPicker type="prenatal" value={rxItems} onChange={setRxItems} />
 

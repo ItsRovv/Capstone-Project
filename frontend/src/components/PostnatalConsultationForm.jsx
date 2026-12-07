@@ -200,12 +200,15 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
     const givenSupplements = SUPPLEMENT_SERVICES.filter(({ key }) => visit.services[key]?.given)
       .map(({ key, label }) => `${label}${visit.services[key].qty ? ` x${visit.services[key].qty}` : ''}`)
       .join(', ');
+    const rxText = rxItems.length
+      ? rxItems.map((v) => `${v.label}${v.hint ? ` — ${v.hint}` : ''}`).join('\n')
+      : null;
     const payload = {
       patient_id: patientId,
       consultation_type: 'postnatal',
       chief_complaint: 'Postnatal check-up',
       subjective: visit.general_survey || visit.ob_history || null,
-      prescription: givenSupplements || null,
+      prescription: [givenSupplements, rxText].filter(Boolean).join('\n') || null,
       consult_start: times.consult_start || null,
       consult_end: times.consult_end || null,
       next_visit: visit.next_visit || null,

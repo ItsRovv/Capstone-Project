@@ -153,6 +153,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
     }));
   const flags = byGroup.risk_flag || [];
   const [staff, setStaff] = useState([]);
+  const [witnessOther, setWitnessOther] = useState(false);
   const [signsOpen, setSignsOpen] = useState(false);
   // Open when the midwife ticks "yes" or when saved flags already exist.
   const signsChecked = signsOpen || form.risk_flags.length > 0;
@@ -390,13 +391,39 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
             </div>
             <div className="grid sm:grid-cols-3 gap-3">
               <Input type="date" label="Date signed" value={form.consent_date} onChange={set('consent_date')} />
-              <Input
-                label="Witnessed by"
-                hint="Staff member who saw the signature."
-                placeholder="e.g. admitting nurse"
-                value={form.consent_witness}
-                onChange={set('consent_witness')}
-              />
+              {(() => {
+                // Witness is usually a staff account; "Other" covers people not
+                // in the system (e.g. a relative who watched the signing).
+                const OTHER = '__other';
+                const staffMatch = staff.find((m) => m.name === form.consent_witness);
+                const showOther = witnessOther || (Boolean(form.consent_witness) && !staffMatch);
+                return (
+                  <>
+                    <Select
+                      label="Witnessed by"
+                      hint="Staff member who saw the signature."
+                      value={staffMatch ? form.consent_witness : showOther ? OTHER : ''}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setWitnessOther(v === OTHER);
+                        if (v !== OTHER) setForm((f) => ({ ...f, consent_witness: v }));
+                      }}
+                    >
+                      <option value="">Choose…</option>
+                      {staff.map((m) => <option key={m.id} value={m.name}>{m.name} ({String(m.role || '').replace(/_/g, ' ')})</option>)}
+                      <option value={OTHER}>Other (not in system)</option>
+                    </Select>
+                    {showOther && (
+                      <Input
+                        label="Witness name"
+                        placeholder="e.g. Aling Nena (aunt)"
+                        value={form.consent_witness}
+                        onChange={set('consent_witness')}
+                      />
+                    )}
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}

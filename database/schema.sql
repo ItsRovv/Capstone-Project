@@ -549,6 +549,8 @@ ALTER TABLE admissions ADD CONSTRAINT admissions_medicare_check
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS philhealth_pin VARCHAR(30);
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS consent_signer_type VARCHAR(20);
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS consent_relationship VARCHAR(100);
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS consent_date DATE;
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS consent_witness VARCHAR(150);
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS attending_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
 
 -- Staff who may sign clinical entries (consultants and the owner midwife by role).

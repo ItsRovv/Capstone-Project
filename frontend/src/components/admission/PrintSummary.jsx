@@ -1,5 +1,5 @@
 import { JLMCLogo } from '../JLMCLogo';
-import { formatDateTime, nightsText, peso } from '../../lib/admission';
+import { formatDateTime, formatDay, nightsText, peso } from '../../lib/admission';
 
 function Line({ label, value }) {
   if (!value) return null;
@@ -61,7 +61,12 @@ export function PrintSummary({ detail, labelFor }) {
         <Line label="Check-up on arrival" value={vitals} />
         <Line label="Labor notes" value={a.labor_notes} />
         <Line label="Warning signs" value={risks} />
-        <Line label="Informed consent" value={a.consent_signed ? `Signed${a.consent_by ? ` by ${a.consent_by}` : ''}` : 'Not recorded'} />
+        <Line
+          label="Informed consent"
+          value={a.consent_signed
+            ? `Signed${a.consent_by ? ` by ${a.consent_by}` : ''}${a.consent_relationship ? ` (${a.consent_relationship})` : ''}${a.consent_date ? ` on ${formatDay(a.consent_date)}` : ''}${a.consent_witness ? `, witnessed by ${a.consent_witness}` : ''}`
+            : 'Not recorded'}
+        />
         <Line label="Referred by" value={a.referred_by} />
         <Line label="Social service classification" value={a.social_service_class} />
         <Line label="Hospitalization plan" value={a.hospitalization_plan} />

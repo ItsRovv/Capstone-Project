@@ -204,6 +204,8 @@ const admissionSchema = Joi.object({
   philhealth_pin: shortText(30),
   consent_signer_type: Joi.string().valid('patient', 'partner', 'guardian', 'other').allow(null, ''),
   consent_relationship: shortText(100),
+  consent_date: Joi.date().allow(null, ''),
+  consent_witness: shortText(150),
   attending_user_id: Joi.number().integer().positive().allow(null, ''),
   medicare_other: shortText(200),
   informant_name: shortText(200),
@@ -361,7 +363,7 @@ const SETTING_RULES = {
   bed_price_per_night: Joi.alternatives(Joi.number().min(0).max(100000), Joi.string().valid('')).required()
 };
 
-const ADMISSION_TEXT = ['chief_complaint', 'admitting_diagnosis', 'labor_notes', 'consent_by', 'notes', 'bp', 'attending_physician',
+const ADMISSION_TEXT = ['chief_complaint', 'admitting_diagnosis', 'labor_notes', 'consent_by', 'consent_witness', 'notes', 'bp', 'attending_physician',
   'referred_by', 'hospitalization_plan', 'health_insurance_name', 'medicare_other',
   'informant_name', 'informant_address', 'informant_relationship', 'icd_code'];
 

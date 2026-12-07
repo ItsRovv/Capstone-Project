@@ -35,10 +35,15 @@ export const CONSENT_SIGNERS = [
   { value: 'other', label: 'Other' }
 ];
 
+// Relationship is pre-filled from the signer type but stays editable.
+const CONSENT_RELATIONSHIP_HINTS = { patient: 'Self', partner: 'Spouse' };
+
 export const emptyAdmissionForm = {
   philhealth_pin: '',
   consent_signer_type: '',
   consent_relationship: '',
+  consent_date: '',
+  consent_witness: '',
   attending_user_id: '',
   bed_number: '',
   admission_type: '',
@@ -80,6 +85,8 @@ export function admissionToForm(a = {}) {
     philhealth_pin: a.philhealth_pin || '',
     consent_signer_type: a.consent_signer_type || '',
     consent_relationship: a.consent_relationship || '',
+    consent_date: a.consent_date ? String(a.consent_date).slice(0, 10) : '',
+    consent_witness: a.consent_witness || '',
     attending_user_id: a.attending_user_id ?? '',
     medicare_other: a.medicare_other || '',
     informant_name: a.informant_name || '',
@@ -116,6 +123,8 @@ export function formToPayload(form) {
     philhealth_pin: String(form.medicare || '').startsWith('philhealth') ? text(form.philhealth_pin) : null,
     consent_signer_type: form.consent_signed ? text(form.consent_signer_type) : null,
     consent_relationship: form.consent_signed ? text(form.consent_relationship) : null,
+    consent_date: form.consent_signed ? text(form.consent_date) : null,
+    consent_witness: form.consent_signed ? text(form.consent_witness) : null,
     attending_user_id: String(form.attending_user_id ?? '').trim() === '' ? null : Number(form.attending_user_id),
     medicare_other: form.medicare === 'others' ? text(form.medicare_other) : null,
     informant_name: text(form.informant_name),
@@ -349,19 +358,46 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
           </span>
         </label>
         {form.consent_signed && (
-          <div className="grid sm:grid-cols-3 gap-3">
-            <Select label="Signed by" value={form.consent_signer_type} onChange={set('consent_signer_type')}>
-              <option value="">Choose…</option>
-              {CONSENT_SIGNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </Select>
-            <Input label="Name" placeholder="e.g. Maria Santos" value={form.consent_by} onChange={set('consent_by')} />
-            <Input
-              label="Relationship to patient"
-              hint={form.consent_signer_type === 'guardian' ? 'Required for a guardian.' : undefined}
-              placeholder="e.g. mother"
-              value={form.consent_relationship}
-              onChange={set('consent_relationship')}
-            />
+          <div className="space-y-3">
+            <div className="grid sm:grid-cols-3 gap-3">
+              <Select
+                label="Signed by"
+                value={form.consent_signer_type}
+                onChange={(e) => {
+                  const type = e.target.value;
+                  const hint = CONSENT_RELATIONSHIP_HINTS[type] || '';
+                  setForm((f) => ({
+                    ...f,
+                    consent_signer_type: type,
+                    // Pre-fill the relationship unless staff already typed a custom one.
+                    consent_relationship: hint && (!f.consent_relationship || Object.values(CONSENT_RELATIONSHIP_HINTS).includes(f.consent_relationship))
+                      ? hint
+                      : f.consent_relationship
+                  }));
+                }}
+              >
+                <option value="">Choose…</option>
+                {CONSENT_SIGNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </Select>
+              <Input label="Name" placeholder="e.g. Maria Santos" value={form.consent_by} onChange={set('consent_by')} />
+              <Input
+                label="Relationship to patient"
+                hint={form.consent_signer_type === 'guardian' ? 'Required for a guardian.' : undefined}
+                placeholder="e.g. mother"
+                value={form.consent_relationship}
+                onChange={set('consent_relationship')}
+              />
+            </div>
+            <div className="grid sm:grid-cols-3 gap-3">
+              <Input type="date" label="Date signed" value={form.consent_date} onChange={set('consent_date')} />
+              <Input
+                label="Witnessed by"
+                hint="Staff member who saw the signature."
+                placeholder="e.g. admitting nurse"
+                value={form.consent_witness}
+                onChange={set('consent_witness')}
+              />
+            </div>
           </div>
         )}
       </div>

@@ -68,6 +68,16 @@ class User {
     return rows;
   }
 
+  // Every clinic staff account — used where any staff member may be picked
+  // (e.g. consent witness), as opposed to the clinical-only signing list.
+  static async listClinicStaff() {
+    const [rows] = await db.execute(
+      "SELECT id, name, role FROM users WHERE role <> 'it_staff' ORDER BY name",
+      []
+    );
+    return rows;
+  }
+
   // Count users
   static async count() {
     const query = 'SELECT COUNT(*) AS total FROM users';

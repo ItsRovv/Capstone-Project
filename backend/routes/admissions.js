@@ -283,9 +283,10 @@ router.get('/reports/item-usage', requireClinical, async (req, res) => {
 });
 
 // Staff who can be chosen as attending physician or birth attendant.
+// ?all=true widens to every clinic account (e.g. consent witness pickers).
 router.get('/staff', requireAdmissionOps, async (req, res) => {
   try {
-    res.json((await User.listClinicalStaff()) || []);
+    res.json((req.query.all === 'true' ? await User.listClinicStaff() : await User.listClinicalStaff()) || []);
   } catch (err) { routeError(res, err); }
 });
 

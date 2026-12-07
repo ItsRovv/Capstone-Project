@@ -153,6 +153,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
     }));
   const flags = byGroup.risk_flag || [];
   const [staff, setStaff] = useState([]);
+  const [allStaff, setAllStaff] = useState([]);
   const [witnessOther, setWitnessOther] = useState(false);
   const [signsOpen, setSignsOpen] = useState(false);
   // Open when the midwife ticks "yes" or when saved flags already exist.
@@ -162,7 +163,10 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
     setSignsOpen(on);
     if (!on) setForm((f) => ({ ...f, risk_flags: [] }));
   };
-  useEffect(() => { admissionService.staff().then(setStaff).catch(() => setStaff([])); }, []);
+  useEffect(() => {
+    admissionService.staff().then(setStaff).catch(() => setStaff([]));
+    admissionService.staff({ all: true }).then(setAllStaff).catch(() => setAllStaff([]));
+  }, []);
 
   return (
     <fieldset disabled={disabled} className="space-y-5 disabled:opacity-80">
@@ -395,7 +399,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                 // Witness is usually a staff account; "Other" covers people not
                 // in the system (e.g. a relative who watched the signing).
                 const OTHER = '__other';
-                const staffMatch = staff.find((m) => m.name === form.consent_witness);
+                const staffMatch = allStaff.find((m) => m.name === form.consent_witness);
                 const showOther = witnessOther || (Boolean(form.consent_witness) && !staffMatch);
                 return (
                   <>
@@ -410,7 +414,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                       }}
                     >
                       <option value="">Choose…</option>
-                      {staff.map((m) => <option key={m.id} value={m.name}>{m.name} ({String(m.role || '').replace(/_/g, ' ')})</option>)}
+                      {allStaff.map((m) => <option key={m.id} value={m.name}>{m.name} ({String(m.role || '').replace(/_/g, ' ')})</option>)}
                       <option value={OTHER}>Other (not in system)</option>
                     </Select>
                     {showOther && (

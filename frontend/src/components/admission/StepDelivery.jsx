@@ -271,10 +271,11 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
               />
               <Select
                 label="Sex" value={b.sex} onChange={(e) => setBaby(i, { sex: e.target.value })}
-                error={b.birth_status !== 'stillbirth' && !b.sex && (b.name || b.weight_grams !== '' || b.apgar_5 !== '')
-                  ? 'Required for a live birth — choose before saving.'
+                hint={b.birth_status !== 'stillbirth' && !b.sex
+                  ? (b.name || b.weight_grams !== '' || b.apgar_5 !== ''
+                      ? 'Needed for the birth report — you can save without it and pick it later.'
+                      : 'Needed for the birth report.')
                   : undefined}
-                hint={b.birth_status !== 'stillbirth' && !b.sex ? 'Required for a live birth.' : undefined}
               >
                 <option value="">Choose…</option>
                 <option value="Female">Girl</option>

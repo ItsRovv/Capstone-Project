@@ -554,22 +554,21 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
     }
     const timing = svc.checkDeliveryTime(value.delivered_at, a.admitted_at);
     if (timing) return res.status(400).json({ code: timing.code, message: timing.message });
-    const noSex = (value.newborns || []).findIndex((b) => b.birth_status !== 'stillbirth' && !b.sex);
-    if (noSex >= 0) {
-      return res.status(400).json({ code: 'BABY_SEX', message: `Choose the sex for ${value.newborns.length > 1 ? `baby ${noSex + 1}` : 'the baby'}. It is required for a live birth.` });
-    }
+    // Sex is expected for a live birth (birth reporting) but not a hard gate —
+    // staff may need to save the baby's name/weight first and pick the sex later.
+    // The Baby step keeps an inline reminder until it is filled in.
     // DOH newborn screening (heel prick) is collected after 24 hours from birth —
-    // earlier samples give false results and must be repeated.
-    const earlyScreen = (value.newborns || []).findIndex((b) => {
-      if (b.birth_status === 'stillbirth' || !(b.essential_care || []).includes('newborn_screening')) return false;
+    // earlier samples give false results and must be repeated. Rather than
+    // rejecting the whole save and losing the baby's other details, drop just
+    // the premature screening tick and tell the client to record it later.
+    let screeningDeferred = false;
+    for (const b of value.newborns || []) {
+      if (b.birth_status === 'stillbirth' || !(b.essential_care || []).includes('newborn_screening')) continue;
       const born = b.born_at || value.delivered_at;
-      return born && Date.now() < new Date(born).getTime() + 24 * 3600 * 1000;
-    });
-    if (earlyScreen >= 0) {
-      return res.status(400).json({
-        code: 'SCREENING_TOO_EARLY',
-        message: `Newborn screening is done after 24 hours from birth — earlier samples can give false results. Leave it unticked for now and record it once ${value.newborns.length > 1 ? `baby ${earlyScreen + 1} is` : 'the baby is'} at least a day old.`
-      });
+      if (born && Date.now() < new Date(born).getTime() + 24 * 3600 * 1000) {
+        b.essential_care = b.essential_care.filter((c) => c !== 'newborn_screening');
+        screeningDeferred = true;
+      }
     }
     if (value.attendant_ids?.length) {
       const staff = (await User.listClinicalStaff()) || [];
@@ -592,7 +591,7 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
     await audit(req, 'UPDATE', a.id, undefined, { delivery: value }, 'deliveries');
     onDelivered(a, { delivered_at: value.delivered_at }).catch((e) => console.warn('[admission] pregnancy sync failed:', e.message));
     res.json({
-      id: deliveryId, message: 'Delivery recorded',
+      id: deliveryId, message: 'Delivery recorded', screeningDeferred,
       // Any ticked problem, or a low-weight / low-APGAR baby, should prompt a referral on screen.
       referralPrompt: [
         ...(value.problems || []),

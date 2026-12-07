@@ -785,15 +785,18 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     expect((await as('it_staff', 'post', '/admissions/10/notes').send({ description: 'x' })).status).toBe(403);
   });
 
-  test('delivery: birth time cannot be in the future or before admission; sex is required for a live birth', async () => {
+  test('delivery: birth time cannot be in the future or before admission; sex may be filled in later', async () => {
     Admission.findById.mockResolvedValue(stay({ admitted_at: new Date('2026-10-30T00:00:00Z') }));
     const future = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: new Date(Date.now() + 3600000).toISOString(), newborns: [baby] });
     expect(future.body.code).toBe('FUTURE_BIRTH');
     const early = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-29T00:00:00Z', newborns: [baby] });
     expect(early.body.code).toBe('BIRTH_BEFORE_ADMISSION');
-    const noSex = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', newborns: [{}] });
-    expect(noSex.body.code).toBe('BABY_SEX');
+    // A live birth without sex still saves — staff may not know it yet; the
+    // Baby step reminds them it is needed for the birth report.
     Admission.saveDelivery.mockResolvedValue(3);
+    require('../services/admissionSync').onDelivered.mockResolvedValue();
+    const noSex = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', newborns: [{}] });
+    expect(noSex.status).toBe(200);
     require('../services/admissionSync').onDelivered.mockResolvedValue();
     const still = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', newborns: [{ birth_status: 'stillbirth' }] });
     expect(still.status).toBe(200);
@@ -809,6 +812,21 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     });
     expect(res.status).toBe(200);
     expect(res.body.referralPrompt).toEqual(['cord_around_neck', 'Low birth weight']);
+  });
+
+  test('delivery: a too-early newborn screening tick is dropped, not rejected', async () => {
+    Admission.findById.mockResolvedValue(stay({ admitted_at: new Date('2026-10-30T00:00:00Z') }));
+    Admission.saveDelivery.mockResolvedValue(3);
+    require('../services/admissionSync').onDelivered.mockResolvedValue();
+    const res = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({
+      delivered_at: new Date().toISOString(), delivery_type: 'nsd',
+      newborns: [{ sex: 'Female', name: 'Baby Test', essential_care: ['drying', 'newborn_screening'] }]
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.screeningDeferred).toBe(true);
+    const saved = Admission.saveDelivery.mock.calls.pop()[1];
+    expect(saved.newborns[0].essential_care).toEqual(['drying']);
+    expect(saved.newborns[0].name).toBe('Baby Test');
   });
 
   test('delivery attendants must be chosen from the staff list and are stored by name', async () => {

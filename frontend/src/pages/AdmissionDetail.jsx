@@ -256,15 +256,17 @@ export function AdmissionDetail() {
   const saveDelivery = async () => {
     if (!draft.delivered_at) return toast.error('Please enter the date and time of birth.');
     const missingSex = draft.newborns.findIndex((b) => b.birth_status !== 'stillbirth' && !b.sex && (b.name || b.weight_grams !== '' || b.apgar_5 !== ''));
-    if (missingSex >= 0) {
-      const which = draft.newborns.length > 1 ? `Baby ${missingSex + 1}` : 'The baby';
-      return toast.error(`${which}: choose the sex — it is required for a live birth.`);
-    }
+    const sexNote = missingSex >= 0
+      ? ` Note: ${draft.newborns.length > 1 ? `baby ${missingSex + 1}` : 'the baby'}'s sex is still blank — needed for the birth report.`
+      : '';
     if (!draft.saved) {
       const labor = await admissionService.labor(id).catch(() => []);
       if (!labor.length && !window.confirm('No labor entries recorded yet. Continue anyway?')) return null;
     }
-    const res = await run('delivery', () => admissionService.saveDelivery(id, draftToPayload(draft)), 'Delivery saved. The pregnancy was marked as completed.');
+    const res = await run('delivery', () => admissionService.saveDelivery(id, draftToPayload(draft)), `Delivery saved. The pregnancy was marked as completed.${sexNote}`);
+    if (res?.screeningDeferred) {
+      toast.warning('Saved — but newborn screening was left unticked: it can only be recorded 24 hours after birth.');
+    }
     if (res?.referralPrompt?.length && window.confirm(`Needs attention: ${res.referralPrompt.join(', ')}.\n\nCreate a referral now?`)) {
       openRefer(`Delivery: ${res.referralPrompt.join(', ')}`);
     }

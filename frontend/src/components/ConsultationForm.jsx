@@ -5,6 +5,7 @@ import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
 import { consultationService } from '../services/consultationService';
 import { ConsultItemsPicker } from './ConsultItemsPicker';
+import { NextVisitField } from './NextVisitField';
 
 function formatDate(d) {
   if (!d) return '';
@@ -316,12 +317,12 @@ export function ConsultationForm({
             onChange={update('diagnosis')}
             placeholder="Final diagnosis or clinical impression"
           />
-          <Input
-            type="date"
+          <NextVisitField
+            type="normal"
             label="Follow-up check-up date"
             value={structured.followUp}
             onChange={update('followUp')}
-            placeholder="Select follow-up date"
+            visitDate={new Date().toISOString().slice(0, 10)}
           />
         </div>
         <div className="grid grid-cols-2 gap-3">

@@ -9,6 +9,7 @@ import { consultationService } from '../services/consultationService';
 import { DeliveryLocationField } from './ConsultationForm';
 import { vitalAlerts } from '../lib/vitals';
 import { ConsultItemsPicker } from './ConsultItemsPicker';
+import { NextVisitField } from './NextVisitField';
 
 const BLOOD_TYPES = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
 const FETAL_POSITIONS = [
@@ -630,7 +631,13 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Input type="date" label="Next Visit" value={visit.next_visit} onChange={updateVisit('next_visit')} />
+          <NextVisitField
+            type="prenatal"
+            value={visit.next_visit}
+            onChange={updateVisit('next_visit')}
+            visitDate={visit.visit_date}
+            trimester={visit.trimester}
+          />
           <Input label="Name of Health Service Provider" value={visit.provider_name} onChange={updateVisit('provider_name')} />
         </div>
       </div>

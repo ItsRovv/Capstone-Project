@@ -12,6 +12,7 @@ import { patientService } from '../services/patientService';
 import { DeliveryLocationField } from './ConsultationForm';
 import { vitalAlerts } from '../lib/vitals';
 import { ConsultItemsPicker } from './ConsultItemsPicker';
+import { NextVisitField } from './NextVisitField';
 
 // Services shown on the paper POSTPARTUM CARE RECORD.
 const SUPPLEMENT_SERVICES = [
@@ -39,7 +40,8 @@ const blankVisit = {
   services: {},
   referred: false,
   referral_reason: '',
-  provider_name: ''
+  provider_name: '',
+  next_visit: ''
 };
 
 function blankServices() {
@@ -206,6 +208,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
       prescription: givenSupplements || null,
       consult_start: times.consult_start || null,
       consult_end: times.consult_end || null,
+      next_visit: visit.next_visit || null,
       rx_items: rxItems.length ? rxItems : null,
       postnatal_data: {
         visit_no: visitNo,
@@ -219,6 +222,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
         referred: visit.referred,
         referral_reason: visit.referral_reason,
         provider_name: visit.provider_name,
+        next_visit: visit.next_visit,
         delivery_date: delivery?.delivered_at || manualDod || null
       },
       ai_summary_used: false
@@ -469,11 +473,20 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
               )}
             </div>
 
-            <Input
-              label="Name of Health Service Provider"
-              value={visit.provider_name}
-              onChange={updateVisit('provider_name')}
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Input
+                label="Name of Health Service Provider"
+                value={visit.provider_name}
+                onChange={updateVisit('provider_name')}
+              />
+              <NextVisitField
+                type="postnatal"
+                value={visit.next_visit}
+                onChange={updateVisit('next_visit')}
+                visitDate={visit.visit_date}
+                visitNo={visitNo}
+              />
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2 border-t border-ink-100">

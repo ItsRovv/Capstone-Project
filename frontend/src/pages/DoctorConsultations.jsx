@@ -863,7 +863,6 @@ export function DoctorConsultations() {
                             : 'Consultation — S.O.A.P. Notes'}
                         </h3>
                         <div className="flex items-center gap-2">
-                          <ConsultationTypeBadge type={consultationType} />
                           <select
                             value={consultationType}
                             onChange={(e) => setConsultationType(e.target.value)}

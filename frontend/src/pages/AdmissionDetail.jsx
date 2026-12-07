@@ -35,11 +35,11 @@ import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { readFormDraft, clearFormDraft, writeFormDraft } from '../hooks/useFormDraft';
 
 const STEPS = [
-  { key: 'admission', label: 'Admit', icon: Icon.Clipboard },
-  { key: 'midwife-notes', label: 'Charting', icon: Icon.Trending },
-  { key: 'delivery', label: 'Delivery', icon: Icon.Heart },
-  { key: 'baby', label: 'Baby', icon: Icon.Baby },
-  { key: 'discharge', label: 'Discharge', icon: Icon.Home }
+  { key: 'admission', label: 'Admit' },
+  { key: 'midwife-notes', label: 'Charting' },
+  { key: 'delivery', label: 'Delivery' },
+  { key: 'baby', label: 'Baby' },
+  { key: 'discharge', label: 'Discharge' }
 ];
 // The four charting steps were merged into one; old links still land correctly.
 const LEGACY_STEP = { notes: 'midwife-notes', vitals: 'midwife-notes', labor: 'midwife-notes', items: 'midwife-notes' };
@@ -386,14 +386,13 @@ export function AdmissionDetail() {
             <div className="flex gap-1 sm:gap-1.5 overflow-x-auto">
               {STEPS.map((s) => {
                 const active = step === s.key;
-                const StepIcon = s.icon;
                 return (
                   <button
                     key={s.key}
                     type="button"
                     onClick={() => goToStep(s.key)}
                     aria-current={active ? 'step' : undefined}
-                    className={`relative flex-1 min-w-[4.25rem] sm:min-w-[5.25rem] flex flex-col items-center gap-1 rounded-xl px-2 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] ${
+                    className={`relative flex-1 min-w-[4.25rem] sm:min-w-[5.25rem] rounded-xl px-3 py-2.5 sm:py-3 text-xs sm:text-sm font-semibold transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] ${
                       active
                         ? 'bg-primary-600 text-white shadow-md shadow-primary-600/30'
                         : done[s.key]
@@ -401,18 +400,17 @@ export function AdmissionDetail() {
                           : 'text-ink-600 hover:bg-white hover:text-ink-900 hover:shadow-sm'
                     }`}
                   >
-                    <span className="relative">
-                      <StepIcon width={20} height={20} className={active ? 'text-white' : done[s.key] ? 'text-emerald-600' : 'text-ink-400'} />
+                    <span className="flex items-center justify-center gap-1.5">
+                      {s.label}
                       {warn[s.key] && (
-                        <span className="absolute -top-1.5 -right-2 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-white shadow-sm">!</span>
+                        <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold text-white shadow-sm">!</span>
                       )}
                       {done[s.key] && !active && (
-                        <span className="absolute -bottom-1 -right-2 inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+                        <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
                           <Icon.Check width={10} height={10} strokeWidth={3} />
                         </span>
                       )}
                     </span>
-                    {s.label}
                   </button>
                 );
               })}

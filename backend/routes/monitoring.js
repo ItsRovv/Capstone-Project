@@ -251,13 +251,16 @@ router.get('/followups-month', requireStaff, async (req, res) => {
       }
     }
 
-    // Postpartum discharge follow-ups (due_at is a plain timestamp).
+    // Postpartum discharge follow-ups (due_at is a plain timestamp). The
+    // PhilHealth claim rides along so the roster can flag unpaid reimbursements.
     const [followups] = await db.execute(
       `SELECT pa.id AS patient_id, pa.first_name, pa.last_name,
-              f.due_at::date AS due_date, f.done_at::date AS returned_date
+              f.due_at::date AS due_date, f.done_at::date AS returned_date,
+              pc.package_amount AS ph_expected, pc.amount_received AS ph_received, pc.filed_at AS ph_filed
        FROM postpartum_followups f
        JOIN admissions a ON a.id = f.admission_id
        JOIN patients pa ON pa.id = a.patient_id
+       LEFT JOIN philhealth_claims pc ON pc.admission_id = a.id
        WHERE f.due_at::date >= ?::date AND f.due_at::date < ?::date`,
       [monthStart, monthEnd]
     );
@@ -273,7 +276,12 @@ router.get('/followups-month', requireStaff, async (req, res) => {
         returned: Boolean(r.returned_date),
         returned_date: r.returned_date ? ymd(r.returned_date) : null,
         trimester: null,
-        weeks: null
+        weeks: null,
+        ph_claim: r.ph_expected != null ? {
+          expected: Number(r.ph_expected),
+          received: r.ph_received === null ? null : Number(r.ph_received),
+          filed: Boolean(r.ph_filed)
+        } : null
       }))
     ]
       .map((r) => ({

@@ -79,8 +79,6 @@ export default function App() {
         <Route path="admissions" element={<ProtectedRoute roles={STAFF_ROLES}><Admissions /></ProtectedRoute>} />
         <Route path="admissions/:id" element={<ProtectedRoute roles={STAFF_ROLES}><AdmissionDetail /></ProtectedRoute>} />
         <Route path="admissions/:id/partograph" element={<ProtectedRoute roles={STAFF_ROLES}><PartographPrint /></ProtectedRoute>} />
-        {/* Claims live inside Transactions as a tab — old links land there. */}
-        <Route path="philhealth-claims" element={<ProtectedRoute roles={STAFF_ROLES}><Navigate to="/transactions?tab=claims" replace /></ProtectedRoute>} />
         <Route
           path="admin/settings"
           element={

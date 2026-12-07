@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Card } from './UI/Card';
+import { Button } from './UI/Button';
+import { Modal } from './UI/Modal';
+import { useToast } from './UI/Toast';
+import { admissionService } from '../services/admissionService';
+import { patientService } from '../services/patientService';
+import { apiError } from '../services/api';
+
+const LABELS = {
+  awaiting_filing: { text: 'Awaiting filing', cls: 'bg-ink-100 text-ink-600 border-ink-200' },
+  awaiting_payment: { text: 'Filed — waiting for payment', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+  partially_paid: { text: 'Partially reimbursed', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+  reimbursed: { text: 'Reimbursed', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+};
+
+const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
+
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error('Could not read the file'));
+    r.readAsDataURL(file);
+  });
+}
+
+const toDateInput = (v) => (v ? String(v).slice(0, 10) : '');
+
+/**
+ * Simple PhilHealth claim record on a stay. The system already knows the PIN,
+ * packages and expected amount — staff only record when it was filed, the
+ * reference number, and what PhilHealth paid. The label is derived, never set.
+ */
+export function PhilHealthClaimCard({ admissionId, canEdit }) {
+  const toast = useToast();
+  const [bundle, setBundle] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [viewing, setViewing] = useState(null);
+  const [uploading, setUploading] = useState(null); // 'draft' | 'proof'
+  const fileRef = useRef(null);
+  const pendingKind = useRef('draft');
+
+  const [form, setForm] = useState({ filed_at: '', transmittal_no: '', amount_received: '', paid_at: '', notes: '' });
+
+  const load = useCallback(async () => {
+    try {
+      const data = await admissionService.philhealthClaim(admissionId);
+      setBundle(data);
+      const c = data.claim;
+      if (c) {
+        setForm({
+          filed_at: toDateInput(c.filed_at),
+          transmittal_no: c.transmittal_no || '',
+          amount_received: c.amount_received === null || c.amount_received === undefined ? '' : String(c.amount_received),
+          paid_at: toDateInput(c.paid_at),
+          notes: c.notes || ''
+        });
+      }
+    } catch (err) {
+      toast.error(apiError(err, 'Could not load the PhilHealth claim'));
+    } finally {
+      setLoading(false);
+    }
+  }, [admissionId, toast]);
+
+  useEffect(() => { setLoading(true); load(); }, [load]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      const data = await admissionService.savePhilhealthClaim(admissionId, {
+        filed_at: form.filed_at || null,
+        transmittal_no: form.transmittal_no.trim() || null,
+        amount_received: form.amount_received === '' ? null : Number(form.amount_received),
+        paid_at: form.paid_at || null,
+        notes: form.notes.trim() || null
+      });
+      setBundle(data);
+      toast.success('PhilHealth claim saved');
+    } catch (err) {
+      toast.error(apiError(err, 'Could not save the claim'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onPick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const kind = pendingKind.current;
+    setUploading(kind);
+    try {
+      const dataUrl = await readAsDataUrl(file);
+      await admissionService.addClaimAttachment(admissionId, dataUrl, kind);
+      toast.success(kind === 'proof' ? 'Proof photo attached' : 'Claim form photo attached');
+      await load();
+    } catch (err) {
+      toast.error(apiError(err, 'Upload failed'));
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  async function onRemove(img) {
+    if (!window.confirm('Remove this photo?')) return;
+    try {
+      await admissionService.removeClaimAttachment(admissionId, img.id);
+      toast.success('Photo removed');
+      setViewing(null);
+      await load();
+    } catch (err) {
+      toast.error(apiError(err, 'Remove failed'));
+    }
+  }
+
+  if (loading) return null;
+  if (!bundle?.claim) return null; // not a PhilHealth stay — nothing to show
+
+  const { claim, packages, attachments } = bundle;
+  const label = LABELS[claim.label] || LABELS.awaiting_filing;
+  const drafts = attachments.filter((i) => !String(i.label || '').includes('proof'));
+  const proofs = attachments.filter((i) => String(i.label || '').includes('proof'));
+  const pkgText = (packages || []).map((p) => p.label || p.name || p.code).filter(Boolean).join(', ');
+
+  const pick = (kind) => { pendingKind.current = kind; fileRef.current?.click(); };
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between mb-1">
+        <div>
+          <p className="font-semibold text-ink-900">PhilHealth claim</p>
+          <p className="text-xs text-ink-500">Record the filing and reimbursement for this stay</p>
+        </div>
+        <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-1 rounded border ${label.cls}`}>
+          {label.text}
+        </span>
+      </div>
+
+      <p className="text-xs text-ink-500 mb-3">
+        {pkgText || 'PhilHealth stay'} · expected {peso(claim.expected || claim.package_amount)}
+        {claim.member_pin ? ` · PIN ${claim.member_pin}` : ''}
+      </p>
+
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <label className="block">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Filed on</span>
+          <input type="date" className="input-base mt-1" value={form.filed_at}
+            disabled={!canEdit} onChange={(e) => setForm((f) => ({ ...f, filed_at: e.target.value }))} />
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Reference no.</span>
+          <input type="text" className="input-base mt-1" placeholder="Transmittal / claim ref" value={form.transmittal_no}
+            disabled={!canEdit} onChange={(e) => setForm((f) => ({ ...f, transmittal_no: e.target.value }))} />
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">PhilHealth paid</span>
+          <input type="number" min="0" step="0.01" className="input-base mt-1" placeholder="0.00" value={form.amount_received}
+            disabled={!canEdit} onChange={(e) => setForm((f) => ({ ...f, amount_received: e.target.value }))} />
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Paid on</span>
+          <input type="date" className="input-base mt-1" value={form.paid_at}
+            disabled={!canEdit} onChange={(e) => setForm((f) => ({ ...f, paid_at: e.target.value }))} />
+        </label>
+        <label className="block col-span-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Notes</span>
+          <input type="text" className="input-base mt-1" placeholder="Anything PhilHealth said" value={form.notes}
+            disabled={!canEdit} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} />
+        </label>
+      </div>
+
+      {canEdit && (
+        <div className="flex justify-end mt-3">
+          <Button onClick={save} loading={saving} disabled={saving}>Save claim</Button>
+        </div>
+      )}
+
+      {/* Photos — claim form draft before filing, proof of submission after */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4 pt-3 border-t border-ink-100">
+        {[
+          { kind: 'draft', title: 'Claim form photo', hint: 'Printed claim form / CF2 — attach before filing', items: drafts },
+          { kind: 'proof', title: 'Proof of submission', hint: 'Screenshot or photo of the filed claim', items: proofs }
+        ].map((slot) => (
+          <div key={slot.kind} className="rounded-lg border border-dashed border-ink-200 p-3">
+            <div className="flex items-center justify-between mb-2">
+              <div>
+                <p className="text-xs font-semibold text-ink-800">{slot.title}</p>
+                <p className="text-[10px] text-ink-400">{slot.hint}</p>
+              </div>
+              {canEdit && (
+                <Button variant="secondary" onClick={() => pick(slot.kind)} loading={uploading === slot.kind} disabled={!!uploading}>
+                  {slot.items.length ? 'Add' : 'Upload'}
+                </Button>
+              )}
+            </div>
+            {slot.items.length === 0 ? (
+              <p className="text-[11px] text-ink-400 italic">No photo yet</p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {slot.items.map((img) => (
+                  <button key={img.id} type="button" onClick={() => setViewing(img)}
+                    className="relative group rounded border border-ink-200 overflow-hidden hover:border-primary-400 transition">
+                    <img src={patientService.imageUrl(img.id)} alt={img.label} loading="lazy" className="w-20 h-20 object-cover" />
+                    {canEdit && (
+                      <span
+                        role="button"
+                        tabIndex={-1}
+                        onClick={(e) => { e.stopPropagation(); onRemove(img); }}
+                        className="absolute top-0.5 right-0.5 hidden group-hover:flex w-5 h-5 items-center justify-center rounded-full bg-ink-900/70 text-white text-[10px]"
+                      >×</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={onPick} />
+
+      <Modal open={!!viewing} onClose={() => setViewing(null)} title={viewing?.label || 'Claim photo'} size="xl">
+        {viewing && (
+          <div className="space-y-3">
+            <img src={patientService.imageUrl(viewing.id)} alt={viewing.label} className="w-full max-h-[70vh] object-contain rounded-lg bg-ink-50" />
+            {canEdit && <Button variant="secondary" onClick={() => onRemove(viewing)}>Remove photo</Button>}
+          </div>
+        )}
+      </Modal>
+    </Card>
+  );
+}

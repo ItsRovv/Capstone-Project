@@ -13,6 +13,7 @@ import { AdmissionFields, admissionToForm, emptyAdmissionForm, formToPayload } f
 import { StepDelivery, StepBaby, deliveryToDraft, draftToPayload } from '../components/admission/StepDelivery';
 import { StepItems } from '../components/admission/StepItems';
 import { StepDischarge } from '../components/admission/StepDischarge';
+import { PhilHealthClaimCard } from '../components/PhilHealthClaimCard';
 import { StepNotes } from '../components/admission/StepNotes';
 import { StepVitals } from '../components/admission/StepVitals';
 import { StepLabor } from '../components/admission/StepLabor';
@@ -406,10 +407,13 @@ export function AdmissionDetail() {
             <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} />
           )}
           {step === 'discharge' && (
-            <StepDischarge
-              detail={detail} byGroup={byGroup} labelFor={labelFor} canEdit={canEdit} isClinical={isClinical}
-              onChanged={() => load({ resetForms: true })} onPrint={() => window.print()}
-            />
+            <div className="space-y-6">
+              <StepDischarge
+                detail={detail} byGroup={byGroup} labelFor={labelFor} canEdit={canEdit} isClinical={isClinical}
+                onChanged={() => load({ resetForms: true })} onPrint={() => window.print()}
+              />
+              <PhilHealthClaimCard admissionId={admission.id} canEdit={isClinical} />
+            </div>
           )}
 
           {isClinical && <HistoryCard admissionId={admission.id} />}

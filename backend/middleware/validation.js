@@ -309,6 +309,15 @@ const claimUpdateSchema = Joi.object({
   }).unknown(false)
 }).unknown(false);
 
+// The simplified claim record on an admission — staff only ever fill these.
+const admissionClaimSchema = Joi.object({
+  filed_at: Joi.date().allow(null, ''),
+  transmittal_no: shortText(60),
+  amount_received: Joi.number().min(0).max(9999999).allow(null, ''),
+  paid_at: Joi.date().allow(null, ''),
+  notes: shortText(2000)
+}).unknown(false);
+
 const claimStatusSchema = Joi.object({
   status: Joi.string().trim().required(),
   claim_number: shortText(60),
@@ -461,6 +470,7 @@ function validateItemQuantity(data) { return runValidation(itemQuantitySchema, d
 function validateDischarge(data) { return runValidation(dischargeSchema, data, ['disposition', 'final_diagnosis', 'instructions', 'override_reason']); }
 function validateReferral(data) { return runValidation(referralSchema, data, ['facility', 'reason', 'transport', 'notes']); }
 function validateClaimUpdate(data) { return runValidation(claimUpdateSchema, data); }
+function validateAdmissionClaim(data) { return runValidation(admissionClaimSchema, data); }
 function validateClaimStatus(data) { return runValidation(claimStatusSchema, data); }
 function validateClinicOption(data) { return runValidation(clinicOptionSchema, data, ['label', 'category']); }
 function validateClinicOptionUpdate(data) { return runValidation(clinicOptionUpdateSchema, data, ['label', 'category']); }
@@ -482,6 +492,7 @@ module.exports = {
   validateReferral,
   validateClaimUpdate,
   validateClaimStatus,
+  validateAdmissionClaim,
   validateClinicOption,
   validateClinicOptionUpdate,
   validateSetting,

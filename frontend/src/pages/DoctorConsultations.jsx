@@ -99,6 +99,10 @@ const FOLLOWUP_STATUS_META = {
 function FollowUpMiniRow({ r, inQueue, onQueue }) {
   const meta = FOLLOWUP_TYPE_META[r.due_kind] || FOLLOWUP_TYPE_META.normal;
   const status = FOLLOWUP_STATUS_META[r.status] || FOLLOWUP_STATUS_META.scheduled;
+  // PhilHealth reimbursement still owed on this patient's discharge — chip only
+  // appears while money is outstanding; it disappears once reimbursed.
+  const ph = r.ph_claim;
+  const phUnpaid = ph ? Math.max(0, Number(ph.expected || 0) - Number(ph.received || 0)) : 0;
   return (
     <div className={`flex items-center gap-2 p-2 rounded-lg border ${status.row}`}>
       <div className="flex-1 min-w-0">
@@ -110,6 +114,14 @@ function FollowUpMiniRow({ r, inQueue, onQueue }) {
             {r.first_name} {r.last_name}
           </Link>
           <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${status.cls}`}>{status.label}</span>
+          {phUnpaid > 0 && (
+            <span
+              className="rounded px-1 py-0.5 text-[10px] font-semibold bg-violet-100 text-violet-800"
+              title={ph.filed ? 'PhilHealth claim filed — payment pending' : 'PhilHealth claim not filed yet'}
+            >
+              PH unpaid ₱{phUnpaid.toLocaleString('en-PH', { maximumFractionDigits: 0 })}
+            </span>
+          )}
         </div>
         <p className="text-xs text-ink-500 truncate">
           {r.due_date ? `due ${formatDay(r.due_date)}` : 'Follow-up'}

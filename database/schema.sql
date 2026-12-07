@@ -180,6 +180,9 @@ CREATE TABLE IF NOT EXISTS patient_images (
 );
 
 ALTER TABLE patient_images ADD COLUMN IF NOT EXISTS pregnancy_id BIGINT REFERENCES pregnancies(id) ON DELETE SET NULL;
+-- Links a photo to the stay it belongs to (e.g. PhilHealth claim attachments).
+ALTER TABLE patient_images ADD COLUMN IF NOT EXISTS admission_id BIGINT REFERENCES admissions(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_patient_images_admission ON patient_images (admission_id);
 
 CREATE INDEX IF NOT EXISTS idx_consultation_transactions_patient ON consultation_transactions (patient_id);
 CREATE INDEX IF NOT EXISTS idx_consultation_transactions_consultation ON consultation_transactions (consultation_id);

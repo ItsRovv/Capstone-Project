@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from './Icon';
 import api from '../services/api';
 import { useToast } from './UI/Toast';
-import { useAuth } from '../contexts/AuthContext';
-import { canViewModule } from '../lib/modules';
 import { timeAgo } from '../lib/admission';
 
 const REFRESH_MS = 5 * 60 * 1000; // re-check every 5 minutes while the app is open
@@ -15,7 +13,6 @@ const ACTIVITY_WINDOW_MS = 15 * 60 * 1000;
 // Visits due within this many days show up in the bell (plus anything overdue).
 const DUE_AHEAD_DAYS = 5;
 const VISITS_SHOWN = 8;
-const CLAIMS_SHOWN = 5;
 
 const ACTIVITY_DOT = {
   success: 'bg-emerald-500',
@@ -54,38 +51,15 @@ function dueText(row) {
   return { cls: 'text-emerald-600 font-semibold', text: `Due ${formatDate(row.due_date)} · in ${row.days_until}d` };
 }
 
-/**
- * Bell icon in the header. Two feeds live here:
- *  - "Recent activity": every toast (saves, errors, info) recorded by the
- *    ToastProvider — the bell rings and shows an unread dot when new ones land.
- *  - "Visits due": returning patients whose next scheduled visit is today,
- *    overdue, or coming up within the next few days.
- */
-function claimText(c) {
-  if (c.status === 'returned') {
-    return { cls: 'text-amber-600 font-semibold', text: 'Returned — fix and refile within 60 days of their notice' };
-  }
-  if (c.deadline_days_left === null || c.deadline_days_left === undefined) {
-    return { cls: 'text-ink-500', text: 'Waiting for discharge to start the 60-day clock' };
-  }
-  if (c.deadline_days_left <= 0) return { cls: 'text-red-600 font-semibold', text: 'Filing deadline passed' };
-  if (c.deadline_days_left <= 7) return { cls: 'text-red-600 font-semibold', text: `${c.deadline_days_left}d left to file` };
-  if (c.deadline_days_left <= 14) return { cls: 'text-amber-600 font-semibold', text: `${c.deadline_days_left}d left to file` };
-  return { cls: 'text-emerald-600 font-semibold', text: `${c.deadline_days_left}d left to file` };
-}
-
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([]);
-  const [claims, setClaims] = useState([]);
   const [readAt, setReadAt] = useState(() => Date.now());
   const [ringNonce, setRingNonce] = useState(0);
   const ref = useRef(null);
   const lastActivityId = useRef(null);
   const navigate = useNavigate();
   const { activity } = useToast();
-  const { user } = useAuth();
-  const canSeeClaims = canViewModule(user, 'philhealth-claims');
 
   useEffect(() => {
     let cancelled = false;
@@ -106,28 +80,6 @@ export function NotificationBell() {
     const t = setInterval(load, REFRESH_MS);
     return () => { cancelled = true; clearInterval(t); };
   }, []);
-
-  // PhilHealth claims still needing action — new claims to file, returned ones
-  // to fix. Claims live under Transactions → PhilHealth Claims.
-  useEffect(() => {
-    if (!canSeeClaims) { setClaims([]); return undefined; }
-    let cancelled = false;
-    async function loadClaims() {
-      try {
-        const { data } = await api.get('/philhealth-claims');
-        const actionable = (Array.isArray(data) ? data : [])
-          .filter((c) => ['not_submitted', 'returned'].includes(c.status))
-          .sort((a, b) => (a.deadline_days_left ?? 9999) - (b.deadline_days_left ?? 9999))
-          .slice(0, CLAIMS_SHOWN);
-        if (!cancelled) setClaims(actionable);
-      } catch {
-        if (!cancelled) setClaims([]);
-      }
-    }
-    loadClaims();
-    const t = setInterval(loadClaims, REFRESH_MS);
-    return () => { cancelled = true; clearInterval(t); };
-  }, [canSeeClaims]);
 
   // Ring the bell once per new activity notification (skips pre-existing
   // history on first mount).
@@ -164,13 +116,9 @@ export function NotificationBell() {
   // warnings beats blue info beats green success).
   const visitTone = rows.some((r) => !r.returned_today && r.due_date && r.days_until <= 0) ? 'error'
     : pendingVisits > 0 ? 'warning' : null;
-  // Claims needing filing/fixing — red near the deadline, amber otherwise.
-  const claimsTone = claims.length === 0 ? null
-    : claims.some((c) => c.status === 'returned' || (c.deadline_days_left != null && c.deadline_days_left <= 7)) ? 'error'
-    : 'warning';
-  const badgeTotal = unread + pendingVisits + claims.length;
+  const badgeTotal = unread + pendingVisits;
   const badgeTone = TONE_SEVERITY.find((t) =>
-    (visitTone === t) || (claimsTone === t) || (unreadTone === t && unread > 0)
+    (visitTone === t) || (unreadTone === t && unread > 0)
   ) || 'success';
 
   function toggle() {
@@ -183,11 +131,6 @@ export function NotificationBell() {
   function openPatient(row) {
     setOpen(false);
     navigate(`/patients/${row.patient_id}`);
-  }
-
-  function openClaim(c) {
-    setOpen(false);
-    navigate(`/transactions?tab=claims&claim=${c.id}`);
   }
 
   return (
@@ -256,32 +199,6 @@ export function NotificationBell() {
                 </button>
               );
             })}
-            {canSeeClaims && (
-              <>
-                <p className="px-3 pt-2 pb-1 border-t border-ink-100 mt-1 text-[10px] font-bold text-ink-400 uppercase tracking-wider">
-                  PhilHealth claims to file
-                </p>
-                {claims.length === 0 && (
-                  <p className="px-3 py-4 text-sm text-ink-500 text-center">No claims waiting</p>
-                )}
-                {claims.map((c) => {
-                  const d = claimText(c);
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => openClaim(c)}
-                      className="w-full text-left px-3 py-2 hover:bg-ink-50 border-b border-ink-50 last:border-0"
-                    >
-                      <p className="text-sm font-medium text-ink-900 truncate">
-                        {c.patient_name || `Admission #${c.admission_id}`}
-                      </p>
-                      <p className={`text-xs mt-0.5 ${d.cls}`}>{d.text}</p>
-                    </button>
-                  );
-                })}
-              </>
-            )}
           </div>
         </div>
       )}

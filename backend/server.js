@@ -18,7 +18,6 @@ const pregnancyRoutes = require('./routes/pregnancies');
 const pregnancyTrackingRoutes = require('./routes/pregnancyTracking');
 const queueRoutes = require('./routes/queue');
 const admissionRoutes = require('./routes/admissions');
-const philhealthClaimRoutes = require('./routes/philhealthClaims');
 const monitoringRoutes = require('./routes/monitoring');
 const moduleAccess = require('./middleware/moduleAccess');
 const clinicOptionRoutes = require('./routes/clinicOptions');
@@ -213,7 +212,6 @@ mountV1('/reports', reportRoutes);
 mountV1('/summary', summaryRoutes);
 mountV1('/queue', queueRoutes);
 mountV1('/admissions', admissionRoutes);
-mountV1('/philhealth-claims', philhealthClaimRoutes);
 mountV1('/monitoring', monitoringRoutes);
 mountV1('/clinic', clinicOptionRoutes);
 // n8n / external automation (token-protected via x-automation-token header).

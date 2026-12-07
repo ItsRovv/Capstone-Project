@@ -11,7 +11,6 @@ const PREFIXES = [
   ['/consultations', 'consultations'],
   ['/queue', 'consultations'],
   ['/admissions', 'admissions'],
-  ['/philhealth-claims', 'philhealth-claims'],
   ['/monitoring', 'monitoring'],
   ['/patients', 'patients'],
   ['/reports', 'reports'],
@@ -31,7 +30,6 @@ const FOLLOWUP_PATHS = new Set(['/monitoring/followups-month', '/monitoring/retu
 const LABELS = {
   'pregnancy-tracking': 'Pregnancy Tracking', transactions: 'Transactions', consultations: 'Consultation',
   admissions: 'Admission and Discharge', monitoring: 'Monitoring', patients: 'Patients',
-  'philhealth-claims': 'PhilHealth Claims',
   reports: 'Reports', 'clinic-settings': 'Clinic Settings'
 };
 
@@ -47,17 +45,17 @@ const ROLE_MODULES = {
   clinical_consultant: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
     admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'off',
-    'clinic-settings': 'view', 'philhealth-claims': 'edit'
+    'clinic-settings': 'view'
   },
   admission_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'view', transactions: 'view',
     admissions: 'edit', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
-    'clinic-settings': 'view', 'philhealth-claims': 'edit'
+    'clinic-settings': 'view'
   },
   midwife_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
     admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'edit',
-    'clinic-settings': 'view', 'philhealth-claims': 'view'
+    'clinic-settings': 'view'
   },
   it_staff: {
     'clinic-settings': 'edit'
@@ -66,7 +64,7 @@ const ROLE_MODULES = {
 
 // Modules that expose patient data — IT staff must never reach them, not even
 // the shared read paths used by pickers elsewhere in the app.
-const IT_BLOCKED = new Set(['patients', 'consultations', 'transactions', 'admissions', 'monitoring', 'reports', 'pregnancy-tracking', 'philhealth-claims']);
+const IT_BLOCKED = new Set(['patients', 'consultations', 'transactions', 'admissions', 'monitoring', 'reports', 'pregnancy-tracking']);
 
 const TTL_MS = 10 * 1000;
 const cache = new Map();

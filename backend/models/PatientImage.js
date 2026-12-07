@@ -4,17 +4,26 @@ const db = require('../config/db');
 class PatientImage {
   static async listByPatient(patientId) {
     const [rows] = await db.execute(
-      `SELECT id, patient_id, pregnancy_id, label, mime, uploaded_by, created_at, octet_length(data) AS size
+      `SELECT id, patient_id, pregnancy_id, admission_id, label, mime, uploaded_by, created_at, octet_length(data) AS size
        FROM patient_images WHERE patient_id = ? ORDER BY created_at DESC`,
       [patientId]
     );
     return rows;
   }
 
-  static async create({ patient_id, pregnancy_id, label, mime, data, uploaded_by }) {
+  static async listByAdmission(admissionId) {
+    const [rows] = await db.execute(
+      `SELECT id, patient_id, pregnancy_id, admission_id, label, mime, uploaded_by, created_at, octet_length(data) AS size
+       FROM patient_images WHERE admission_id = ? ORDER BY created_at DESC`,
+      [admissionId]
+    );
+    return rows;
+  }
+
+  static async create({ patient_id, pregnancy_id, admission_id, label, mime, data, uploaded_by }) {
     const [result] = await db.execute(
-      'INSERT INTO patient_images (patient_id, pregnancy_id, label, mime, data, uploaded_by) VALUES (?, ?, ?, ?, ?, ?)',
-      [patient_id, pregnancy_id ?? null, label, mime, data, uploaded_by ?? null]
+      'INSERT INTO patient_images (patient_id, pregnancy_id, admission_id, label, mime, data, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [patient_id, pregnancy_id ?? null, admission_id ?? null, label, mime, data, uploaded_by ?? null]
     );
     return result.insertId;
   }

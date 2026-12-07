@@ -113,7 +113,8 @@ class PhilhealthClaim {
     const direct = {
       patient_name: 'patient_name', member_pin: 'member_pin', claim_number: 'claim_number',
       transmittal_no: 'transmittal_no', transmission_control_no: 'transmission_control_no',
-      deficiency_note: 'deficiency_note', denial_reason: 'denial_reason', notes: 'notes'
+      deficiency_note: 'deficiency_note', denial_reason: 'denial_reason', notes: 'notes',
+      filed_at: 'filed_at', paid_at: 'paid_at', amount_received: 'amount_received'
     };
     for (const [key, col] of Object.entries(direct)) {
       if (data[key] !== undefined) { sets.push(`${col} = ?`); values.push(data[key] === '' ? null : data[key]); }

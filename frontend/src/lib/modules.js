@@ -9,7 +9,6 @@ export const MODULES = [
   { key: 'consultations', label: 'Consultation / Daily Queue' },
   { key: 'transactions', label: 'Transactions' },
   { key: 'admissions', label: 'Admission and Discharge' },
-  { key: 'philhealth-claims', label: 'PhilHealth Claims' },
   { key: 'reports', label: 'Reports' },
   { key: 'pregnancy-tracking', label: 'Pregnancy Tracking' },
   { key: 'monitoring', label: 'Monitoring' },
@@ -23,7 +22,6 @@ const ROUTE_MAP = [
   ['/pregnancy-tracking', 'pregnancy-tracking'],
   ['/transactions', 'transactions'],
   ['/admissions', 'admissions'],
-  ['/philhealth-claims', 'philhealth-claims'],
   ['/monitoring', 'monitoring'],
   ['/patients', 'patients'],
   ['/consultations', 'consultations'],
@@ -50,17 +48,17 @@ export const ROLE_MODULES = {
   clinical_consultant: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
     admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'off',
-    'clinic-settings': 'view', 'philhealth-claims': 'edit'
+    'clinic-settings': 'view'
   },
   admission_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'view', transactions: 'view',
     admissions: 'edit', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
-    'clinic-settings': 'view', 'philhealth-claims': 'edit'
+    'clinic-settings': 'view'
   },
   midwife_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
     admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'edit',
-    'clinic-settings': 'view', 'manage-users': 'off', 'philhealth-claims': 'view'
+    'clinic-settings': 'view', 'manage-users': 'off'
   },
   it_staff: {
     'clinic-settings': 'edit', 'manage-users': 'edit'
@@ -92,7 +90,6 @@ const MODULE_ROUTES = {
   consultations: '/consultations',
   transactions: '/transactions',
   admissions: '/admissions',
-  'philhealth-claims': '/transactions?tab=claims',
   reports: '/reports',
   'pregnancy-tracking': '/pregnancy-tracking',
   monitoring: '/monitoring',

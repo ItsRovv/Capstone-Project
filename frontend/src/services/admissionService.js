@@ -43,7 +43,12 @@ export const admissionService = {
   acknowledgeRisk: (id, reason) => api.post(`/admissions/${id}/risk-ack`, { reason }).then(data),
   followups: (state = 'pending') => api.get('/admissions/followups', { params: { state } }).then(data),
   completeFollowup: (id, notes) => api.post(`/admissions/followups/${id}/done`, { notes }).then(data),
-  missFollowup: (id) => api.post(`/admissions/followups/${id}/missed`).then(data)
+  missFollowup: (id) => api.post(`/admissions/followups/${id}/missed`).then(data),
+  philhealthClaim: (id) => api.get(`/admissions/${id}/philhealth-claim`).then(data),
+  savePhilhealthClaim: (id, payload) => api.patch(`/admissions/${id}/philhealth-claim`, payload).then(data),
+  addClaimAttachment: (id, dataUrl, kind = 'draft') =>
+    api.post(`/admissions/${id}/claim-attachments`, { dataUrl, kind }).then(data),
+  removeClaimAttachment: (id, imageId) => api.delete(`/admissions/${id}/claim-attachments/${imageId}`).then(data)
 };
 
 export const clinicService = {

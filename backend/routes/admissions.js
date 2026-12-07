@@ -7,6 +7,7 @@ const Patient = require('../models/Patient');
 const Pregnancy = require('../models/Pregnancy');
 const PregnancyTrackingForm = require('../models/PregnancyTrackingForm');
 const ConsultationTransaction = require('../models/ConsultationTransaction');
+const PatientImage = require('../models/PatientImage');
 const PhilhealthClaim = require('../models/PhilhealthClaim');
 const Queue = require('../models/Queue');
 const AuditLog = require('../models/AuditLog');
@@ -16,7 +17,7 @@ const { requireAdmissionAccess, requireStaff, requireClinical, requireClinicalSi
 const {
   validateAdmission, validateAdmissionUpdate, validateDelivery, validateAdmissionItem,
   validateDischarge, validateReferral, validatePackages, validateMidwifeNote, validateVitals, validateLaborEntry, validateChecklist,
-  validateReason, validateItemQuantity, validateNoteCorrection, validateMedication
+  validateReason, validateItemQuantity, validateNoteCorrection, validateMedication, validateAdmissionClaim
 } = require('../middleware/validation');
 const User = require('../models/User');
 const svc = require('../services/admissionService');
@@ -885,6 +886,102 @@ router.post('/:id/transaction', requireClinical, loadAdmission({ allowLockedFor:
       id: transactionId, updated: Boolean(existing), total_amount: payload.total_amount,
       message: existing ? 'Transaction updated with the latest items' : 'Transaction created for the front desk'
     });
+  } catch (err) { routeError(res, err); }
+});
+
+// ── PhilHealth claim record ──────────────────────────────────────────────
+// One simple record per PhilHealth stay: what was billed, proof photos, when
+// it was filed, and what PhilHealth paid. No workflow — the label is derived.
+
+// awaiting_filing → awaiting_payment → partially_paid → reimbursed
+function claimLabel(c) {
+  if (!c) return null;
+  const expected = Number(c.package_amount || 0);
+  const received = c.amount_received === null || c.amount_received === undefined ? null : Number(c.amount_received);
+  if (received !== null && (expected <= 0 ? received > 0 : received >= expected)) return 'reimbursed';
+  if (received !== null) return 'partially_paid';
+  if (c.filed_at) return 'awaiting_payment';
+  return 'awaiting_filing';
+}
+
+async function claimBundle(admissionId) {
+  let claim = await PhilhealthClaim.findByAdmissionId(admissionId);
+  // First look at a PhilHealth stay opens the record even before discharge —
+  // staff can attach the draft claim form while the patient is still admitted.
+  if (!claim) {
+    const a = await Admission.findById(admissionId);
+    if (a && String(a.medicare || '').startsWith('philhealth')) {
+      await ensureClaimForAdmission(a.id, { userId: null });
+      claim = await PhilhealthClaim.findByAdmissionId(admissionId);
+    }
+  }
+  if (!claim) return { claim: null, label: null, packages: [], attachments: [] };
+  const [packages, attachments] = await Promise.all([
+    resolvePackages(claim.package_codes),
+    PatientImage.listByAdmission(admissionId).catch(() => [])
+  ]);
+  return {
+    claim: { ...claim, label: claimLabel(claim), expected: Number(claim.package_amount || 0) },
+    label: claimLabel(claim),
+    packages,
+    attachments: (attachments || []).filter((i) => String(i.label || '').startsWith('PhilHealth claim'))
+  };
+}
+
+router.get('/:id/philhealth-claim', loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+  try {
+    res.json(await claimBundle(Number(req.params.id)));
+  } catch (err) { routeError(res, err); }
+});
+
+router.patch('/:id/philhealth-claim', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+  try {
+    const { error, value } = validateAdmissionClaim(req.body);
+    if (error) return bad(res, error);
+    const claim = await PhilhealthClaim.findByAdmissionId(req.params.id);
+    if (!claim) return res.status(404).json({ message: 'No PhilHealth claim for this stay.' });
+    await PhilhealthClaim.update(claim.id, value, req.user.id);
+    await audit(req, 'UPDATE', claim.id, undefined, value, 'philhealth_claims');
+    res.json(await claimBundle(Number(req.params.id)));
+  } catch (err) { routeError(res, err); }
+});
+
+// Claim photos — the printed claim form before filing, the submitted proof after.
+// Stored as patient_images tagged to this stay; kind picks the slot label.
+const CLAIM_IMAGE_RE = /^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/i;
+const CLAIM_IMAGE_MAX = 12 * 1024 * 1024;
+
+router.post('/:id/claim-attachments', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+  try {
+    const kind = req.body?.kind === 'proof' ? 'proof' : 'draft';
+    const m = CLAIM_IMAGE_RE.exec(String(req.body?.dataUrl || ''));
+    if (!m) return res.status(400).json({ message: 'Image must be PNG, JPG, WebP or GIF' });
+    const data = Buffer.from(m[2], 'base64');
+    if (!data.length) return res.status(400).json({ message: 'The image data is empty' });
+    if (data.length > CLAIM_IMAGE_MAX) return res.status(413).json({ message: 'Image too large — keep it under 12 MB' });
+    const a = req.admission;
+    const id = await PatientImage.create({
+      patient_id: a.patient_id,
+      admission_id: a.id,
+      label: `PhilHealth claim — ${kind === 'proof' ? 'proof of submission' : 'claim form'}`,
+      mime: m[1].toLowerCase(),
+      data,
+      uploaded_by: req.user?.id
+    });
+    await audit(req, 'CREATE', id, undefined, { admission_id: a.id, kind }, 'patient_images');
+    res.status(201).json({ id, message: 'Photo attached' });
+  } catch (err) { routeError(res, err); }
+});
+
+router.delete('/:id/claim-attachments/:imageId', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+  try {
+    const img = await PatientImage.findById(req.params.imageId);
+    if (!img || Number(img.admission_id) !== Number(req.params.id) || !String(img.label || '').startsWith('PhilHealth claim')) {
+      return res.status(404).json({ message: 'Attachment not found' });
+    }
+    await PatientImage.remove(img.id);
+    await audit(req, 'DELETE', img.id, { admission_id: img.admission_id, label: img.label }, undefined, 'patient_images');
+    res.json({ message: 'Photo removed' });
   } catch (err) { routeError(res, err); }
 });
 

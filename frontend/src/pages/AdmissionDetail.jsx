@@ -391,6 +391,20 @@ export function AdmissionDetail() {
             onRefer={openRefer} onChanged={() => load({ resetForms: true })}
           />
 
+          {admission.stay_kind === 'newborn' && (
+            <div className="rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900">
+              <p className="font-semibold">Newborn stay — mother referred to another facility</p>
+              <p className="text-xs mt-0.5">
+                This admission charts the baby's care only.{' '}
+                {admission.mother_admission_id && (
+                  <button type="button" className="font-medium underline hover:text-violet-700" onClick={() => navigate(`/admissions/${admission.mother_admission_id}`)}>
+                    Open the mother's stay
+                  </button>
+                )}
+                {' '}— discharge this stay separately when the baby goes home.
+              </p>
+            </div>
+          )}
           {warnings.map((w) => (
             <div key={w.code} className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900 flex gap-2.5">
               <span className="font-bold">!</span>

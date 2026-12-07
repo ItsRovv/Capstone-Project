@@ -40,6 +40,7 @@ export const admissionService = {
   chartingActivity: (params) => api.get('/monitoring/charting-activity', { params }).then(data),
   staff: (params) => api.get('/admissions/staff', { params }).then(data),
   refer: (id, payload) => api.post(`/admissions/${id}/referral`, payload).then(data),
+  createNewbornStay: (id, newbornId) => api.post(`/admissions/${id}/newborn-stay`, { newborn_id: newbornId }).then(data),
   reverseReferral: (id, reason) => api.post(`/admissions/${id}/referral/reverse`, { reason }).then(data),
   acknowledgeRisk: (id, reason) => api.post(`/admissions/${id}/risk-ack`, { reason }).then(data),
   followups: (state = 'pending') => api.get('/admissions/followups', { params: { state } }).then(data),

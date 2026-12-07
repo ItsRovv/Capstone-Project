@@ -1,4 +1,5 @@
 const Patient = require('../models/Patient');
+const db = require('../config/db');
 const Admission = require('../models/Admission');
 const ClinicOption = require('../models/ClinicOption');
 const PhilhealthClaim = require('../models/PhilhealthClaim');
@@ -66,4 +67,32 @@ async function ensureClaimForAdmission(admissionId, { dischargedAt = null, userI
   }
 }
 
-module.exports = { ensureClaimForAdmission };
+// PhilHealth step-up referral benefit amounts by stage of care (Circular
+// 2026-0004/0006): stabilization, subsequent inpatient care, and completed
+// delivery care respectively.
+const STEP_UP_BENEFITS = { stage_1: 1600, stage_2: 8500, stage_3: 14700 };
+
+// After a post-delivery referral the stay's claim is a step-up referral claim,
+// not the normal delivery benefit. Marks the claim (creating it first if the
+// cashier hasn't posted the statement yet) and records the benefit amount.
+// Best-effort like ensureClaimForAdmission — never throws.
+async function markStepUpClaim(admissionId, stage, userId) {
+  try {
+    const claim = await ensureClaimForAdmission(admissionId, { dischargedAt: new Date(), userId });
+    if (!claim) return null;
+    const benefit = STEP_UP_BENEFITS[stage] ?? null;
+    await db.execute(
+      `UPDATE philhealth_claims
+       SET claim_type = 'step_up_referral', benefit_amount = COALESCE(?, benefit_amount),
+           updated_by = ?, updated_at = NOW()
+       WHERE id = ?`,
+      [benefit, userId || null, claim.id]
+    );
+    return PhilhealthClaim.findById(claim.id);
+  } catch (e) {
+    console.warn('[philhealth] step-up claim mark failed:', e.message);
+    return null;
+  }
+}
+
+module.exports = { ensureClaimForAdmission, markStepUpClaim, STEP_UP_BENEFITS };

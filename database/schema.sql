@@ -963,3 +963,12 @@ BEGIN
     CREATE INDEX IF NOT EXISTS idx_patient_images_pregnancy ON patient_images (pregnancy_id);
   END IF;
 END $$;
+
+-- Step-up referral (mother referred after delivery, baby stays at the clinic)
+-- and the PhilHealth step-up referral benefit on the claim.
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS stay_kind VARCHAR(20) NOT NULL DEFAULT 'mother';
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS mother_admission_id BIGINT REFERENCES admissions(id) ON DELETE SET NULL;
+ALTER TABLE newborns ADD COLUMN IF NOT EXISTS stay_admission_id BIGINT REFERENCES admissions(id) ON DELETE SET NULL;
+ALTER TABLE referrals ADD COLUMN IF NOT EXISTS step_up_stage VARCHAR(20);
+ALTER TABLE philhealth_claims ADD COLUMN IF NOT EXISTS claim_type VARCHAR(30) NOT NULL DEFAULT 'delivery';
+ALTER TABLE philhealth_claims ADD COLUMN IF NOT EXISTS benefit_amount NUMERIC(12,2);

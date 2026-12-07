@@ -914,7 +914,7 @@ router.put('/:id/packages', requireClinical, loadAdmission({ allowLockedFor: ['*
 // referral) — and earlier still when the cashier posts the statement of account
 // (see consultationTransactions). The encoder picks it up under Transactions →
 // PhilHealth Claims afterwards. Never blocks the clinical step.
-const { ensureClaimForAdmission } = require('../services/philhealthClaimService');
+const { ensureClaimForAdmission, markStepUpClaim } = require('../services/philhealthClaimService');
 const maybeCreatePhilhealthClaim = (a, { at, userId } = {}) =>
   ensureClaimForAdmission(a, { dischargedAt: at || new Date(), userId });
 
@@ -1139,10 +1139,37 @@ router.post('/:id/referral', requireClinicalSigner, loadAdmission(), async (req,
       return res.status(409).json({ message: `A patient who is "${req.admission.status}" cannot be referred.` });
     }
     const id = await Admission.refer(req.params.id, value, req.user.id);
+    // Delivered here, then referred on = PhilHealth step-up referral benefit,
+    // not the normal delivery claim. Only when a delivery was actually recorded.
+    const hadDelivery = Boolean(await Admission.getDelivery(req.params.id));
+    if (hadDelivery && value.step_up_stage && value.step_up_stage !== 'not_applicable') {
+      await markStepUpClaim(req.params.id, value.step_up_stage, req.user.id);
+    }
     await maybeCreatePhilhealthClaim(req.admission, { at: new Date(), userId: req.user.id });
     await audit(req, 'UPDATE', Number(req.params.id), { status: req.admission.status }, { status: 'referred', facility: value.facility });
     res.status(201).json({ id, message: 'Patient referred' });
   } catch (err) { routeError(res, err); }
+});
+
+// Step-up referral, hybrid flow: mother referred after delivery, baby stays.
+// Creates the baby's own patient record + admission so charting, medications
+// and billing work normally; the baby is discharged separately when well.
+router.post('/:id/newborn-stay', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
+  try {
+    const newbornId = Number(req.body?.newborn_id);
+    if (!Number.isInteger(newbornId) || newbornId <= 0) {
+      return res.status(400).json({ message: 'Choose which baby is staying at the clinic.' });
+    }
+    if (!['referred', 'delivered', 'discharged'].includes(req.admission.status)) {
+      return res.status(409).json({ message: 'A newborn stay can only be created once the mother has delivered and is referred or discharged.' });
+    }
+    const result = await Admission.createNewbornStay({ motherAdmissionId: Number(req.params.id), newbornId, userId: req.user.id });
+    await audit(req, 'CREATE', result.admissionId, undefined, { newborn_stay: true, mother_admission: Number(req.params.id), newborn_id: newbornId }, 'admissions');
+    res.status(201).json({ ...result, message: 'Newborn stay created' });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ message: err.message });
+    routeError(res, err);
+  }
 });
 
 // A doctor (or the administrator) can undo a referral with a reason; the locked steps reopen.

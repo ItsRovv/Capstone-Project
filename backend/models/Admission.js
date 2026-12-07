@@ -392,14 +392,15 @@ class Admission {
     const d = enc(data, REFERRAL_ENC);
     return db.transaction(async (tx) => {
       const [result] = await tx.execute(
-        `INSERT INTO referrals (admission_id, facility, reason, referred_at, departed_at, arrived_at, transport, notes, referred_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO referrals (admission_id, facility, reason, referred_at, departed_at, arrived_at, transport, notes, referred_by, step_up_stage)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (admission_id) DO UPDATE SET
            facility = EXCLUDED.facility, reason = EXCLUDED.reason, referred_at = EXCLUDED.referred_at,
            departed_at = EXCLUDED.departed_at, arrived_at = EXCLUDED.arrived_at,
            transport = EXCLUDED.transport, notes = EXCLUDED.notes, referred_by = EXCLUDED.referred_by,
+           step_up_stage = EXCLUDED.step_up_stage,
            reversed_at = NULL, reversed_by = NULL, reverse_reason = NULL`,
-        [admissionId, d.facility, clean(d.reason), d.referred_at ?? new Date(), d.departed_at ?? d.referred_at ?? new Date(), d.arrived_at ?? null, clean(d.transport), clean(d.notes), userId ?? null]
+        [admissionId, d.facility, clean(d.reason), d.referred_at ?? new Date(), d.departed_at ?? d.referred_at ?? new Date(), d.arrived_at ?? null, clean(d.transport), clean(d.notes), userId ?? null, data.step_up_stage || null]
       );
       await tx.execute("UPDATE admissions SET status = 'referred' WHERE id = ?", [admissionId]);
       return result.insertId;
@@ -843,6 +844,65 @@ class Admission {
 
   static async updateNewbornCare(newbornId, essentialCare) {
     await db.execute('UPDATE newborns SET essential_care = ?::jsonb WHERE id = ?', [JSON.stringify(essentialCare ?? []), newbornId]);
+  }
+
+  // Step-up referral, hybrid flow: the mother is referred to a hospital after
+  // delivering here, but the baby stays at the clinic for monitoring. The baby
+  // gets a real patient record and his own admission (stay_kind 'newborn',
+  // linked back to the mother's stay) so vitals, medications and billing all
+  // work through the normal charting steps. Discharged separately when well.
+  static async createNewbornStay({ motherAdmissionId, newbornId, userId }) {
+    const Patient = require('./Patient');
+    const mother = await Admission.findById(motherAdmissionId);
+    if (!mother) throw Object.assign(new Error('Mother admission not found'), { status: 404 });
+    const [deliveryRows] = await db.execute('SELECT * FROM deliveries WHERE admission_id = ?', [motherAdmissionId]);
+    const delivery = deliveryRows[0];
+    if (!delivery) throw Object.assign(new Error('No delivery is recorded on this stay'), { status: 400 });
+    const [babyRows] = await db.execute('SELECT * FROM newborns WHERE id = ? AND delivery_id = ?', [newbornId, delivery.id]);
+    const baby = babyRows[0] ? dec(babyRows[0], NEWBORN_ENC) : null;
+    if (!baby) throw Object.assign(new Error('That baby is not on this delivery'), { status: 404 });
+    if (baby.birth_status && baby.birth_status !== 'live') {
+      throw Object.assign(new Error('Only a live-born baby can stay at the clinic'), { status: 400 });
+    }
+    if (baby.stay_admission_id) {
+      throw Object.assign(new Error('A clinic stay already exists for this baby'), { status: 409 });
+    }
+
+    const babyName = (baby.name || '').trim();
+    const patientId = await Patient.create({
+      first_name: babyName || 'Baby',
+      last_name: mother.last_name || '',
+      date_of_birth: delivery.delivered_at ? new Date(delivery.delivered_at).toISOString().slice(0, 10) : null,
+      sex: baby.sex || null,
+      personal_info: {
+        kind: 'newborn',
+        mother_name: `${mother.first_name || ''} ${mother.last_name || ''}`.trim(),
+        mother_patient_id: mother.patient_id,
+        birth_admission_id: motherAdmissionId
+      }
+    });
+
+    try {
+      return await db.transaction(async (tx) => {
+        const [result] = await tx.execute(
+          `INSERT INTO admissions (patient_id, status, admitted_by, chief_complaint, notes, stay_kind, mother_admission_id)
+           VALUES (?, 'admitted', ?, ?, ?, 'newborn', ?)`,
+          [
+            patientId, userId ?? null,
+            'Newborn stay — mother referred to another facility',
+            `Born ${delivery.delivered_at ? new Date(delivery.delivered_at).toLocaleString('en-US') : 'during this stay'}; mother ${mother.first_name || ''} ${mother.last_name || ''} referred for continued care.`,
+            motherAdmissionId
+          ]
+        );
+        const stayId = result.insertId;
+        await tx.execute('UPDATE newborns SET stay_admission_id = ? WHERE id = ?', [stayId, newbornId]);
+        return { admissionId: stayId, patientId };
+      });
+    } catch (err) {
+      // Don't leave a baby patient record with no stay behind.
+      await db.execute('DELETE FROM patients WHERE id = ?', [patientId]).catch(() => {});
+      throw err;
+    }
   }
 }
 

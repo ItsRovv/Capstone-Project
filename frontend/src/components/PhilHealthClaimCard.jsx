@@ -183,7 +183,9 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
       </div>
 
       <p className="text-xs text-ink-500 mb-3">
-        {pkgText || 'PhilHealth stay'} · expected {peso(claim.expected || claim.package_amount)}
+        {claim.claim_type === 'step_up_referral'
+          ? `Step-up referral benefit${claim.benefit_amount ? ` · ${peso(claim.benefit_amount)}` : ''}`
+          : `${pkgText || 'PhilHealth stay'} · expected ${peso(claim.expected || claim.package_amount)}`}
         {claim.member_pin ? ` · PIN ${claim.member_pin}` : ''}
       </p>
 

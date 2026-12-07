@@ -161,8 +161,9 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
   const [needReason, setNeedReason] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [referForm, setReferForm] = useDraftState(`adm:${admission.id}:refer`, { open: false, facility: '', reason: '', transport: '', notes: '' });
+  const [referForm, setReferForm] = useDraftState(`adm:${admission.id}:refer`, { open: false, facility: '', reason: '', transport: '', notes: '', step_up_stage: '' });
   const [referConfirm, setReferConfirm] = useState(false);
+  const [creatingStay, setCreatingStay] = useState(null);
   const [doneFor, setDoneFor] = useState(null);
   const [checklist, setChecklist] = useState({
     items: detail.checklist?.items || {},
@@ -283,19 +284,61 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
   }
 
   if (isReferred) {
+    const liveBabies = (delivery?.newborns || []).filter((b) => !b.birth_status || b.birth_status === 'live');
+    async function createStay(newbornId) {
+      setCreatingStay(newbornId);
+      try {
+        await admissionService.createNewbornStay(admission.id, newbornId);
+        toast.success('Newborn stay created — chart and bill the baby on his own admission');
+        await onChanged();
+      } catch (err) {
+        toast.error(apiError(err, 'Could not create the newborn stay'));
+      } finally {
+        setCreatingStay(null);
+      }
+    }
     return (
-      <Card>
-        <h3 className="text-base sm:text-lg font-semibold text-ink-900 mb-4">Referred to another facility</h3>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <Row label="Sent to" value={referral?.facility} />
-          <Row label="When" value={formatDateTime(referral?.referred_at)} />
-          <Row label="Left the clinic" value={formatDateTime(referral?.departed_at)} />
-          <Row label="Arrived at hospital" value={formatDateTime(referral?.arrived_at)} />
-          <Row label="Reason" value={referral?.reason} />
-          <Row label="How she was taken" value={referral?.transport} />
-          <Row label="Notes" value={referral?.notes} />
-        </div>
-      </Card>
+      <div className="space-y-4">
+        <Card>
+          <h3 className="text-base sm:text-lg font-semibold text-ink-900 mb-4">Referred to another facility</h3>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Row label="Sent to" value={referral?.facility} />
+            <Row label="When" value={formatDateTime(referral?.referred_at)} />
+            <Row label="Left the clinic" value={formatDateTime(referral?.departed_at)} />
+            <Row label="Arrived at hospital" value={formatDateTime(referral?.arrived_at)} />
+            <Row label="Reason" value={referral?.reason} />
+            <Row label="How she was taken" value={referral?.transport} />
+            <Row label="Notes" value={referral?.notes} />
+          </div>
+        </Card>
+        {delivery && liveBabies.length > 0 && (
+          <Card>
+            <h3 className="text-base sm:text-lg font-semibold text-ink-900">Baby stayed at the clinic?</h3>
+            <p className="text-sm text-ink-500 mb-4">
+              {admission.first_name} was referred, but the baby/ren can remain under clinic care — vitals, medications and billing work on the baby's own admission until he or she goes home.
+            </p>
+            <ul className="divide-y divide-ink-100">
+              {liveBabies.map((b) => (
+                <li key={b.id} className="py-3 flex flex-wrap items-center gap-3">
+                  <div className="flex-1 min-w-[10rem]">
+                    <p className="text-sm font-medium text-ink-900">{b.name || 'Baby'}</p>
+                    <p className="text-xs text-ink-500">
+                      {b.sex ? `${b.sex} · ` : ''}{b.weight_grams ? `${b.weight_grams}g · ` : ''}born {formatDateTime(delivery.delivered_at)}
+                    </p>
+                  </div>
+                  {b.stay_admission_id ? (
+                    <Button size="sm" variant="secondary" onClick={() => navigate(`/admissions/${b.stay_admission_id}`)}>Open newborn stay</Button>
+                  ) : canEdit ? (
+                    <Button size="sm" onClick={() => createStay(b.id)} loading={creatingStay === b.id}>Create newborn stay</Button>
+                  ) : (
+                    <span className="text-xs text-ink-400">No stay yet</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
     );
   }
 
@@ -443,8 +486,21 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
               <Textarea label="Why is she being referred?" rows={2} value={referForm.reason} onChange={(e) => setReferForm((f) => ({ ...f, reason: e.target.value }))} />
               <Input label="How will she get there?" placeholder="Ambulance, tricycle, family vehicle…" value={referForm.transport} onChange={(e) => setReferForm((f) => ({ ...f, transport: e.target.value }))} />
               <Textarea label="Notes" rows={2} value={referForm.notes} onChange={(e) => setReferForm((f) => ({ ...f, notes: e.target.value }))} />
+              {delivery && (
+                <Select
+                  label="PhilHealth step-up referral stage (if she delivered here)"
+                  hint="Only for PhilHealth members delivered at this clinic then referred — picks the step-up benefit instead of the delivery claim."
+                  value={referForm.step_up_stage}
+                  onChange={(e) => setReferForm((f) => ({ ...f, step_up_stage: e.target.value }))}
+                >
+                  <option value="">Not a step-up referral / not recorded</option>
+                  <option value="stage_1">Stage 1 — stabilization before transfer (₱1,600)</option>
+                  <option value="stage_2">Stage 2 — care before delivery completed elsewhere (₱8,500)</option>
+                  <option value="stage_3">Stage 3 — delivered here, referred after (₱14,700)</option>
+                </Select>
+              )}
               <div className="flex justify-end gap-2">
-                <Button variant="ghost" onClick={() => setReferForm({ open: false, facility: '', reason: '', transport: '', notes: '' })}>Cancel</Button>
+                <Button variant="ghost" onClick={() => setReferForm({ open: false, facility: '', reason: '', transport: '', notes: '', step_up_stage: '' })}>Cancel</Button>
                 <Button variant="danger" onClick={() => setReferConfirm(true)} disabled={!referForm.facility.trim()}>Refer patient</Button>
               </div>
             </div>

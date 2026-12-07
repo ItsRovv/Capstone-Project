@@ -312,7 +312,9 @@ const referralSchema = Joi.object({
   departed_at: Joi.date(),
   arrived_at: Joi.date().allow(null, ''),
   transport: shortText(100),
-  notes: shortText(2000)
+  notes: shortText(2000),
+  // PhilHealth step-up referral benefit stage (post-delivery referral).
+  step_up_stage: Joi.string().valid('stage_1', 'stage_2', 'stage_3', 'not_applicable').allow(null, '')
 }).unknown(false);
 
 // PhilHealth claim: documents are the encoder's checklist; status changes carry

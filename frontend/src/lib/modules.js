@@ -92,7 +92,7 @@ const MODULE_ROUTES = {
   consultations: '/consultations',
   transactions: '/transactions',
   admissions: '/admissions',
-  'philhealth-claims': '/philhealth-claims',
+  'philhealth-claims': '/transactions?tab=claims',
   reports: '/reports',
   'pregnancy-tracking': '/pregnancy-tracking',
   monitoring: '/monitoring',

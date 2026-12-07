@@ -13,7 +13,6 @@ const CLINICAL_NAV = [
   { to: '/consultations', label: 'Consultation' },
   { to: '/transactions', label: 'Transactions' },
   { to: '/admissions', label: 'Admission and Discharge' },
-  { to: '/philhealth-claims', label: 'PhilHealth Claims' },
   { to: '/reports', label: 'Reports' },
   { to: '/pregnancy-tracking', label: 'Pregnancy Tracking' }
 ];
@@ -31,7 +30,6 @@ const ADMISSION_STAFF_NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/patients', label: 'Patients' },
   { to: '/admissions', label: 'Admission and Discharge' },
-  { to: '/philhealth-claims', label: 'PhilHealth Claims' },
   { to: '/transactions', label: 'Transactions' }
 ];
 

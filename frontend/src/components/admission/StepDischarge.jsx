@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useDraftState, clearFormDraft } from '../../hooks/useFormDraft';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
@@ -345,7 +345,10 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
             </p>
           )}
           <p className="mt-4 text-xs text-ink-500">
-            Missing items do not block discharge — billing can complete them on the PhilHealth Claims page.
+            Missing items do not block discharge — billing can complete them on the claims list.{ ' ' }
+            <Link to="/transactions?tab=claims" className="text-primary-700 font-medium hover:underline">
+              Open PhilHealth claims
+            </Link>
           </p>
         </Card>
       )}

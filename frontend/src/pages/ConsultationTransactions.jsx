@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOutletContext, Link, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
@@ -14,6 +14,9 @@ import { consultationTransactionService } from '../services/consultationTransact
 import { admissionService } from '../services/admissionService';
 import { Select } from '../components/UI/Input';
 import { TransactionForm } from '../components/TransactionForm';
+import { PhilhealthClaims } from './PhilhealthClaims';
+import { philhealthService } from '../services/philhealthClaims';
+import { canViewModule } from '../lib/modules';
 import { apiError } from '../services/api';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDraftState } from '../hooks/useFormDraft';
@@ -57,8 +60,15 @@ export function ConsultationTransactions() {
   const { onOpenMenu } = useOutletContext();
   const toast = useToast();
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canManage = ['clinical_consultant', 'midwife_staff'].includes(user?.role);
+  // PhilHealth claims live on this page as a second tab — billing works from one
+  // screen instead of hopping between Transactions and a separate module.
+  const canSeeClaims = canViewModule(user, 'philhealth-claims');
+  const tab = searchParams.get('tab') === 'claims' && canSeeClaims ? 'claims' : 'transactions';
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+  const [claimsActionCount, setClaimsActionCount] = useState(0);
   const [grouped, setGrouped] = useState([]);
   const [loading, setLoading] = useState(true);
   const [allPatients, setAllPatients] = useState([]);
@@ -109,11 +119,36 @@ export function ConsultationTransactions() {
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    if (tab !== 'claims') load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
-  // Silent background refresh — transaction list stays live.
-  useAutoRefresh(() => load(true), 3000);
+  // Silent background refresh — transaction list stays live (paused on the
+  // claims tab, which refreshes itself).
+  useAutoRefresh(() => { if (tabRef.current !== 'claims') load(true); }, 3000);
+
+  // Badge on the claims tab: claims still needing to be filed or fixed.
+  useEffect(() => {
+    if (!canSeeClaims) return undefined;
+    let cancelled = false;
+    const poll = () => philhealthService.list()
+      .then((cs) => {
+        if (cancelled) return;
+        setClaimsActionCount((cs || []).filter((c) => ['not_submitted', 'returned'].includes(c.status)).length);
+      })
+      .catch(() => {});
+    poll();
+    const t = setInterval(poll, 30000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [canSeeClaims]);
+
+  function setTab(next) {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'claims') params.set('tab', 'claims');
+    else params.delete('tab');
+    params.delete('claim');
+    setSearchParams(params);
+  }
 
   // Summary totals: total_amount is the patient OOP side, philhealth_total the
   // receivable side — disjoint fields on every transaction, so the overall
@@ -218,9 +253,38 @@ export function ConsultationTransactions() {
         }
       />
 
+      {canSeeClaims && (
+        <div className="flex gap-1 px-4 md:px-8 border-b border-ink-100">
+          {[
+            { key: 'transactions', label: 'Transactions' },
+            { key: 'claims', label: 'PhilHealth Claims', badge: claimsActionCount }
+          ].map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={`px-3 py-2.5 text-sm font-semibold border-b-2 -mb-px transition ${
+                tab === t.key
+                  ? 'border-primary-700 text-primary-800'
+                  : 'border-transparent text-ink-500 hover:text-ink-800'
+              }`}
+            >
+              {t.label}
+              {t.badge > 0 && (
+                <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold">
+                  {t.badge > 99 ? '99+' : t.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-4 md:pb-8">
         <div className="w-full px-4 md:px-8 space-y-4">
-          {loading ? (
+          {tab === 'claims' ? (
+            <PhilhealthClaims embedded focusClaimId={searchParams.get('claim')} />
+          ) : loading ? (
             <PageLoader />
           ) : grouped.length === 0 ? (
             <Card>

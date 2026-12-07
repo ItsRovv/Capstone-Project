@@ -9,6 +9,16 @@ const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
 const { requireStaff, requireClinical } = require('../middleware/role');
 const { routeError } = require('../utils/routeError');
+const { ensureClaimForAdmission } = require('../services/philhealthClaimService');
+
+// Posting a statement of account for a PhilHealth stay opens its claim right
+// away — the encoder can start gathering documents while the patient is still
+// admitted instead of discovering it days after discharge. Best-effort: a
+// claim failure must never block the cashier's save.
+function kickClaimForTransaction(admissionId, userId) {
+  if (!admissionId) return;
+  ensureClaimForAdmission(admissionId, { userId }).catch(() => {});
+}
 
 // Clinic staff only (the admission midwife may view the statement of accounts, not change it).
 router.use(auth, requireStaff);
@@ -111,6 +121,7 @@ router.post('/', auth, async (req, res) => {
       newData: value,
       ipAddress: req.ip
     });
+    kickClaimForTransaction(admissionId, req.user?.id);
     res.status(201).json({ id: transactionId, message: 'Transaction recorded successfully' });
   } catch (err) {
     routeError(res, err);
@@ -139,6 +150,7 @@ router.put('/:id', auth, requireClinical, async (req, res) => {
       newData: value,
       ipAddress: req.ip
     });
+    kickClaimForTransaction(value.admission_id ?? oldTransaction?.admission_id, req.user?.id);
     res.json({ message: 'Transaction updated successfully' });
   } catch (err) {
     routeError(res, err);

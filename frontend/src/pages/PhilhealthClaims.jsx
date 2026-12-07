@@ -48,6 +48,15 @@ function ageText(c) {
   return `${c.age_days}d`;
 }
 
+// Claims opened at cashier time have no discharge date yet — the 60-day clock
+// only starts when the patient leaves the ward.
+function deadlineLabel(c) {
+  if (c.status === 'paid' || c.status === 'denied') return statusOf(c).label;
+  if (c.deadline_days_left === null || c.deadline_days_left === undefined) return 'Not discharged yet';
+  if (c.deadline_days_left <= 0) return `${ageText(c)} old · deadline passed`;
+  return `${ageText(c)} old · ${c.deadline_days_left}d left to file`;
+}
+
 function deadlineTone(c) {
   if (c.status === 'paid' || c.status === 'denied' || c.age_days === null) return '';
   if (c.deadline_days_left <= 7) return 'text-red-600 font-semibold';
@@ -175,7 +184,15 @@ function ClaimDetail({ claim, canEdit, onClose, onChanged }) {
               </div>
             </div>
             {claim.last_transaction_at && (
-              <p className="text-xs text-ink-500 mt-1.5">Last transaction {formatDateTime(claim.last_transaction_at)}</p>
+              <p className="text-xs text-ink-500 mt-1.5">
+                Last transaction {formatDateTime(claim.last_transaction_at)}
+                {claim.patient_id && (
+                  <>
+                    {' · '}
+                    <Link to={`/transactions?patient=${claim.patient_id}`} className="text-primary-700 hover:underline">View transactions</Link>
+                  </>
+                )}
+              </p>
             )}
             {Math.abs(Number(claim.package_amount || 0) - Number(claim.billed_philhealth || 0)) > 0.01 && (
               <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-2">
@@ -249,8 +266,8 @@ function ClaimDetail({ claim, canEdit, onClose, onChanged }) {
   );
 }
 
-export function PhilhealthClaims() {
-  const { onOpenMenu } = useOutletContext();
+export function PhilhealthClaims({ embedded = false, focusClaimId = null }) {
+  const { onOpenMenu } = useOutletContext() || {};
   const toast = useToast();
   const { user } = useAuth();
   const canEdit = canEditModule(user, 'philhealth-claims');
@@ -258,6 +275,11 @@ export function PhilhealthClaims() {
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [openId, setOpenId] = useState(null);
+
+  // Deep link (?claim=<id>) — e.g. from the notification bell or discharge.
+  useEffect(() => {
+    if (focusClaimId) setOpenId(Number(focusClaimId));
+  }, [focusClaimId]);
 
   const load = useCallback(async () => {
     try {
@@ -292,15 +314,17 @@ export function PhilhealthClaims() {
   const openClaim = openId ? (claims || []).find((c) => c.id === openId) || null : null;
 
   return (
-    <div className="flex flex-col h-full">
-      <Topbar
-        title="PhilHealth Claims"
-        subtitle="Claims for patients who left with PhilHealth coverage. PhilHealth pays the clinic later — this page tracks each claim until it is paid, returned, or denied."
-        search={search}
-        onSearchChange={setSearch}
-        onOpenMenu={onOpenMenu}
-      />
-      <div className="flex-1 overflow-y-auto px-4 md:px-8 py-4 md:py-6 space-y-4">
+    <div className={embedded ? 'space-y-4' : 'flex flex-col h-full'}>
+      {!embedded && (
+        <Topbar
+          title="PhilHealth Claims"
+          subtitle="Claims for patients who left with PhilHealth coverage. PhilHealth pays the clinic later — this page tracks each claim until it is paid, returned, or denied."
+          search={search}
+          onSearchChange={setSearch}
+          onOpenMenu={onOpenMenu}
+        />
+      )}
+      <div className={embedded ? 'space-y-4' : 'flex-1 overflow-y-auto px-4 md:px-8 py-4 md:py-6 space-y-4'}>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <button type="button" onClick={() => setFilter('action')} className="text-left rounded-lg border bg-white border-ink-200 p-3 sm:p-4 hover:border-primary-300 transition">
             <p className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">Awaiting filing</p>
@@ -338,7 +362,7 @@ export function PhilhealthClaims() {
             <div className="py-16 flex justify-center"><Spinner /></div>
           ) : filtered.length === 0 ? (
             <p className="py-16 text-center text-sm text-ink-500">
-              {claims.length === 0 ? 'No PhilHealth claims yet. They appear here automatically when a PhilHealth patient is discharged or referred.' : 'No claims match this filter.'}
+              {claims.length === 0 ? 'No PhilHealth claims yet. They appear here automatically when a PhilHealth patient\'s statement of account is posted, or when they are discharged or referred.' : 'No claims match this filter.'}
             </p>
           ) : (
             <ul className="divide-y divide-ink-100">
@@ -358,7 +382,7 @@ export function PhilhealthClaims() {
                       <div className="text-right">
                         <p className="text-sm font-bold text-ink-900">{peso(c.package_amount)}</p>
                         <p className={`text-xs mt-0.5 ${deadlineTone(c)}`}>
-                          {c.status === 'paid' || c.status === 'denied' ? st.label : `${ageText(c)} old · ${c.deadline_days_left <= 0 ? 'deadline passed' : `${c.deadline_days_left}d left to file`}`}
+                          {deadlineLabel(c)}
                         </p>
                       </div>
                       <Badge tone={st.tone}>{st.label}</Badge>
@@ -373,7 +397,7 @@ export function PhilhealthClaims() {
         <details className="rounded-lg border border-ink-200 bg-white p-4">
           <summary className="cursor-pointer text-sm font-semibold text-ink-900">How this works</summary>
           <ol className="mt-3 space-y-2 text-sm text-ink-600 list-decimal list-inside">
-            <li>A PhilHealth patient is discharged or referred — a claim appears here automatically with the package amount.</li>
+            <li>A PhilHealth patient's claim appears here as soon as the cashier posts the statement of account — or at discharge/referral if that comes first.</li>
             <li>Encode the claim in the PhilHealth eClaims portal, then click the claim and choose <span className="font-medium">Mark as submitted</span> with the reference number.</li>
             <li>When PhilHealth pays, mark it <span className="font-medium">paid</span>. If they return it for missing documents, fix them and mark it <span className="font-medium">submitted</span> again — you have 60 days from their notice.</li>
             <li>Claims turn red near the 60-day filing deadline — file before then or the money is lost.</li>

@@ -826,40 +826,12 @@ router.put('/:id/packages', requireClinical, loadAdmission({ allowLockedFor: ['*
 });
 
 // PhilHealth patients get a claim row the moment they leave the ward (discharge or
-// referral) — the encoder picks it up on the PhilHealth Claims page afterwards.
-// Never blocks the clinical step: a failure here is logged, not thrown.
-async function maybeCreatePhilhealthClaim(a, { at, userId }) {
-  try {
-    if (!String(a.medicare || '').startsWith('philhealth')) return null;
-    const [record, labor, packages] = await Promise.all([
-      svc.buildPatientRecord(await Patient.findById(a.patient_id)),
-      Admission.listLabor(a.id),
-      resolvePackages(a.philhealth_packages)
-    ]);
-    const packageAmount = Math.round(packages.reduce((s, p) => s + p.amount, 0) * 100) / 100;
-    const hasFhr = labor.some((l) => l.fetal_heart_rate != null);
-    const hasCervix = labor.some((l) => l.cervix_cm != null);
-    return await PhilhealthClaim.createIfMissing({
-      admissionId: a.id, patientId: a.patient_id,
-      patientName: `${a.first_name || ''} ${a.last_name || ''}`.trim() || null,
-      memberPin: a.philhealth_pin || record?.philhealth_pin || null,
-      packageCodes: (a.philhealth_packages || []).map(String),
-      packageAmount,
-      dischargedAt: at || new Date(),
-      documents: {
-        pin: Boolean(a.philhealth_pin || record?.philhealth_pin),
-        consent_form: Boolean(a.consent_signed),
-        philhealth_id: false,
-        partograph: hasCervix && hasFhr,
-        claim_forms: false
-      },
-      userId
-    });
-  } catch (e) {
-    console.warn('[philhealth] claim auto-create failed:', e.message);
-    return null;
-  }
-}
+// referral) — and earlier still when the cashier posts the statement of account
+// (see consultationTransactions). The encoder picks it up under Transactions →
+// PhilHealth Claims afterwards. Never blocks the clinical step.
+const { ensureClaimForAdmission } = require('../services/philhealthClaimService');
+const maybeCreatePhilhealthClaim = (a, { at, userId } = {}) =>
+  ensureClaimForAdmission(a, { dischargedAt: at || new Date(), userId });
 
 // Turn the items used into a Consultation Transaction the front desk can collect.
 router.post('/:id/transaction', requireClinical, loadAdmission({ allowLockedFor: ['*'] }), async (req, res) => {
@@ -902,9 +874,12 @@ router.post('/:id/transaction', requireClinical, loadAdmission({ allowLockedFor:
     }
     await audit(req, existing ? 'UPDATE' : 'CREATE', transactionId, undefined, { admission_id: a.id, ...payload }, 'consultation_transactions');
     // If the stay already has a PhilHealth claim, keep its expected amount in
-    // step with the statement of account while it hasn't been filed yet.
+    // step with the statement of account while it hasn't been filed yet. If it
+    // doesn't exist yet, open it now — the encoder can prepare documents while
+    // the patient is still admitted.
     try {
       await PhilhealthClaim.syncPackageAmount(a.id, payload.philhealth_total, req.user.id);
+      await ensureClaimForAdmission(a.id, { userId: req.user.id });
     } catch { /* claim sync is best-effort — never fail the transaction save */ }
     res.status(existing ? 200 : 201).json({
       id: transactionId, updated: Boolean(existing), total_amount: payload.total_amount,

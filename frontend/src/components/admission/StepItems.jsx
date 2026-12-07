@@ -323,52 +323,58 @@ export function StepItems({
           )}
 
           {staged.length > 0 && (
-            <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50/40 p-3 space-y-3">
-              <p className="text-sm font-semibold text-ink-800">Ready to add</p>
+            <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50/40 p-3 space-y-2.5">
+              <p className="text-sm font-semibold text-ink-800 px-1">Ready to add ({staged.length})</p>
               {staged.map((s) => (
-                <div key={s.option.id} className="flex flex-wrap items-center gap-3">
-                  <span className="flex-1 min-w-[10rem] text-sm font-medium text-ink-900">{s.option.label}{s.option.unit ? <span className="text-ink-500 font-normal"> ({s.option.unit})</span> : null}</span>
-                  {s.option.category === 'service' ? (
-                    <span className="text-xs text-ink-500">× 1</span>
-                  ) : (
-                    <Stepper value={s.quantity} label={s.option.label} onChange={(q) => patchStage(s.option.id, { quantity: q })} />
-                  )}
-                  {partyOptions.length > 1 && (
-                    <select
-                      aria-label={`Used for, ${s.option.label}`}
-                      className="h-10 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                      value={s.used_for}
-                      onChange={(e) => patchStage(s.option.id, { used_for: e.target.value })}
-                    >
-                      {partyOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                    </select>
-                  )}
-                  {MED_CATEGORIES.has(s.option.category) && (
-                    <>
-                      <input
-                        aria-label={`Dose of ${s.option.label}`}
-                        placeholder="Dose (e.g. 10 units)"
-                        className="h-10 w-32 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                        value={s.dose || ''}
-                        onChange={(e) => patchStage(s.option.id, { dose: e.target.value })}
-                      />
+                <div key={s.option.id} className="rounded-lg border border-primary-200 bg-white p-3 space-y-2.5">
+                  <div className="flex items-center gap-2">
+                    <span className="flex-1 min-w-0 text-sm font-medium text-ink-900 break-words">
+                      {s.option.label}{s.option.unit ? <span className="text-ink-500 font-normal"> ({s.option.unit})</span> : null}
+                    </span>
+                    <button type="button" onClick={() => toggleStage(s.option)} aria-label={`Unselect ${s.option.label}`} className="p-1.5 text-ink-400 hover:text-red-600 shrink-0">
+                      <Icon.Close width={16} height={16} />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    {s.option.category === 'service' ? (
+                      <span className="text-xs text-ink-500">× 1</span>
+                    ) : (
+                      <Stepper value={s.quantity} label={s.option.label} onChange={(q) => patchStage(s.option.id, { quantity: q })} />
+                    )}
+                    {partyOptions.length > 1 && (
                       <select
-                        aria-label={`Route of ${s.option.label}`}
-                        className="h-10 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                        value={s.route || ''}
-                        onChange={(e) => patchStage(s.option.id, { route: e.target.value })}
+                        aria-label={`Used for, ${s.option.label}`}
+                        className="h-9 rounded-lg border border-ink-200 bg-white px-2 text-sm"
+                        value={s.used_for}
+                        onChange={(e) => patchStage(s.option.id, { used_for: e.target.value })}
                       >
-                        <option value="">Route</option>
-                        {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}
+                        {partyOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                       </select>
-                    </>
-                  )}
-                  <button type="button" onClick={() => toggleStage(s.option)} aria-label={`Unselect ${s.option.label}`} className="p-2 text-ink-400 hover:text-red-600">
-                    <Icon.Close width={16} height={16} />
-                  </button>
+                    )}
+                    {MED_CATEGORIES.has(s.option.category) && (
+                      <>
+                        <input
+                          aria-label={`Dose of ${s.option.label}`}
+                          placeholder="Dose (e.g. 10 units)"
+                          className="h-9 w-36 rounded-lg border border-ink-200 bg-white px-2 text-sm"
+                          value={s.dose || ''}
+                          onChange={(e) => patchStage(s.option.id, { dose: e.target.value })}
+                        />
+                        <select
+                          aria-label={`Route of ${s.option.label}`}
+                          className="h-9 rounded-lg border border-ink-200 bg-white px-2 text-sm"
+                          value={s.route || ''}
+                          onChange={(e) => patchStage(s.option.id, { route: e.target.value })}
+                        >
+                          <option value="">Route</option>
+                          {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                      </>
+                    )}
+                  </div>
                 </div>
               ))}
-              <div className="flex justify-end">
+              <div className="flex justify-end pt-1">
                 <Button onClick={addStaged} loading={busy} disabled={staged.some((s) => !(Number(s.quantity) > 0))}>
                   Add {staged.length} item{staged.length === 1 ? '' : 's'} to this stay
                 </Button>
@@ -378,7 +384,7 @@ export function StepItems({
 
           <div className="mt-4 pt-4 border-t border-ink-100">
             {custom.open ? (
-              <form onSubmit={addCustom} className="grid sm:grid-cols-[1fr_6rem_7rem_8rem_auto] gap-3 items-end">
+              <form onSubmit={addCustom} className="grid sm:grid-cols-2 lg:grid-cols-[1fr_6rem_7rem_9rem_auto] gap-3 items-end">
                 <Input label="Item not on the list" value={custom.label} onChange={(e) => setCustom((c) => ({ ...c, label: e.target.value }))} autoFocus />
                 <Input label="How many" inputMode="numeric" value={custom.quantity} onChange={(e) => setCustom((c) => ({ ...c, quantity: e.target.value.replace(/[^0-9]/g, '') }))} />
                 <Select label="Unit" value={custom.unit} onChange={(e) => setCustom((c) => ({ ...c, unit: e.target.value }))}>

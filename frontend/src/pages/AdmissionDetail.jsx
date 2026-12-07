@@ -385,8 +385,10 @@ export function AdmissionDetail() {
               {canRecord ? (
                 <>
                   <section>
-                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart</h3>
-                    <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer} />
+                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart &amp; midwife notes</h3>
+                    <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer}>
+                      <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog bare />
+                    </StepLabor>
                     <div className="mt-4">
                       <PartographCard admissionId={admission.id} refreshKey={detail} />
                     </div>
@@ -394,10 +396,6 @@ export function AdmissionDetail() {
                   <section>
                     <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
                     <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} />
-                  </section>
-                  <section>
-                    <h3 className="text-sm font-semibold text-ink-700 mb-2">Notes</h3>
-                    <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog />
                   </section>
                 </>
               ) : (

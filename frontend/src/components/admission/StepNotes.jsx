@@ -18,7 +18,7 @@ const SHIFT_STYLE = {
 
 const timeOf = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
-export function StepNotes({ admission, canEdit, isAdmin, hideLog = false }) {
+export function StepNotes({ admission, canEdit, isAdmin, hideLog = false, bare = false }) {
   const toast = useToast();
   const [notes, setNotes] = useState(null);
   const [text, setText] = useDraftState(`adm:${admission.id}:notes-text`, '');
@@ -67,24 +67,37 @@ export function StepNotes({ admission, canEdit, isAdmin, hideLog = false }) {
     }
   }
 
+  const addForm = canEdit && (
+    <div className="space-y-3">
+      <Textarea
+        label="New note"
+        rows={3}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="What was observed or done, for example: Contractions every 4 minutes, FHT 140 bpm."
+      />
+      <div className="flex justify-end">
+        <Button onClick={add} loading={saving && !editing} disabled={!text.trim()}>Add note</Button>
+      </div>
+    </div>
+  );
+
+  // Embedded inside the labor chart: just the note box, no card of its own.
+  if (bare) {
+    if (!canEdit) return null;
+    return (
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-2">Midwife's notes</p>
+        {addForm}
+      </div>
+    );
+  }
+
   return (
     <Card>
       <h3 className="text-base sm:text-lg font-semibold text-ink-900">Midwives' Notes</h3>
 
-      {canEdit && (
-        <div className="mb-5 space-y-3">
-          <Textarea
-            label="New note"
-            rows={3}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="What was observed or done, for example: Contractions every 4 minutes, FHT 140 bpm."
-          />
-          <div className="flex justify-end">
-            <Button onClick={add} loading={saving && !editing} disabled={!text.trim()}>Add note</Button>
-          </div>
-        </div>
-      )}
+      {addForm}
 
       {!hideLog && (!notes ? (
         <div className="flex justify-center py-6"><Spinner /></div>

@@ -28,14 +28,16 @@ const whenOf = (r) => r.occurred_at || r.recorded_at;
 const timeOf = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /**
- * Labor chart: how labor is progressing over time. It is a separate page from the
- * Midwives' Notes, which stay a free-text diary.
+ * Labor chart: how labor is progressing over time, continuing through delivery and
+ * the immediate postpartum — the same record the paper partograph keeps. The
+ * midwife's narrative notes live inside it (children), like the notes column
+ * on the paper sheet; the full log is in Charting history.
  */
 // Same limits as THRESHOLDS.fetalHeartRate in backend/config/clinicalThresholds.js.
 const FHR_MIN = 110;
 const FHR_MAX = 160;
 
-export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onRefer }) {
+export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onRefer, children }) {
   const toast = useToast();
   const [rows, setRows] = useState(null);
   const [form, setForm] = useDraftState(`adm:${admission.id}:labor`, EMPTY);
@@ -267,6 +269,8 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
           </table>
         </div>
       )}
+
+      {children && <div className="mt-5 pt-4 border-t border-ink-100">{children}</div>}
     </Card>
   );
 }

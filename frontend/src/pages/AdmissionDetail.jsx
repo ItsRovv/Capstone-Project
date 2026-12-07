@@ -382,8 +382,8 @@ export function AdmissionDetail() {
             </div>
           )}
 
-          <nav aria-label="Steps" className="flex gap-1 sm:gap-2 overflow-x-auto pb-1">
-            {STEPS.map((s, i) => {
+          <nav aria-label="Steps" className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-1">
+            {STEPS.map((s) => {
               const active = step === s.key;
               return (
                 <button
@@ -391,16 +391,13 @@ export function AdmissionDetail() {
                   type="button"
                   onClick={() => goToStep(s.key)}
                   aria-current={active ? 'step' : undefined}
-                  className={`flex flex-1 min-w-[4.25rem] flex-col items-center gap-1 rounded-lg px-1 py-2 transition-colors ${active ? 'bg-primary-50' : 'hover:bg-ink-100/60'}`}
+                  className={`flex flex-1 min-w-[4.5rem] items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                    active ? 'bg-primary-600 text-white shadow-sm' : 'text-ink-600 hover:bg-ink-100/70'
+                  }`}
                 >
-                  <span
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold border-2 ${
-                      active ? 'border-primary-600 bg-primary-600 text-white' : warn[s.key] ? 'border-amber-500 bg-amber-50 text-amber-800' : done[s.key] ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-ink-300 bg-white text-ink-500'
-                    }`}
-                  >
-                    {warn[s.key] && !active ? '!' : done[s.key] && !active ? '✓' : i + 1}
-                  </span>
-                  <span className={`text-[11px] sm:text-xs font-medium ${active ? 'text-primary-800' : 'text-ink-600'}`}>{s.label}</span>
+                  {s.label}
+                  {warn[s.key] && !active && <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-100 text-[10px] font-bold text-amber-700">!</span>}
+                  {done[s.key] && !active && <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-700">✓</span>}
                 </button>
               );
             })}

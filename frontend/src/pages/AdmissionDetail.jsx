@@ -22,7 +22,7 @@ import { PatientRecordCard } from '../components/admission/PatientRecordCard';
 import { PatientForm } from '../components/PatientForm';
 import { PrintSummary } from '../components/admission/PrintSummary';
 import { HistoryCard } from '../components/admission/HistoryCard';
-import { ChartingHistoryCard } from '../components/admission/ChartingHistory';
+import { ChartingHistoryCard, LatestReadingsStrip } from '../components/admission/ChartingHistory';
 import { RiskHeader } from '../components/admission/RiskHeader';
 import { RiskAlert } from '../components/admission/RiskAlert';
 import { ReferralModal } from '../components/admission/ReferralModal';
@@ -196,10 +196,19 @@ export function AdmissionDetail() {
             </p>
           </div>
         )}
+        <LatestReadingsStrip admissionId={admission.id} refreshKey={detail} />
         {canRecord ? (
           <>
-            {postpartum ? vitalsSection : laborSection}
-            {postpartum ? laborSection : vitalsSection}
+            <details className="group rounded-lg border border-ink-200 bg-white">
+              <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-ink-700 hover:bg-ink-50 rounded-lg list-none flex items-center justify-between">
+                Logbook — record new vital signs &amp; labor entries
+                <span className="text-ink-400 group-open:rotate-180 transition-transform">▾</span>
+              </summary>
+              <div className="px-4 pb-4 space-y-6">
+                {postpartum ? vitalsSection : laborSection}
+                {postpartum ? laborSection : vitalsSection}
+              </div>
+            </details>
           </>
         ) : (
           <Card><p className="text-sm text-ink-600">The chart — labor notes, vital signs, medications and the partograph — is a clinical record. Consultants and the owner midwife record it.</p></Card>

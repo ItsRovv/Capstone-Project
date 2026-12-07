@@ -157,6 +157,72 @@ export function EntryDetails({ row }) {
   );
 }
 
+// At-a-glance strip at the top of Charting: the latest vital signs, the latest
+// labor entry and the medications/items already given on this stay — so the
+// midwife on duty sees what was recorded (and what was already given) before
+// adding anything new. Read-only; the logbook below holds the full entries.
+export function LatestReadingsStrip({ admissionId, refreshKey }) {
+  const [rows, setRows] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      setRows(await admissionService.charting(admissionId));
+    } catch {
+      setRows([]);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admissionId]);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [admissionId, refreshKey]);
+
+  if (!rows) return null;
+  if (rows.length === 0) {
+    return (
+      <div className="rounded-lg border border-ink-200 bg-ink-50/60 px-4 py-3 text-sm text-ink-500">
+        No readings recorded yet — chart the first set below.
+      </div>
+    );
+  }
+
+  const latest = (kind) => rows.find((r) => r.kind === kind) || null; // feed is newest-first
+  const vitals = latest('vitals');
+  const labor = latest('labor');
+  const itemRows = rows.filter((r) => r.kind === 'item');
+  const meds = itemRows.filter((r) => r.med_dose || r.med_route || r.category === 'medicine' || r.category === 'antibiotic');
+
+  const chips = [];
+  if (vitals) {
+    chips.push({ label: 'Vitals', value: feedSummary(vitals), at: vitals.at });
+  }
+  if (labor) {
+    chips.push({ label: 'Labor', value: feedSummary(labor), at: labor.at });
+  }
+  if (itemRows.length) {
+    const medText = meds.length
+      ? meds.slice(0, 3).map((m) => `${m.label}${m.quantity ? ` ×${m.quantity}` : ''}${m.med_dose ? ` (${m.med_dose}${m.med_route ? ` ${m.med_route}` : ''})` : ''}`).join(', ') + (meds.length > 3 ? ` +${meds.length - 3} more` : '')
+      : null;
+    chips.push({
+      label: 'Items & meds given',
+      value: `${itemRows.length} item${itemRows.length === 1 ? '' : 's'}${medText ? ` — ${medText}` : ''}`,
+      at: itemRows[0].at
+    });
+  }
+
+  if (!chips.length) return null;
+  return (
+    <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-4 py-3 space-y-1.5">
+      <p className="text-[10px] font-bold text-sky-700 uppercase tracking-wider">Latest recorded — check before giving anything again</p>
+      {chips.map((c) => (
+        <p key={c.label} className="text-sm text-ink-800">
+          <span className="font-semibold text-sky-800">{c.label}:</span> {c.value}
+          <span className="text-xs text-ink-400"> · {formatDay(c.at)} {timeOf(c.at)}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 // The bottom-of-step charting log: every note, vital, labor entry and item used
 // on this stay, newest first, in the paper sheet's Date/Time/Shift/… layout.
 export function ChartingHistoryCard({ admissionId, isAdmin, refreshKey }) {

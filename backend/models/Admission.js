@@ -533,8 +533,13 @@ class Admission {
         const r = rangeWhere('i.given_at', 'i');
         const [rows] = await db.execute(
           `SELECT i.id, i.admission_id, i.given_at AS at, i.label, i.quantity, i.unit, i.unit_price,
-                  i.used_for, i.unlisted, i.voided_at, i.note, i.void_reason, u.name AS author_name, u.role AS author_role, ${patientCols}
-           FROM admission_items i ${joins('i', 'given_by')} ${r.w}
+                  i.used_for, i.unlisted, i.voided_at, i.note, i.void_reason,
+                  mg.dose AS med_dose, mg.route AS med_route, co.category AS category,
+                  u.name AS author_name, u.role AS author_role, ${patientCols}
+           FROM admission_items i
+           LEFT JOIN medications_given mg ON mg.item_id = i.id
+           LEFT JOIN clinic_options co ON co.id = i.option_id
+           ${joins('i', 'given_by')} ${r.w}
            ORDER BY i.given_at DESC LIMIT ?`,
           [...r.values, cap]
         );

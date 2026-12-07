@@ -8,6 +8,7 @@ import { pregnancyService } from '../services/pregnancyService';
 import { consultationService } from '../services/consultationService';
 import { DeliveryLocationField } from './ConsultationForm';
 import { vitalAlerts } from '../lib/vitals';
+import { ConsultItemsPicker } from './ConsultItemsPicker';
 
 const BLOOD_TYPES = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
 const FETAL_POSITIONS = [
@@ -131,6 +132,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
     draftBase && `${draftBase}:times`,
     { consult_start: toTimeInput(initial?.consult_start), consult_end: toTimeInput(initial?.consult_end) }
   );
+  const [rxItems, setRxItems, rxItemsDraft] = useDraftState(draftBase && `${draftBase}:rxItems`, []);
 
   const ongoing = useMemo(() => {
     if (!pregnancy) return null;
@@ -301,6 +303,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         delivery_location: visit.delivery_location || null,
         consult_start: times.consult_start || null,
         consult_end: times.consult_end || null,
+        rx_items: rxItems.length ? rxItems : null,
         prenatal_data: {
           ...visit,
           baseline_created: baselineCreated
@@ -313,6 +316,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         historyDraft.clear();
         visitDraft.clear();
         timesDraft.clear();
+        rxItemsDraft.clear();
       } catch {
         // Parent already surfaced the error; keep the draft for retry.
       }
@@ -615,6 +619,8 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           onChange={updateVisit('rx_supplements')}
           placeholder="e.g. Ferrous sulfate 325mg OD, Folic acid 400mcg OD"
         />
+
+        <ConsultItemsPicker type="prenatal" value={rxItems} onChange={setRxItems} />
 
         <Textarea
           label="Remarks / Notes"

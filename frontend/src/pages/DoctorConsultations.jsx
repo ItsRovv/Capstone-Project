@@ -514,8 +514,12 @@ export function DoctorConsultations() {
         await queueService.updateStatus(nextWaiting.id, 'serving');
       }
 
-      // 4. Auto-create transaction from prescription (non-blocking)
-      const matchedVitamins = matchPrescriptionToVitamins(payload.prescription);
+      // 4. Auto-create transaction — explicit items picked in the form win;
+      // otherwise fall back to fuzzy-matching the prescription text.
+      const explicitItems = Array.isArray(payload.rx_items) ? payload.rx_items.filter((v) => v?.label) : [];
+      const matchedVitamins = explicitItems.length
+        ? explicitItems.map((v) => ({ id: v.id, label: v.label, price: Number(v.price) || 0, quantity: Number(v.quantity) || 1, custom: !!v.custom }))
+        : matchPrescriptionToVitamins(payload.prescription);
       if (matchedVitamins.length > 0 && consultationId) {
         const total = calculateVitaminsTotal(matchedVitamins);
         try {

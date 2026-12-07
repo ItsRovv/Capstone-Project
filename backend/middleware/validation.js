@@ -105,6 +105,16 @@ const consultationSchema = Joi.object({
   next_visit: Joi.date().allow(null, ''),
   consult_start: Joi.string().trim().max(8).allow(null, ''),
   consult_end: Joi.string().trim().max(8).allow(null, ''),
+  // Items picked in the consult form — transient; the consultation transaction
+  // created from them is the record of charge.
+  rx_items: Joi.array().items(Joi.object({
+    id: Joi.string().trim().max(120).required(),
+    label: Joi.string().trim().max(150).required(),
+    price: Joi.number().min(0).default(0),
+    quantity: Joi.number().integer().min(1).default(1),
+    custom: Joi.boolean().default(false),
+    hint: Joi.string().trim().max(200).allow('', null)
+  })).max(50).allow(null),
   ai_summary_used: Joi.boolean()
 }).unknown(false);
 

@@ -11,6 +11,7 @@ import { apiError } from '../services/api';
 import { patientService } from '../services/patientService';
 import { DeliveryLocationField } from './ConsultationForm';
 import { vitalAlerts } from '../lib/vitals';
+import { ConsultItemsPicker } from './ConsultItemsPicker';
 
 // Services shown on the paper POSTPARTUM CARE RECORD.
 const SUPPLEMENT_SERVICES = [
@@ -87,6 +88,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
     draftBase && `${draftBase}:times`,
     { consult_start: toTimeInput(initial?.consult_start), consult_end: toTimeInput(initial?.consult_end) }
   );
+  const [rxItems, setRxItems, rxItemsDraft] = useDraftState(draftBase && `${draftBase}:rxItems`, []);
 
   // Editing keeps the saved visit number; a visit being edited is not "previous".
   const visitNo = initial?.postnatal_data?.visit_no ?? previousVisits.length + 1;
@@ -204,6 +206,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
       prescription: givenSupplements || null,
       consult_start: times.consult_start || null,
       consult_end: times.consult_end || null,
+      rx_items: rxItems.length ? rxItems : null,
       postnatal_data: {
         visit_no: visitNo,
         visit_date: visit.visit_date,
@@ -225,6 +228,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
       visitDraft.clear();
       dodDraft.clear();
       timesDraft.clear();
+      rxItemsDraft.clear();
     } catch {
       // Parent already surfaced the error; keep the draft for retry.
     }
@@ -439,6 +443,8 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
                 ))}
               </div>
           </div>
+
+          <ConsultItemsPicker type="postnatal" value={rxItems} onChange={setRxItems} />
 
           <div className="rounded-lg border border-ink-200 p-4 space-y-4">
             <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Referral &amp; provider</p>

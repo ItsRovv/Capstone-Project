@@ -4,6 +4,7 @@ import { Input, Select, Textarea } from './UI/Input';
 import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
 import { consultationService } from '../services/consultationService';
+import { ConsultItemsPicker } from './ConsultItemsPicker';
 
 function formatDate(d) {
   if (!d) return '';
@@ -120,6 +121,7 @@ export function ConsultationForm({
     draftBase && `${draftBase}:times`,
     { consult_start: toTimeInput(initial?.consult_start), consult_end: toTimeInput(initial?.consult_end) }
   );
+  const [rxItems, setRxItems, rxItemsDraft] = useDraftState(draftBase && `${draftBase}:rxItems`, []);
 
   const update = (k) => (e) => setStructured((s) => ({ ...s, [k]: e.target.value }));
 
@@ -224,6 +226,7 @@ export function ConsultationForm({
       consult_start: times.consult_start || null,
       consult_end: times.consult_end || null,
       next_visit: structured.followUp || null,
+      rx_items: rxItems.length ? rxItems : null,
       ai_summary_used: false
     };
     try {
@@ -231,6 +234,7 @@ export function ConsultationForm({
       structuredDraft.clear();
       bulletDraft.clear();
       timesDraft.clear();
+      rxItemsDraft.clear();
     } catch {
       // Parent already surfaced the error; keep the draft for retry.
     }
@@ -424,6 +428,7 @@ export function ConsultationForm({
           placeholder="1. Prenatal vitamins 1 tab OD&#10;2. Ferrous sulfate 325mg OD&#10;3. Calcium carbonate 500mg BID"
           className="focus:border-teal-400 focus:ring-teal-200"
         />
+        <ConsultItemsPicker type="normal" value={rxItems} onChange={setRxItems} />
       </div>
 
       <div className="flex justify-end gap-2 pt-2 border-t border-ink-100">

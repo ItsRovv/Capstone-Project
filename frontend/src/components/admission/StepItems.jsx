@@ -257,6 +257,7 @@ export function StepItems({
           <div className="mb-4">
             <h3 className="text-base sm:text-lg font-semibold text-ink-900">What was used?</h3>
             <p className="text-sm text-ink-500">Tap items to select them, set how many, then add them to this stay. Medicines and antibiotics also ask for the dose and route — that is the medication record.</p>
+            <p className="text-xs text-ink-400 mt-1">① Tap to select &nbsp;·&nbsp; ② Set quantity, dose &amp; route &nbsp;·&nbsp; ③ Add to this stay</p>
           </div>
 
           {catalog.length === 0 ? (
@@ -292,7 +293,7 @@ export function StepItems({
                 </Select>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-96 overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-96 overflow-y-auto overscroll-contain pr-1">
                 {shown.length === 0 && <p className="text-sm text-ink-500 col-span-full">No items match.</p>}
                 {shown.map((o) => {
                   const st = staged.find((s) => s.option.id === o.id);
@@ -319,62 +320,70 @@ export function StepItems({
                   );
                 })}
               </div>
+              {shown.length > 8 && (
+                <p className="text-xs text-ink-400 mt-1.5">{shown.length} items — scroll the box for the rest.</p>
+              )}
             </>
           )}
 
           {staged.length > 0 && (
-            <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50/40 p-3 space-y-2.5">
-              <p className="text-sm font-semibold text-ink-800 px-1">Ready to add ({staged.length})</p>
-              {staged.map((s) => (
-                <div key={s.option.id} className="rounded-lg border border-primary-200 bg-white p-3 space-y-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="flex-1 min-w-0 text-sm font-medium text-ink-900 break-words">
-                      {s.option.label}{s.option.unit ? <span className="text-ink-500 font-normal"> ({s.option.unit})</span> : null}
-                    </span>
-                    <button type="button" onClick={() => toggleStage(s.option)} aria-label={`Unselect ${s.option.label}`} className="p-1.5 text-ink-400 hover:text-red-600 shrink-0">
-                      <Icon.Close width={16} height={16} />
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    {s.option.category === 'service' ? (
-                      <span className="text-xs text-ink-500">× 1</span>
-                    ) : (
-                      <Stepper value={s.quantity} label={s.option.label} onChange={(q) => patchStage(s.option.id, { quantity: q })} />
-                    )}
-                    {partyOptions.length > 1 && (
-                      <select
-                        aria-label={`Used for, ${s.option.label}`}
-                        className="h-9 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                        value={s.used_for}
-                        onChange={(e) => patchStage(s.option.id, { used_for: e.target.value })}
-                      >
-                        {partyOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                      </select>
-                    )}
-                    {MED_CATEGORIES.has(s.option.category) && (
-                      <>
-                        <input
-                          aria-label={`Dose of ${s.option.label}`}
-                          placeholder="Dose (e.g. 10 units)"
-                          className="h-9 w-36 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                          value={s.dose || ''}
-                          onChange={(e) => patchStage(s.option.id, { dose: e.target.value })}
-                        />
+            <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50/40 overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-2.5 border-b border-primary-200/70">
+                <p className="text-sm font-semibold text-ink-800">Ready to add</p>
+                <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-semibold text-primary-800">{staged.length}</span>
+              </div>
+              <ul className="divide-y divide-primary-100">
+                {staged.map((s) => (
+                  <li key={s.option.id} className="px-3 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="flex-1 min-w-0 text-sm font-medium text-ink-900 break-words">
+                        {s.option.label}{s.option.unit ? <span className="text-ink-500 font-normal"> ({s.option.unit})</span> : null}
+                      </span>
+                      <button type="button" onClick={() => toggleStage(s.option)} aria-label={`Unselect ${s.option.label}`} className="p-1 text-ink-400 hover:text-red-600 shrink-0">
+                        <Icon.Close width={16} height={16} />
+                      </button>
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                      {s.option.category === 'service' ? (
+                        <span className="text-xs text-ink-500">× 1</span>
+                      ) : (
+                        <Stepper value={s.quantity} label={s.option.label} onChange={(q) => patchStage(s.option.id, { quantity: q })} />
+                      )}
+                      {partyOptions.length > 1 && (
                         <select
-                          aria-label={`Route of ${s.option.label}`}
+                          aria-label={`Used for, ${s.option.label}`}
                           className="h-9 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                          value={s.route || ''}
-                          onChange={(e) => patchStage(s.option.id, { route: e.target.value })}
+                          value={s.used_for}
+                          onChange={(e) => patchStage(s.option.id, { used_for: e.target.value })}
                         >
-                          <option value="">Route</option>
-                          {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}
+                          {partyOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                         </select>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-              <div className="flex justify-end pt-1">
+                      )}
+                      {MED_CATEGORIES.has(s.option.category) && (
+                        <>
+                          <input
+                            aria-label={`Dose of ${s.option.label}`}
+                            placeholder="Dose (e.g. 10 units)"
+                            className="h-9 w-36 rounded-lg border border-ink-200 bg-white px-2 text-sm"
+                            value={s.dose || ''}
+                            onChange={(e) => patchStage(s.option.id, { dose: e.target.value })}
+                          />
+                          <select
+                            aria-label={`Route of ${s.option.label}`}
+                            className="h-9 rounded-lg border border-ink-200 bg-white px-2 text-sm"
+                            value={s.route || ''}
+                            onChange={(e) => patchStage(s.option.id, { route: e.target.value })}
+                          >
+                            <option value="">Route</option>
+                            {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}
+                          </select>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex justify-end px-3 py-2.5 border-t border-primary-200/70 bg-white/60">
                 <Button onClick={addStaged} loading={busy} disabled={staged.some((s) => !(Number(s.quantity) > 0))}>
                   Add {staged.length} item{staged.length === 1 ? '' : 's'} to this stay
                 </Button>
@@ -406,8 +415,9 @@ export function StepItems({
       )}
 
       <Card padding="p-0" className="overflow-hidden">
-        <div className="px-4 sm:px-6 py-4 border-b border-ink-100">
+        <div className="px-4 sm:px-6 py-4 border-b border-ink-100 flex items-center justify-between gap-3">
           <h3 className="text-base sm:text-lg font-semibold text-ink-900">Items and medications used</h3>
+          {live.length > 0 && <span className="rounded-full bg-ink-100 px-2.5 py-0.5 text-xs font-semibold text-ink-600">{live.length} recorded</span>}
         </div>
         {bed?.number && (
           <div className="px-4 sm:px-6 py-3 border-b border-ink-100 flex items-center gap-3 bg-primary-50/40">

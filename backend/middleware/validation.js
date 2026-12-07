@@ -253,7 +253,7 @@ const deliverySchema = Joi.object({
   perineum: Joi.string().valid('intact', 'tear_1', 'tear_2', 'episiotomy').allow(null, ''),
   oxytocin_given: Joi.boolean().allow(null),
   oxytocin_at: Joi.date().allow(null, ''),
-  newborns: Joi.array().items(newbornSchema).max(6).default([])
+  newborns: Joi.array().items(newbornSchema).max(10).default([])
 }).unknown(false);
 
 const admissionItemSchema = Joi.object({

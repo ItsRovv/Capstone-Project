@@ -102,7 +102,8 @@ describe('validation', () => {
   test('delivery limits babies and APGAR range', () => {
     expect(validateDelivery({ newborns: [{ sex: 'Female', weight_grams: 3000, apgar_1: 8, apgar_5: 9 }] }).error).toBeUndefined();
     expect(validateDelivery({ newborns: [{ apgar_1: 11 }] }).error).toBeDefined();
-    expect(validateDelivery({ newborns: Array(7).fill({}) }).error).toBeDefined();
+    expect(validateDelivery({ newborns: Array(10).fill({}) }).error).toBeUndefined();
+    expect(validateDelivery({ newborns: Array(11).fill({}) }).error).toBeDefined();
   });
 
   test('items need an option or a label, and a positive quantity', () => {

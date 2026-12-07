@@ -409,7 +409,7 @@ export function AdmissionDetail() {
             />
           )}
           {step === 'baby' && (
-            <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} />
+            <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} multiplePregnancy={(admission.risk_flags || []).includes('multiple_pregnancy')} />
           )}
           {step === 'discharge' && (
             <div className="space-y-6">

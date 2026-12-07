@@ -216,13 +216,36 @@ function newbornAlerts(b) {
   return out;
 }
 
-export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, record, onRefer }) {
+const PLURALITY = {
+  1: 'Single baby', 2: 'Twins', 3: 'Triplets', 4: 'Quadruplets', 5: 'Quintuplets',
+  6: 'Sextuplets', 7: 'Septuplets', 8: 'Octuplets', 9: 'Nonuplets', 10: 'Decuplets'
+};
+const MAX_BABIES = 10;
+const babyTouched = (b) => b.name || b.sex || b.weight_grams !== '' || b.length_cm !== '' ||
+  b.head_circumference_cm !== '' || b.chest_circumference_cm !== '' || b.abdominal_circumference_cm !== '' ||
+  b.apgar_1 !== '' || b.apgar_5 !== '' || b.essential_care.length || b.notes || b.birth_status === 'stillbirth' || b.born_at;
+
+export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, record, onRefer, multiplePregnancy }) {
   const care = byGroup.newborn_care || [];
   const alerts = [...new Set(draft.newborns.flatMap(newbornAlerts))];
+  const babyCount = draft.newborns.length;
   const setBaby = (i, patch) => setDraft((d) => ({ ...d, newborns: d.newborns.map((b, idx) => (idx === i ? { ...b, ...patch } : b)) }));
   const toggleCare = (i, code) => {
     const b = draft.newborns[i];
     setBaby(i, { essential_care: b.essential_care.includes(code) ? b.essential_care.filter((c) => c !== code) : [...b.essential_care, code] });
+  };
+  // One control sets the whole brood size — twins through ten. Shrinking asks
+  // first if the dropped rows already have details entered.
+  const changeCount = (n) => {
+    n = Number(n);
+    if (n === babyCount) return;
+    if (n < babyCount) {
+      const dropped = draft.newborns.slice(n).filter(babyTouched).length;
+      if (dropped && !window.confirm(`${dropped} baby record${dropped > 1 ? 's have' : ' has'} details entered. Remove ${dropped > 1 ? 'them' : 'it'}?`)) return;
+      setDraft((d) => ({ ...d, newborns: d.newborns.slice(0, n) }));
+      return;
+    }
+    setDraft((d) => ({ ...d, newborns: [...d.newborns, ...Array.from({ length: n - d.newborns.length }, blankBaby)] }));
   };
 
   if (!draft.saved) {
@@ -236,6 +259,11 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
 
   return (
     <div className="space-y-4">
+      {multiplePregnancy && babyCount < 2 && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          This stay is flagged <strong>twins or more</strong> — choose the number of babies below so each one gets a record.
+        </div>
+      )}
       {alerts.length > 0 && (
         <div role="alert" className="rounded-lg border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900 space-y-2">
           <p className="font-bold">Newborn alert: {alerts.join(', ')}</p>
@@ -249,7 +277,7 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
         <Card key={i}>
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-base sm:text-lg font-semibold text-ink-900">
-              {draft.newborns.length > 1 ? `Baby ${i + 1}` : 'Baby'}
+              {babyCount > 1 ? `${PLURALITY[babyCount] || 'Babies'} — baby ${i + 1} of ${babyCount}` : 'Baby'}
             </h3>
             {canEdit && draft.newborns.length > 1 && (
               <Button variant="ghost" size="sm" onClick={() => setDraft((d) => ({ ...d, newborns: d.newborns.filter((_, idx) => idx !== i) }))}>
@@ -349,12 +377,17 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
         </Card>
       ))}
       {canEdit && (
-        <div className="flex flex-wrap justify-between gap-2">
-          {draft.newborns.length < 6 ? (
-            <Button variant="secondary" onClick={() => setDraft((d) => ({ ...d, newborns: [...d.newborns, blankBaby()] }))}>
-              <Icon.Plus width={14} height={14} /> Add another baby (twins)
-            </Button>
-          ) : <span />}
+        <div className="flex flex-wrap justify-between gap-2 items-end">
+          <div className="w-56">
+            <Select
+              label="Number of babies" value={babyCount} onChange={(e) => changeCount(e.target.value)}
+              hint={babyCount > 1 ? PLURALITY[babyCount] : undefined}
+            >
+              {Array.from({ length: MAX_BABIES }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{n} — {PLURALITY[n]}</option>
+              ))}
+            </Select>
+          </div>
           <Button onClick={onSave} loading={saving}>Save baby details</Button>
         </div>
       )}

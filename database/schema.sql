@@ -972,3 +972,6 @@ ALTER TABLE newborns ADD COLUMN IF NOT EXISTS stay_admission_id BIGINT REFERENCE
 ALTER TABLE referrals ADD COLUMN IF NOT EXISTS step_up_stage VARCHAR(20);
 ALTER TABLE philhealth_claims ADD COLUMN IF NOT EXISTS claim_type VARCHAR(30) NOT NULL DEFAULT 'delivery';
 ALTER TABLE philhealth_claims ADD COLUMN IF NOT EXISTS benefit_amount NUMERIC(12,2);
+
+-- When the queue ticket moved to "serving" — the consultation's start time.
+ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS served_at TIMESTAMPTZ;

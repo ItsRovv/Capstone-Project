@@ -494,6 +494,10 @@ export function DoctorConsultations() {
         consultation_type: payload.consultation_type || consultationType
       });
       const consultationId = consultResult?.id || null;
+      const consultMinutes = consultResult?.consult_minutes;
+      if (consultMinutes != null) {
+        toast.info(`Consultation took ${consultMinutes} minute${consultMinutes === 1 ? '' : 's'}`);
+      }
       if (consultResult?.pregnancy_created) toast.info('Added to Pregnancy Tracking: delivery location recorded.');
       if (consultResult?.tracking?.monthYear) {
         const t = consultResult.tracking;

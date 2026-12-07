@@ -107,11 +107,41 @@ router.post('/', requireClinical, async (req, res) => {
       value.delivery_location = value.delivery_location.toUpperCase();
     }
 
+    // Consult times are automatic: start = when the queue ticket was served,
+    // end = when this consultation is saved. Stored as Manila wall-clock TIME.
+    // Best-effort: a timestamp lookup failure must never block the save.
+    try {
+      if (!value.consult_start) {
+        const [q] = await db.execute(
+          `SELECT TO_CHAR(served_at AT TIME ZONE 'Asia/Manila', 'HH24:MI:SS') AS t
+           FROM queue_entries
+           WHERE patient_id = ? AND entry_date = CURRENT_DATE AND served_at IS NOT NULL
+           ORDER BY served_at DESC LIMIT 1`,
+          [value.patient_id]
+        );
+        if (q?.[0]?.t) value.consult_start = q[0].t;
+      }
+      if (!value.consult_end) {
+        const [now] = await db.execute(`SELECT TO_CHAR(NOW() AT TIME ZONE 'Asia/Manila', 'HH24:MI:SS') AS t`);
+        if (now?.[0]?.t) value.consult_end = now[0].t;
+      }
+    } catch (e) {
+      console.warn('[consultations] could not resolve consult times:', e.message);
+    }
+
     // Auto-assign the current doctor
     const consultationId = await Consultation.create({
       ...value,
       doctor_id: req.user?.id ?? null
     });
+
+    // Duration for the "how long was the consult" confirmation.
+    let consultMinutes = null;
+    if (value.consult_start && value.consult_end) {
+      const [s] = String(value.consult_start).split(':'), [e] = String(value.consult_end).split(':');
+      const mins = (Number(e[0]) * 60 + Number(e[1])) - (Number(s[0]) * 60 + Number(s[1]));
+      consultMinutes = mins >= 0 ? mins : mins + 1440; // consults past midnight
+    }
 
     // If this patient has an active queue entry today, mark it as completed.
     const activeQueue = await Queue.findByPatientToday(value.patient_id);
@@ -169,6 +199,7 @@ router.post('/', requireClinical, async (req, res) => {
     }
     res.status(201).json({
       id: consultationId,
+      consult_minutes: consultMinutes,
       pregnancy_created: pregnancyCreated,
       tracking: tracking || null,
       message: 'Consultation created successfully'

@@ -12,9 +12,6 @@ function formatDate(d) {
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-// Postgres TIME comes back as "HH:MM:SS"; <input type="time"> wants "HH:MM".
-const toTimeInput = (v) => (v ? String(v).slice(0, 5) : '');
-
 function AutoTextarea({ value, onChange, placeholder, className = '' }) {
   const ref = useRef(null);
 
@@ -116,10 +113,6 @@ export function ConsultationForm({
       diagnosis: initial?.diagnosis || '',
       followUp: initial?.next_visit || ''
     }
-  );
-  const [times, setTimes, timesDraft] = useDraftState(
-    draftBase && `${draftBase}:times`,
-    { consult_start: toTimeInput(initial?.consult_start), consult_end: toTimeInput(initial?.consult_end) }
   );
   const [rxItems, setRxItems, rxItemsDraft] = useDraftState(draftBase && `${draftBase}:rxItems`, []);
 
@@ -224,8 +217,6 @@ export function ConsultationForm({
       prescription: rxItems.length
         ? rxItems.map((v) => `${v.label}${v.hint ? ` — ${v.hint}` : ''}`).join('\n')
         : null,
-      consult_start: times.consult_start || null,
-      consult_end: times.consult_end || null,
       next_visit: structured.followUp || null,
       rx_items: rxItems.length ? rxItems : null,
       ai_summary_used: false
@@ -234,7 +225,6 @@ export function ConsultationForm({
       await onSubmit(payload);
       structuredDraft.clear();
       bulletDraft.clear();
-      timesDraft.clear();
       rxItemsDraft.clear();
     } catch {
       // Parent already surfaced the error; keep the draft for retry.
@@ -323,20 +313,6 @@ export function ConsultationForm({
             value={structured.followUp}
             onChange={update('followUp')}
             visitDate={new Date().toISOString().slice(0, 10)}
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            type="time"
-            label="Consultation start"
-            value={times.consult_start}
-            onChange={(e) => setTimes((t) => ({ ...t, consult_start: e.target.value }))}
-          />
-          <Input
-            type="time"
-            label="Consultation end"
-            value={times.consult_end}
-            onChange={(e) => setTimes((t) => ({ ...t, consult_end: e.target.value }))}
           />
         </div>
       </div>

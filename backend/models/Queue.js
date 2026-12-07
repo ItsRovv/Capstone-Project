@@ -55,14 +55,16 @@ class Queue {
     return rows[0] || null;
   }
 
-  // Update status (serving, done, skipped)
+  // Update status (serving, done, skipped). The first move to 'serving' stamps
+  // served_at — that moment is the consultation's automatic start time.
   static async updateStatus(id, status, servedBy = null) {
     const query = `
       UPDATE queue_entries
-      SET status = ?, served_by = ?
+      SET status = ?, served_by = ?,
+          served_at = CASE WHEN ? = 'serving' THEN COALESCE(served_at, NOW()) ELSE served_at END
       WHERE id = ?
     `;
-    const [result] = await db.execute(query, [status, servedBy, id]);
+    const [result] = await db.execute(query, [status, servedBy, status, id]);
     return result.affectedRows > 0;
   }
 

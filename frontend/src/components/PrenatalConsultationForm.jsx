@@ -106,9 +106,6 @@ const blankVisit = {
   ie_remarks: ''
 };
 
-// Postgres TIME comes back as "HH:MM:SS"; <input type="time"> wants "HH:MM".
-const toTimeInput = (v) => (v ? String(v).slice(0, 5) : '');
-
 export function PrenatalConsultationForm({ patientId, initial, submitting, onCancel, onSubmit, pregnancyContext, trimester: queueTrimester }) {
   const toast = useToast();
   const { user } = useAuth();
@@ -130,10 +127,6 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
       if (!data) return base;
       return { ...base, ...Object.fromEntries(Object.keys(blankVisit).map((k) => [k, data[k] ?? base[k]])) };
     })()
-  );
-  const [times, setTimes, timesDraft] = useDraftState(
-    draftBase && `${draftBase}:times`,
-    { consult_start: toTimeInput(initial?.consult_start), consult_end: toTimeInput(initial?.consult_end) }
   );
   const [rxItems, setRxItems, rxItemsDraft] = useDraftState(draftBase && `${draftBase}:rxItems`, []);
 
@@ -346,8 +339,6 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         subjective: visit.remarks || null,
         prescription: rxText || visit.rx_supplements || null,
         delivery_location: visit.delivery_location || null,
-        consult_start: times.consult_start || null,
-        consult_end: times.consult_end || null,
         rx_items: rxItems.length ? rxItems : null,
         prenatal_data: {
           ...visit,
@@ -361,7 +352,6 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         baselineDraft.clear();
         historyDraft.clear();
         visitDraft.clear();
-        timesDraft.clear();
         rxItemsDraft.clear();
       } catch {
         // Parent already surfaced the error; keep the draft for retry.
@@ -521,17 +511,6 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           </Select>
           <Input label="AOG by UTZ" value={visit.aog_utz} onChange={updateVisit('aog_utz')} placeholder="e.g. 20 weeks" />
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Input
-            type="time" label="Consultation start" value={times.consult_start}
-            onChange={(e) => setTimes((t) => ({ ...t, consult_start: e.target.value }))}
-          />
-          <Input
-            type="time" label="Consultation end" value={times.consult_end}
-            onChange={(e) => setTimes((t) => ({ ...t, consult_end: e.target.value }))}
-          />
-        </div>
-
         {trackingTarget && (
           <p className="text-xs text-ink-500">
             → This visit goes to the <strong>{trackingTarget.monthYear}</strong> tracking form · <strong>{trackingTarget.label}</strong> column

@@ -41,6 +41,21 @@ function formatDateTime(d) {
   });
 }
 
+function consultDurationMinutes(c) {
+  if (!c?.consult_start || !c?.consult_end) return null;
+  const [sh, sm] = String(c.consult_start).slice(0, 5).split(':').map(Number);
+  const [eh, em] = String(c.consult_end).slice(0, 5).split(':').map(Number);
+  const diff = eh * 60 + em - (sh * 60 + sm);
+  if (diff < 0 || diff > 12 * 60) return null;
+  return diff;
+}
+function formatConsultDuration(c) {
+  const m = consultDurationMinutes(c);
+  if (m == null) return null;
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
 function ageFromDob(dob) {
   if (!dob) return null;
   const d = new Date(dob);
@@ -1017,8 +1032,13 @@ function ConsultationGroups({ consultations, pregnancies, onView }) {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-ink-500 mt-0.5">
-                          {formatDateTime(c.visit_date)}
+                        <p className="text-xs text-ink-500 mt-0.5 flex items-center gap-2">
+                          <span>{formatDateTime(c.visit_date)}</span>
+                          {formatConsultDuration(c) && (
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-500 bg-ink-100 px-1.5 py-0.5 rounded">
+                              {formatConsultDuration(c)} consult
+                            </span>
+                          )}
                         </p>
                       </div>
                       <span className="text-xs text-primary-600 font-medium whitespace-nowrap flex-shrink-0">

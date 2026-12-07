@@ -137,7 +137,7 @@ router.post('/', requireClinical, async (req, res) => {
 
     // A PhilHealth PIN entered at the consult is the member's permanent PIN —
     // save it on the patient profile so admissions and claims reuse it.
-    if (value.philhealth_pin && value.philhealth_package) {
+    if (value.philhealth_pin) {
       try {
         const patient = await Patient.findById(value.patient_id);
         if (patient) {

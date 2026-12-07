@@ -25,7 +25,7 @@ const SHARED_READS = new Set(['patients', 'clinic-settings']);
 // Follow-up rosters are consumed by both the Monitoring module (midwife) and
 // the Consultation module (staff/doctor), so either module's access unlocks them.
 const FOLLOWUP_MODULES = ['monitoring', 'consultations'];
-const FOLLOWUP_PATHS = new Set(['/monitoring/followups-month', '/monitoring/return-visits']);
+const FOLLOWUP_PATHS = new Set(['/monitoring/followups-month', '/monitoring/return-visits', '/monitoring/recent-activity']);
 
 const LABELS = {
   'pregnancy-tracking': 'Pregnancy Tracking', transactions: 'Transactions', consultations: 'Consultation',

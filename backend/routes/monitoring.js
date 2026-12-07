@@ -305,4 +305,64 @@ router.get('/charting-activity', requireClinical, async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
+// Recent system-wide activity for the notification bell: who did what on the
+// clinic's records, newest first. The bell polls this every few minutes so all
+// staff see the same live feed, not just their own browser's toasts.
+const ACTIVITY_TABLES = [
+  'admissions', 'deliveries', 'referrals', 'newborns', 'midwife_notes',
+  'medications_given', 'labor_entries', 'admission_vitals', 'admission_items',
+  'discharge_checklists', 'consultations', 'consultation_transactions',
+  'patients', 'pregnancies', 'philhealth_claims', 'patient_images',
+  'postpartum_followups'
+];
+
+router.get('/recent-activity', requireStaff, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 40, 1), 100);
+    const [rows] = await db.execute(
+      `SELECT a.id, a.action, a.table_name, a.record_id, a.created_at, u.name AS user_name,
+              a.new_data->>'status' AS status,
+              COALESCE(
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM admissions ad JOIN patients p ON p.id = ad.patient_id
+                  WHERE ad.id::text = a.new_data->>'admission_id'),
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM admissions ad JOIN patients p ON p.id = ad.patient_id
+                  WHERE a.table_name = 'admissions' AND ad.id = a.record_id),
+                -- deliveries / discharge_checklists / referrals log record_id = admission id
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM admissions ad JOIN patients p ON p.id = ad.patient_id
+                  WHERE a.table_name IN ('deliveries', 'discharge_checklists', 'referrals')
+                    AND ad.id = a.record_id),
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM newborns n JOIN deliveries d ON d.id = n.delivery_id
+                   JOIN admissions ad ON ad.id = d.admission_id
+                   JOIN patients p ON p.id = ad.patient_id
+                  WHERE a.table_name = 'newborns' AND n.id = a.record_id),
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM postpartum_followups pf JOIN admissions ad ON ad.id = pf.admission_id
+                   JOIN patients p ON p.id = ad.patient_id
+                  WHERE a.table_name = 'postpartum_followups' AND pf.id = a.record_id),
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM philhealth_claims c JOIN admissions ad ON ad.id = c.admission_id
+                   JOIN patients p ON p.id = ad.patient_id
+                  WHERE a.table_name = 'philhealth_claims' AND c.id = a.record_id),
+                (SELECT trim(first_name || ' ' || last_name) FROM patients
+                  WHERE a.table_name = 'patients' AND id = a.record_id),
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM pregnancies pr JOIN patients p ON p.id = pr.patient_id
+                  WHERE a.table_name = 'pregnancies' AND pr.id = a.record_id),
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM consultations c JOIN patients p ON p.id = c.patient_id
+                  WHERE a.table_name = 'consultations' AND c.id = a.record_id)
+              ) AS subject
+       FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
+       WHERE a.table_name = ANY($1)
+       ORDER BY a.created_at DESC LIMIT ${limit}`,
+      [ACTIVITY_TABLES]
+    );
+    res.json({ rows });
+  } catch (err) { routeError(res, err); }
+});
+
 module.exports = router;

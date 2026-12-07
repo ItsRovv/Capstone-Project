@@ -6,6 +6,9 @@ import { useToast } from './UI/Toast';
 import { timeAgo } from '../lib/admission';
 
 const REFRESH_MS = 5 * 60 * 1000; // re-check every 5 minutes while the app is open
+// System-wide activity (audit feed) — clinical data changes slowly enough that
+// a ~7 minute poll keeps every station in sync without hammering the API.
+const ACTIVITY_REFRESH_MS = 7 * 60 * 1000;
 const ACTIVITY_SHOWN = 8;
 // Activity toasts only matter for a short window — older entries drop out of
 // the panel instead of piling up as permanent history.
@@ -35,6 +38,29 @@ function formatDate(d) {
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+const TABLE_LABEL = {
+  admissions: 'admission', deliveries: 'delivery', referrals: 'referral',
+  newborns: 'baby record', midwife_notes: 'midwife note', medications_given: 'medication',
+  labor_entries: 'labor entry', admission_vitals: 'vitals', admission_items: 'billable item',
+  discharge_checklists: 'discharge checklist', consultations: 'consultation',
+  consultation_transactions: 'transaction', patients: 'patient record',
+  pregnancies: 'pregnancy record', philhealth_claims: 'PhilHealth claim',
+  patient_images: 'photo', postpartum_followups: 'postpartum follow-up'
+};
+
+// One readable line per audit row: "Rovin John Mantes discharged Maria Cruz".
+function activityMessage(r) {
+  const who = r.user_name || 'Someone';
+  const what = TABLE_LABEL[r.table_name] || r.table_name || 'record';
+  const subject = r.subject ? ` — ${r.subject}` : '';
+  // Admissions UPDATE rows carry the new status (admitted/in_labor/delivered/discharged/referred).
+  if (r.table_name === 'admissions' && r.status && r.action === 'UPDATE') {
+    return `${who} ${r.status === 'discharged' ? 'discharged' : r.status === 'referred' ? 'referred' : `moved to ${String(r.status).replace(/_/g, ' ')}`} ${r.subject || 'a patient'}`;
+  }
+  const verb = r.action === 'CREATE' ? 'added' : r.action === 'DELETE' ? 'removed' : 'updated';
+  return `${who} ${verb} ${what}${subject}`;
+}
+
 function visitTypeLabel(row) {
   if (row.due_kind === 'postnatal' || row.latest_type === 'postnatal') return 'Postnatal';
   if (row.due_kind === 'prenatal' || row.latest_type === 'prenatal') return 'Prenatal';
@@ -54,12 +80,36 @@ function dueText(row) {
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([]);
+  const [serverActivity, setServerActivity] = useState([]);
   const [readAt, setReadAt] = useState(() => Date.now());
   const [ringNonce, setRingNonce] = useState(0);
   const ref = useRef(null);
   const lastActivityId = useRef(null);
   const navigate = useNavigate();
   const { activity } = useToast();
+
+  // System-wide audit feed — refreshed on the slow interval so every station
+  // sees the same "recent activity" instead of only its own toasts.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadActivity() {
+      try {
+        const { data } = await api.get('/monitoring/recent-activity', { params: { limit: 40 } });
+        if (cancelled) return;
+        setServerActivity((data.rows || []).map((r) => ({
+          id: `audit-${r.id}`,
+          message: activityMessage(r),
+          at: new Date(r.created_at).getTime(),
+          tone: 'info'
+        })));
+      } catch {
+        if (!cancelled) setServerActivity([]);
+      }
+    }
+    loadActivity();
+    const t = setInterval(loadActivity, ACTIVITY_REFRESH_MS);
+    return () => { cancelled = true; clearInterval(t); };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,19 +131,20 @@ export function NotificationBell() {
     return () => { cancelled = true; clearInterval(t); };
   }, []);
 
-  // Ring the bell once per new activity notification (skips pre-existing
-  // history on first mount).
+  // Ring the bell once per new activity item — local toast or server feed
+  // entry (skips pre-existing history on first mount).
+  const feedTopId = [...activity, ...serverActivity]
+    .sort((a, b) => b.at - a.at)[0]?.id || null;
   useEffect(() => {
-    const top = activity[0];
-    if (!top) return;
+    if (!feedTopId) return;
     if (lastActivityId.current === null) {
-      lastActivityId.current = top.id;
+      lastActivityId.current = feedTopId;
       return;
     }
-    if (top.id === lastActivityId.current) return;
-    lastActivityId.current = top.id;
+    if (feedTopId === lastActivityId.current) return;
+    lastActivityId.current = feedTopId;
     setRingNonce((n) => n + 1);
-  }, [activity]);
+  }, [feedTopId]);
 
   useEffect(() => {
     function onClickOutside(e) {
@@ -106,7 +157,9 @@ export function NotificationBell() {
   // Activity older than the window is treated as read — the feed is a "just
   // happened" log, not a permanent history.
   const activityCutoff = Date.now() - ACTIVITY_WINDOW_MS;
-  const freshActivity = activity.filter((a) => a.at > activityCutoff);
+  const freshActivity = [...activity, ...serverActivity]
+    .filter((a) => a.at > activityCutoff)
+    .sort((a, b) => b.at - a.at);
   const unreadItems = freshActivity.filter((a) => a.at > readAt);
   const unread = unreadItems.length;
   const unreadTone = TONE_SEVERITY.find((t) => unreadItems.some((a) => a.tone === t)) || 'success';

@@ -866,7 +866,13 @@ export function DoctorConsultations() {
                           <select
                             value={consultationType}
                             onChange={(e) => setConsultationType(e.target.value)}
-                            className="input-base !py-1.5 !w-auto text-sm"
+                            className={`input-base !py-1.5 !w-auto text-sm font-semibold border ${
+                              consultationType === 'prenatal'
+                                ? 'border-violet-300 bg-violet-50 text-violet-800'
+                                : consultationType === 'postnatal'
+                                ? 'border-teal-300 bg-teal-50 text-teal-800'
+                                : 'border-sky-300 bg-sky-50 text-sky-800'
+                            }`}
                             title="Consultation type"
                           >
                             <option value="normal">Normal</option>

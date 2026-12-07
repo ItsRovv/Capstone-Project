@@ -25,11 +25,29 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Track API reachability so the UI can warn when displayed data may be stale
+// (e.g. the Render free tier is asleep and requests are failing). Only state
+// *changes* are broadcast — polling every few seconds shouldn't spam events.
+let lastApiOk = null;
+function broadcastApiStatus(ok) {
+  if (ok === lastApiOk) return;
+  lastApiOk = ok;
+  window.dispatchEvent(new CustomEvent('lc:api-status', { detail: { ok, at: Date.now() } }));
+}
+
 // Auto-logout on 401 (token expired / cookie cleared)
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    broadcastApiStatus(true);
+    return res;
+  },
   (err) => {
-    if (err.response?.status === 401) {
+    const status = err.response?.status;
+    // 4xx means the server answered — connectivity is fine, don't alarm staff.
+    if (!err.response || status >= 500) {
+      broadcastApiStatus(false);
+    }
+    if (status === 401) {
       // Notify AuthContext to clear user state — no localStorage involved.
       window.dispatchEvent(new Event('lc:logout'));
     }

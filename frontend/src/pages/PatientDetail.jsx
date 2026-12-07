@@ -90,16 +90,18 @@ export function PatientDetail() {
   async function load(silent = false) {
     if (!silent) setLoading(true);
     try {
+      // Sub-fetches return undefined on failure so a flaky request keeps the
+      // last good data instead of wiping the section to empty.
       const [p, c, pr, ad] = await Promise.all([
         patientService.get(id),
-        consultationService.listForPatient(id).catch(() => []),
-        pregnancyService.listForPatient(id).catch(() => []),
-        admissionService.forPatient(id).catch(() => [])
+        consultationService.listForPatient(id).catch(() => undefined),
+        pregnancyService.listForPatient(id).catch(() => undefined),
+        admissionService.forPatient(id).catch(() => undefined)
       ]);
       setPatient(p);
-      setConsultations(c);
-      setPregnancies(pr);
-      setAdmissions(ad);
+      if (c !== undefined) setConsultations(c);
+      if (pr !== undefined) setPregnancies(pr);
+      if (ad !== undefined) setAdmissions(ad);
     } catch (err) {
       if (!silent) toast.error(apiError(err, 'Failed to load patient'));
     } finally {

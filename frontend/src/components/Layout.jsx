@@ -3,6 +3,7 @@ import { Outlet, useLocation, Navigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { DbStatusBanner } from './DbStatusBanner';
+import { ApiStatusBanner } from './ApiStatusBanner';
 import { useAuth } from '../contexts/AuthContext';
 import { MODULES, canViewModule, canEditModule, moduleForPath, firstAvailableModule } from '../lib/modules';
 
@@ -57,6 +58,7 @@ export function Layout() {
           onSubmitCapture={readOnly ? (e) => e.preventDefault() : undefined}
         >
           <DbStatusBanner />
+          <ApiStatusBanner />
           {readOnly && !blocked && (
             <div className="print:hidden flex-shrink-0 bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-800 text-center">
               Read-only access — you can view {modLabel} but not make changes.

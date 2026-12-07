@@ -60,11 +60,13 @@ export function Patients() {
     try {
       const [res, admittedRes] = await Promise.all([
         patientService.list(q, { page: p, limit: LIMIT }),
-        admissionService.current().catch(() => [])
+        admissionService.current().catch(() => undefined)
       ]);
       setPatients(res.data || []);
       setTotal(res.total || 0);
-      setAdmitMap(new Map((admittedRes || []).map((a) => [a.patient_id, a])));
+      if (admittedRes !== undefined) {
+        setAdmitMap(new Map((admittedRes || []).map((a) => [a.patient_id, a])));
+      }
     } catch (err) {
       if (!silent) toast.error(apiError(err, 'Failed to load patients'));
     } finally {

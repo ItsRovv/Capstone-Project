@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { canViewModule, moduleForPath } from '../lib/modules';
 import { queueService } from '../services/queueService';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { Icon } from './Icon';
 
 // Clinical consultant and owner midwife share the full clinical nav;
@@ -59,14 +60,16 @@ export function Sidebar({ onClose }) {
     (item) => canViewModule(user, moduleForPath(item.to))
   );
 
-  useEffect(() => {
-    if (user?.role === 'it_staff' || user?.role === 'philhealth_it') return undefined;
-    let cancelled = false;
+  const refreshQueueCount = () => {
+    if (user?.role === 'it_staff' || user?.role === 'philhealth_it') return;
     queueService.countWaiting().then((res) => {
-      if (!cancelled) setQueueCount(res?.count || 0);
+      setQueueCount(res?.count || 0);
     }).catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
+  };
+  useEffect(refreshQueueCount, [user?.role]);
+  // Keep the badge live — patients served or queued on another screen update
+  // it without a page refresh.
+  useAutoRefresh(refreshQueueCount, 5000);
 
   return (
     <aside className="h-full w-60 bg-primary-900 flex flex-col">

@@ -84,6 +84,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
   );
   const [manualDod, setManualDod, dodDraft] = useDraftState(draftBase && `${draftBase}:manualDod`, '');
   const [rxItems, setRxItems, rxItemsDraft] = useDraftState(draftBase && `${draftBase}:rxItems`, []);
+  const [phMeta, setPhMeta] = useState({ package: null, pin: null });
 
   // Editing keeps the saved visit number; a visit being edited is not "previous".
   const visitNo = initial?.postnatal_data?.visit_no ?? previousVisits.length + 1;
@@ -204,6 +205,8 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
       prescription: [givenSupplements, rxText].filter(Boolean).join('\n') || null,
       next_visit: visit.next_visit || null,
       rx_items: rxItems.length ? rxItems : null,
+      philhealth_package: phMeta.package || null,
+      philhealth_pin: phMeta.pin || null,
       postnatal_data: {
         visit_no: visitNo,
         visit_date: visit.visit_date,
@@ -431,7 +434,14 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
               </div>
           </div>
 
-          <ConsultItemsPicker type="postnatal" value={rxItems} onChange={setRxItems} />
+          <ConsultItemsPicker
+            type="postnatal"
+            value={rxItems}
+            onChange={setRxItems}
+            philhealth={{ consultationType: 'postnatal', patientId }}
+            initialPackage={initial?.philhealth_package}
+            onMeta={setPhMeta}
+          />
 
           <div className="rounded-lg border border-ink-200 p-4 space-y-4">
             <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Referral &amp; provider</p>

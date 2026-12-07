@@ -522,7 +522,17 @@ export function DoctorConsultations() {
       // otherwise fall back to fuzzy-matching the prescription text.
       const explicitItems = Array.isArray(payload.rx_items) ? payload.rx_items.filter((v) => v?.label) : [];
       const matchedVitamins = explicitItems.length
-        ? explicitItems.map((v) => ({ id: v.id, label: v.label, price: Number(v.price) || 0, quantity: Number(v.quantity) || 1, custom: !!v.custom }))
+        ? explicitItems.map((v) => ({
+            id: v.id,
+            label: v.label,
+            // Covered items bill ₱0 to the patient; covered_price keeps the
+            // package's valuation for claim tracking (philhealth_total).
+            price: v.covered ? 0 : Number(v.price) || 0,
+            covered_price: v.covered ? Number(v.covered_price ?? v.price) || 0 : 0,
+            covered: !!v.covered,
+            quantity: Number(v.quantity) || 1,
+            custom: !!v.custom
+          }))
         : matchPrescriptionToVitamins(payload.prescription);
       // Dose/frequency instructions ride on the transaction's recommendations
       // so billing and the patient handout show how to take each item.
@@ -531,15 +541,18 @@ export function DoctorConsultations() {
         : null;
       if (matchedVitamins.length > 0 && consultationId) {
         const total = calculateVitaminsTotal(matchedVitamins);
+        const philhealthTotal = matchedVitamins
+          .filter((v) => v.covered)
+          .reduce((s, v) => s + Number(v.covered_price || 0) * Number(v.quantity || 1), 0);
         try {
           await consultationTransactionService.create({
             patient_id: currentServing.patient_id,
             consultation_id: consultationId,
             packages: [],
-            vitamins: matchedVitamins.map(({ id, label, price, quantity, custom }) => ({ id, label, price, quantity: Number(quantity || 1), custom: !!custom })),
+            vitamins: matchedVitamins.map(({ id, label, price, quantity, custom, covered, covered_price }) => ({ id, label, price, quantity: Number(quantity || 1), custom: !!custom, ...(covered ? { covered: true, covered_price: Number(covered_price) || 0 } : {}) })),
             recommendations: rxInstructions,
             total_amount: total,
-            philhealth_total: 0
+            philhealth_total: philhealthTotal
           });
           toast.success(`Consultation saved. Transaction auto-created: ₱${total.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
         } catch (txErr) {

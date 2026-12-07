@@ -334,8 +334,9 @@ export function ConsultationTransactions() {
                                 {/* Items to pay & PhilHealth reference */}
                                 {(() => {
                                   const vitamins = t.vitamins || [];
-                                  const charged = vitamins.filter((v) => v.charged !== false);
-                                  const notCharged = vitamins.filter((v) => v.charged === false);
+                                  const coveredItems = vitamins.filter((v) => v.covered);
+                                  const charged = vitamins.filter((v) => v.charged !== false && !v.covered);
+                                  const notCharged = vitamins.filter((v) => v.charged === false && !v.covered);
                                   const hasUnpriced = charged.some((v) => v.no_price);
                                   const cols = (charged.length || notCharged.length) && t.packages?.length ? 'md:grid-cols-2' : '';
                                   return (
@@ -368,6 +369,34 @@ export function ConsultationTransactions() {
                                         <span className="text-sm font-bold text-emerald-700">{formatCurrency(t.total_amount)}</span>
                                       </div>
                                       {hasUnpriced && <p className="text-[11px] text-amber-700 mt-1 italic">Some items have no price yet — the total may change.</p>}
+                                    </div>
+                                  )}
+
+                                  {coveredItems.length > 0 && (
+                                    <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3">
+                                      <div className="flex items-center gap-2 mb-2">
+                                        <div className="w-6 h-6 rounded-full bg-violet-100 text-violet-600 inline-flex items-center justify-center">
+                                          <Icon.Heart width={14} height={14} />
+                                        </div>
+                                        <p className="text-xs font-bold text-violet-800 uppercase tracking-wider">Covered by PhilHealth</p>
+                                      </div>
+                                      <ul className="space-y-1.5">
+                                        {coveredItems.map((v) => {
+                                          const qty = Number(v.quantity || 1);
+                                          const coverTotal = Number(v.covered_price ?? v.price ?? 0) * qty;
+                                          return (
+                                            <li key={v.id} className="flex items-center justify-between text-sm">
+                                              <span className="text-ink-700 truncate pr-2" title={v.label}>
+                                                {v.label} <span className="text-xs text-ink-500">× {qty}</span>
+                                              </span>
+                                              <span className="font-medium text-violet-600 whitespace-nowrap">
+                                                {coverTotal > 0 ? formatCurrency(coverTotal) : 'Covered'}
+                                              </span>
+                                            </li>
+                                          );
+                                        })}
+                                      </ul>
+                                      <p className="text-[11px] text-violet-500 mt-1.5 italic">Billed to the PhilHealth package — not charged to the patient.</p>
                                     </div>
                                   )}
 

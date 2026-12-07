@@ -138,6 +138,8 @@ ALTER TABLE consultations ADD COLUMN IF NOT EXISTS postnatal_data TEXT;
 ALTER TABLE consultations ADD COLUMN IF NOT EXISTS next_visit DATE;
 ALTER TABLE consultations ADD COLUMN IF NOT EXISTS consult_start TIME;
 ALTER TABLE consultations ADD COLUMN IF NOT EXISTS consult_end TIME;
+-- PhilHealth package availed at this visit (ANV01/02/03, PPC01, TDAP1/2).
+ALTER TABLE consultations ADD COLUMN IF NOT EXISTS philhealth_package VARCHAR(20);
 
 -- ── consultation_transactions ────────────────────────────────────────────────
 -- Records PhilHealth package charges and the doctor's vitamin/medicine

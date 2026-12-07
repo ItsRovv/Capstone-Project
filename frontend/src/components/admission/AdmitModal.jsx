@@ -107,7 +107,9 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
         setForm((f) => ({
           ...f,
           chief_complaint: f.chief_complaint || info.latestConsultation?.chief_complaint || '',
-          admission_type: f.admission_type || info.suggestedAdmissionType || ''
+          admission_type: f.admission_type || info.suggestedAdmissionType || '',
+          // Member PIN saved on the patient profile carries into the admission.
+          philhealth_pin: f.philhealth_pin || info.record?.philhealth_pin || ''
         }));
       })
       .catch((err) => !cancelled && toast.error(apiError(err, 'Could not load the patient details')))

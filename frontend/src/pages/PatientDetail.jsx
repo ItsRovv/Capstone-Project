@@ -771,6 +771,14 @@ function ConsultationDetailModal({ consultation, onClose }) {
           </div>
         </div>
 
+        {/* PhilHealth package availed at this visit */}
+        {c.philhealth_package && (
+          <div className="rounded-lg border border-violet-200 bg-violet-50/50 px-4 py-2.5 flex items-center gap-2">
+            <span className="text-[10px] font-bold text-violet-700 uppercase tracking-wider">PhilHealth package:</span>
+            <span className="text-sm font-semibold text-violet-800">{c.philhealth_package}</span>
+          </div>
+        )}
+
         {/* Chief complaint */}
         {!typedVisit && c.chief_complaint && (
           <div className="rounded-lg bg-ink-50 border border-ink-100 px-4 py-3">

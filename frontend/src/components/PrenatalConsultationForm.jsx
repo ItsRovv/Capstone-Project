@@ -129,6 +129,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
     })()
   );
   const [rxItems, setRxItems, rxItemsDraft] = useDraftState(draftBase && `${draftBase}:rxItems`, []);
+  const [phMeta, setPhMeta] = useState({ package: null, pin: null });
 
   const ongoing = useMemo(() => {
     if (!pregnancy) return null;
@@ -340,6 +341,8 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         prescription: rxText || visit.rx_supplements || null,
         delivery_location: visit.delivery_location || null,
         rx_items: rxItems.length ? rxItems : null,
+        philhealth_package: phMeta.package || null,
+        philhealth_pin: phMeta.pin || null,
         prenatal_data: {
           ...visit,
           rx_supplements: rxText || visit.rx_supplements || '',
@@ -647,7 +650,14 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           </div>
         </div>
 
-        <ConsultItemsPicker type="prenatal" value={rxItems} onChange={setRxItems} />
+        <ConsultItemsPicker
+          type="prenatal"
+          value={rxItems}
+          onChange={setRxItems}
+          philhealth={{ consultationType: 'prenatal', trimester: visit.trimester, patientId }}
+          initialPackage={initial?.philhealth_package}
+          onMeta={setPhMeta}
+        />
 
         <Textarea
           label="Remarks / Notes"

@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from './UI/Button';
 import { VITAMINS } from '../constants/vitamins';
 import { RX_PRESETS } from '../constants/rxPresets';
+import { ancPackagesForConsultation, packageByCode } from '../constants/philhealthPackages';
 import { clinicService } from '../services/admissionService';
+import { patientService } from '../services/patientService';
 
 function formatCurrency(n) {
   return `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -11,12 +13,51 @@ function formatCurrency(n) {
 // Items the prescriber picks during a consult. On save they become a
 // consultation transaction (the "Send to Transactions" flow) — billing staff
 // see them on the patient's statement without re-typing the prescription.
-// `value`/`onChange` carry [{ id, label, price, quantity, custom, hint }].
-export function ConsultItemsPicker({ type = 'normal', value = [], onChange }) {
+// `value`/`onChange` carry [{ id, label, price, quantity, custom, hint, covered }].
+// `philhealth` = { consultationType, trimester, patientId } enables the coverage
+// picker; `onMeta({ package, pin })` reports the availed package + member PIN.
+export function ConsultItemsPicker({ type = 'normal', value = [], onChange, philhealth, onMeta, initialPackage }) {
   const [catalog, setCatalog] = useState(VITAMINS);
   const [pickId, setPickId] = useState('');
   const [customName, setCustomName] = useState('');
   const [customPrice, setCustomPrice] = useState('');
+  const [pkgCode, setPkgCode] = useState(initialPackage || '');
+  const [pinInput, setPinInput] = useState('');
+  const [savedPin, setSavedPin] = useState(null);
+
+  const pkg = packageByCode(pkgCode);
+  const pkgOptions = useMemo(() => {
+    if (!philhealth?.consultationType) return [];
+    const all = ancPackagesForConsultation(philhealth.consultationType);
+    // The package matching the visit's trimester sorts first — it's the usual pick.
+    return [...all].sort((a, b) =>
+      (b.trimester && String(b.trimester) === String(philhealth.trimester) ? 1 : 0) -
+      (a.trimester && String(a.trimester) === String(philhealth.trimester) ? 1 : 0)
+    );
+  }, [philhealth?.consultationType, philhealth?.trimester]);
+
+  // The member PIN lives on the patient profile — fetch once to show "on file"
+  // instead of asking staff to retype it every visit.
+  useEffect(() => {
+    if (!philhealth?.patientId) return undefined;
+    let cancelled = false;
+    patientService.get(philhealth.patientId)
+      .then((p) => {
+        if (cancelled) return;
+        const pin = p?.personal_info?.mother?.philhealth_pin || null;
+        setSavedPin(pin || null);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [philhealth?.patientId]);
+
+  // Keep the latest onMeta in a ref so parents don't need useCallback —
+  // an unstable callback would otherwise retrigger this effect every render.
+  const onMetaRef = useRef(onMeta);
+  onMetaRef.current = onMeta;
+  useEffect(() => {
+    onMetaRef.current?.({ package: pkgCode || null, pin: pinInput || null });
+  }, [pkgCode, pinInput]);
 
   // Same source as the Transactions form — Clinic Settings manages this list.
   useEffect(() => {
@@ -77,6 +118,30 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange }) {
     setPickId('');
   }
 
+  // Add the package's covered items at ₱0. Catalog matches reuse the catalog
+  // id (and price, kept as covered_price for claim valuation); the rest become
+  // custom covered lines.
+  function addCoveredItems() {
+    if (!pkg) return;
+    const additions = [];
+    for (const def of pkg.items) {
+      const cat = catalog.find((c) => def.match.test(c.label));
+      const id = cat ? cat.id : `ph_${def.label.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+      if (value.some((v) => v.id === id) || additions.some((a) => a.id === id)) continue;
+      additions.push({
+        id,
+        label: cat ? cat.label : def.label,
+        hint: def.hint || '',
+        price: cat ? Number(cat.price) || 0 : 0,
+        covered_price: cat ? Number(cat.price) || 0 : 0,
+        quantity: 1,
+        custom: !cat,
+        covered: true
+      });
+    }
+    if (additions.length) onChange([...value, ...additions]);
+  }
+
   function addCustomItem() {
     const name = customName.trim();
     const price = parseFloat(customPrice);
@@ -92,10 +157,60 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange }) {
     setCustomPrice('');
   }
 
-  const total = value.reduce((sum, v) => sum + Number(v.price || 0) * Number(v.quantity || 1), 0);
+  const lineTotal = (v) => Number(v.price || 0) * Number(v.quantity || 1);
+  const oopTotal = value.filter((v) => !v.covered).reduce((s, v) => s + lineTotal(v), 0);
+  const coveredTotal = value.filter((v) => v.covered).reduce((s, v) => s + lineTotal(v), 0);
 
   return (
     <div className="rounded-lg border border-teal-200 bg-teal-50/40 p-4 space-y-3">
+      {philhealth && pkgOptions.length > 0 && (
+        <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <p className="text-xs font-bold text-violet-800 uppercase tracking-wider">
+              PhilHealth coverage <span className="font-normal normal-case text-violet-600">— covered items are ₱0 for the patient</span>
+            </p>
+            <select
+              value={pkgCode}
+              onChange={(e) => setPkgCode(e.target.value)}
+              className="px-3 py-1.5 rounded-lg border border-violet-200 bg-white text-sm outline-none focus:border-violet-400"
+            >
+              <option value="">Pay out-of-pocket (OOP)</option>
+              {pkgOptions.map((p) => (
+                <option key={p.code} value={p.code}>
+                  {p.short} — {p.label} ({formatCurrency(p.rate)})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {pkg && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs text-violet-700">
+                  {pkg.label} · bundled {formatCurrency(pkg.rate)} for {pkg.visits}
+                  {pkg.trimester ? ` · ${pkg.trimester}${pkg.trimester === '1' ? 'st' : pkg.trimester === '2' ? 'nd' : 'rd'} trimester` : ''}
+                </span>
+                <Button type="button" variant="secondary" size="sm" onClick={addCoveredItems}>
+                  + Add covered items
+                </Button>
+              </div>
+              {savedPin ? (
+                <p className="text-xs text-violet-700">
+                  Member PIN on file: <span className="font-mono font-semibold">{savedPin}</span>
+                </p>
+              ) : (
+                <input
+                  type="text"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="PhilHealth member PIN (e.g. 12-345678901-2) — saved to patient profile"
+                  className="w-full px-3 py-2 rounded-lg border border-violet-200 bg-white text-sm outline-none focus:border-violet-400"
+                />
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-xs font-bold text-teal-800 uppercase tracking-wider">
           Items &amp; prescriptions <span className="font-normal normal-case text-teal-600">— sent to Transactions on save</span>
@@ -112,7 +227,14 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange }) {
           {value.map((v) => (
             <div key={v.id} className="flex items-center justify-between gap-3 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-ink-900 truncate">{v.label}</p>
+                <p className="text-sm font-medium text-ink-900 truncate flex items-center gap-1.5">
+                  {v.label}
+                  {v.covered && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-violet-700 bg-violet-100 border border-violet-200 px-1.5 py-0.5 rounded flex-shrink-0">
+                      PhilHealth
+                    </span>
+                  )}
+                </p>
                 {v.hint && <p className="text-xs text-ink-500 truncate">{v.hint}</p>}
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
@@ -125,7 +247,9 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange }) {
                   className="w-14 px-2 py-1 rounded-md border border-ink-200 text-sm text-center outline-none focus:border-primary-400"
                   aria-label={`Quantity for ${v.label}`}
                 />
-                <span className="text-sm font-semibold text-ink-700 w-16 text-right">{formatCurrency(Number(v.price || 0) * Number(v.quantity || 1))}</span>
+                <span className={`text-sm font-semibold w-16 text-right ${v.covered ? 'text-violet-600' : 'text-ink-700'}`}>
+                  {v.covered ? 'Covered' : formatCurrency(lineTotal(v))}
+                </span>
                 <button
                   type="button"
                   onClick={() => onChange(value.filter((x) => x.id !== v.id))}
@@ -137,9 +261,17 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange }) {
               </div>
             </div>
           ))}
-          <div className="flex items-center justify-between px-3 py-2 bg-teal-50/60">
-            <span className="text-xs font-semibold text-teal-800">Total</span>
-            <span className="text-sm font-bold text-teal-800">{formatCurrency(total)}</span>
+          <div className="px-3 py-2 bg-teal-50/60 space-y-0.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-teal-800">Patient pays (OOP)</span>
+              <span className="text-sm font-bold text-teal-800">{formatCurrency(oopTotal)}</span>
+            </div>
+            {coveredTotal > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-violet-700">Covered by PhilHealth</span>
+                <span className="text-sm font-bold text-violet-700">{formatCurrency(coveredTotal)}</span>
+              </div>
+            )}
           </div>
         </div>
       )}

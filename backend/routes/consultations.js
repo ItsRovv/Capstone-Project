@@ -135,6 +135,29 @@ router.post('/', requireClinical, async (req, res) => {
       doctor_id: req.user?.id ?? null
     });
 
+    // A PhilHealth PIN entered at the consult is the member's permanent PIN —
+    // save it on the patient profile so admissions and claims reuse it.
+    if (value.philhealth_pin && value.philhealth_package) {
+      try {
+        const patient = await Patient.findById(value.patient_id);
+        if (patient) {
+          const personal = patient.personal_info && typeof patient.personal_info === 'object'
+            ? patient.personal_info
+            : {};
+          const mother = personal.mother && typeof personal.mother === 'object' ? personal.mother : {};
+          if (mother.philhealth_pin !== value.philhealth_pin) {
+            mother.philhealth_pin = value.philhealth_pin;
+            await Patient.update(patient.id, { ...patient, personal_info: { ...personal, mother } });
+          }
+        }
+      } catch (e) {
+        console.warn('[consultations] could not save PhilHealth PIN:', e.message);
+      }
+    }
+    // The PIN lives on the patient profile, not the consultation record — keep
+    // it out of the row payload and the audit trail.
+    delete value.philhealth_pin;
+
     // Duration for the "how long was the consult" confirmation.
     let consultMinutes = null;
     if (value.consult_start && value.consult_end) {

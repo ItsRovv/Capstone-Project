@@ -95,7 +95,7 @@ export function ConsultationForm({
 }) {
   const toast = useToast();
   const [lastVisit, setLastVisit] = useState(null);
-  const draftBase = initial?.id ? null : `consult:normal:${patientId || 'new'}`;
+  const draftBase = initial?.id ? `consult:normal:edit:${initial.id}` : `consult:normal:${patientId || 'new'}`;
   const [bulletModes, setBulletModes, bulletDraft] = useDraftState(
     draftBase && `${draftBase}:bulletModes`,
     { assessment: 'paragraph', plan: 'paragraph' }

@@ -6,6 +6,7 @@ import { useToast } from './UI/Toast';
 import { admissionService } from '../services/admissionService';
 import { patientService } from '../services/patientService';
 import { apiError } from '../services/api';
+import { useDraftState, readFormDraft } from '../hooks/useFormDraft';
 
 const LABELS = {
   awaiting_filing: { text: 'Awaiting filing', cls: 'bg-ink-100 text-ink-600 border-ink-200' },
@@ -42,7 +43,16 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
   const fileRef = useRef(null);
   const pendingKind = useRef('draft');
 
-  const [form, setForm] = useState({ filed_at: '', transmittal_no: '', amount_received: '', paid_at: '', notes: '' });
+  const claimDraftKey = `adm:${admissionId}:claim`;
+  const blankClaim = { filed_at: '', transmittal_no: '', amount_received: '', paid_at: '', notes: '' };
+  const [form, setForm, claimDraft] = useDraftState(claimDraftKey, blankClaim);
+  const claimFromServer = (c) => ({
+    filed_at: toDateInput(c.filed_at),
+    transmittal_no: c.transmittal_no || '',
+    amount_received: c.amount_received === null || c.amount_received === undefined ? '' : String(c.amount_received),
+    paid_at: toDateInput(c.paid_at),
+    notes: c.notes || ''
+  });
 
   const load = useCallback(async () => {
     try {
@@ -50,19 +60,18 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
       setBundle(data);
       const c = data.claim;
       if (c) {
-        setForm({
-          filed_at: toDateInput(c.filed_at),
-          transmittal_no: c.transmittal_no || '',
-          amount_received: c.amount_received === null || c.amount_received === undefined ? '' : String(c.amount_received),
-          paid_at: toDateInput(c.paid_at),
-          notes: c.notes || ''
-        });
+        // An unsaved draft with any content wins over the server snapshot;
+        // an all-empty draft is just the untouched initial state.
+        const stored = readFormDraft(claimDraftKey);
+        const storedHasContent = stored && Object.values(stored).some((v) => v !== '' && v != null);
+        setForm(storedHasContent ? { ...blankClaim, ...stored } : claimFromServer(c));
       }
     } catch (err) {
       toast.error(apiError(err, 'Could not load the PhilHealth claim'));
     } finally {
       setLoading(false);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [admissionId, toast]);
 
   useEffect(() => { setLoading(true); load(); }, [load]);
@@ -78,6 +87,7 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
         notes: form.notes.trim() || null
       });
       setBundle(data);
+      claimDraft.clear();
       toast.success('PhilHealth claim saved');
     } catch (err) {
       toast.error(apiError(err, 'Could not save the claim'));

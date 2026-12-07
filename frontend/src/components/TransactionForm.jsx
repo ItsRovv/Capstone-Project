@@ -20,28 +20,29 @@ export function TransactionForm({
   onCancel,
   submitting
 }) {
-  const draftKey = initial?.id ? null : `tx:${patientId || 'new'}:${mode}`;
-  const savedDraft = draftKey ? readFormDraft(draftKey) : null;
+  const draftKey = initial?.id ? `tx:edit:${initial.id}:${mode}` : `tx:${patientId || 'new'}:${mode}`;
+  const savedDraft = readFormDraft(draftKey) || null;
 
-  const [consultationId, setConsultationId] = useState(initial?.consultation_id || savedDraft?.consultationId || '');
-  const [admissionId, setAdmissionId] = useState(initial?.admission_id || savedDraft?.admissionId || '');
+  // A stored draft (unsaved edits) wins over the saved transaction's values.
+  const [consultationId, setConsultationId] = useState(savedDraft?.consultationId ?? initial?.consultation_id ?? '');
+  const [admissionId, setAdmissionId] = useState(savedDraft?.admissionId ?? initial?.admission_id ?? '');
   const [selectedCodes, setSelectedCodes] = useState(
-    () => new Set((initial?.packages || savedDraft?.selectedCodes || []).map((p) => (typeof p === 'string' ? p : p.code)))
+    () => new Set((savedDraft?.selectedCodes || initial?.packages || []).map((p) => (typeof p === 'string' ? p : p.code)))
   );
-  const [recommendations, setRecommendations] = useState(initial?.recommendations ?? savedDraft?.recommendations ?? '');
+  const [recommendations, setRecommendations] = useState(savedDraft?.recommendations ?? initial?.recommendations ?? '');
 
   // Vitamins: selected predefined + custom entries (with quantity)
   const initialVitamins = (initial?.vitamins || []);
   const [vitaminLines, setVitaminLines] = useState(() => {
     const map = new Map();
-    const source = initialVitamins.length ? initialVitamins : (savedDraft?.vitaminLines || []);
+    const source = savedDraft?.vitaminLines ?? initialVitamins;
     for (const v of source) {
       map.set(v.id, { ...v, quantity: Number(v.quantity || 1) });
     }
     return map;
   });
   const [customVitamins, setCustomVitamins] = useState(() =>
-    (initialVitamins.length ? initialVitamins.filter((v) => v.custom) : (savedDraft?.customVitamins || [])).map((v) => ({ ...v, quantity: Number(v.quantity || 1) }))
+    (savedDraft?.customVitamins ?? (initialVitamins.length ? initialVitamins.filter((v) => v.custom) : [])).map((v) => ({ ...v, quantity: Number(v.quantity || 1) }))
   );
   // New custom vitamin draft
   const [customName, setCustomName] = useState(savedDraft?.customName || '');

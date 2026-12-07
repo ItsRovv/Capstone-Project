@@ -67,6 +67,7 @@ export function AdmissionDetail() {
   const [missing, setMissing] = useState(false);
   const [step, setStep] = useState(null);
   const formDraftKey = `admission:${id}:form`;
+  const deliveryDraftKey = `admission:${id}:delivery`;
   const [form, setForm] = useState(() => readFormDraft(formDraftKey) ?? emptyAdmissionForm);
   const [draft, setDraft] = useState(null);
   const [saving, setSaving] = useState('');
@@ -89,7 +90,10 @@ export function AdmissionDetail() {
       if (resetForms || first) {
         // A saved draft (unsaved edits) wins over the server snapshot.
         setForm(readFormDraft(formDraftKey) ?? admissionToForm(d.admission));
-        setDraft(deliveryToDraft(d.delivery));
+        // Same for the delivery/baby draft — except an unsaved draft must not
+        // shadow a delivery that was already saved (here or on another screen).
+        const storedDelivery = readFormDraft(deliveryDraftKey);
+        setDraft(storedDelivery && (storedDelivery.saved || !d.delivery) ? storedDelivery : deliveryToDraft(d.delivery));
       }
       if (first) {
         const wanted = LEGACY_STEP[searchParams.get('step')] || searchParams.get('step');
@@ -114,6 +118,13 @@ export function AdmissionDetail() {
     if (!detail) return;
     writeFormDraft(formDraftKey, form);
   }, [detail, form, formDraftKey]);
+
+  // Delivery/baby edits (names, weights, care ticks) survive refresh and
+  // navigation exactly like the Admit form does.
+  useEffect(() => {
+    if (!detail || !draft) return;
+    writeFormDraft(deliveryDraftKey, draft);
+  }, [detail, draft, deliveryDraftKey]);
 
   if (missing) {
     return (
@@ -263,7 +274,7 @@ export function AdmissionDetail() {
       const labor = await admissionService.labor(id).catch(() => []);
       if (!labor.length && !window.confirm('No labor entries recorded yet. Continue anyway?')) return null;
     }
-    const res = await run('delivery', () => admissionService.saveDelivery(id, draftToPayload(draft)), `Delivery saved. The pregnancy was marked as completed.${sexNote}`);
+    const res = await run('delivery', () => admissionService.saveDelivery(id, draftToPayload(draft)), `Delivery saved. The pregnancy was marked as completed.${sexNote}`, deliveryDraftKey);
     if (res?.screeningDeferred) {
       toast.warning('Saved — but newborn screening was left unticked: it can only be recorded 24 hours after birth.');
     }

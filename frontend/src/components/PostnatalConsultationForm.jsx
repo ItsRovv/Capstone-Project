@@ -64,7 +64,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
   const [savingScreening, setSavingScreening] = useState(null);
   const [previousVisits, setPreviousVisits] = useState([]);
   const [lastVisit, setLastVisit] = useState(null);
-  const draftBase = initial?.id ? null : `consult:postnatal:${patientId || 'new'}`;
+  const draftBase = initial?.id ? `consult:postnatal:edit:${initial.id}` : `consult:postnatal:${patientId || 'new'}`;
   const [visit, setVisit, visitDraft] = useDraftState(
     draftBase && `${draftBase}:visit`,
     { ...blankVisit, services: blankServices(), provider_name: providerName }

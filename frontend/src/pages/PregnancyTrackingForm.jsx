@@ -8,6 +8,7 @@ import { useToast } from '../components/UI/Toast';
 import { monitoringService } from '../services/monitoringService';
 import { apiError } from '../services/api';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useDraftState } from '../hooks/useFormDraft';
 
 // How far ahead the roster looks and how far back overdue visits stay listed.
 const AHEAD_DAYS = 30;
@@ -55,7 +56,7 @@ export function PregnancyTrackingForm() {
   const toast = useToast();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useDraftState('tracking:visit-filter', 'all');
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);

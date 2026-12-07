@@ -199,13 +199,16 @@ function AddressAutocomplete({ value, onChange, label }) {
 
 export function PatientForm({ initial, onSubmit, onCancel, submitting }) {
   const isNew = !initial?.id;
-  const [form, setForm, formDraft] = useDraftState(isNew ? 'patient:new:form' : null, { ...blank, ...(initial || {}) });
+  // Drafts apply to both create and edit — keyed per patient so an abandoned
+  // edit is restored on the next open instead of being lost on refresh.
+  const draftBase = isNew ? 'patient:new' : `patient:edit:${initial.id}`;
+  const [form, setForm, formDraft] = useDraftState(`${draftBase}:form`, { ...blank, ...(initial || {}) });
   const [personalInfo, setPersonalInfo, personalDraft] = useDraftState(
-    isNew ? 'patient:new:personal' : null,
+    `${draftBase}:personal`,
     mergePersonalInfo(initial?.personal_info, initial)
   );
   const [medicalInfo, setMedicalInfo, medicalDraft] = useDraftState(
-    isNew ? 'patient:new:medical' : null,
+    `${draftBase}:medical`,
     mergeMedicalInfo(initial?.medical_info)
   );
   const [error, setError] = useState(null);

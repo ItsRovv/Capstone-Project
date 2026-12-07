@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useDraftState } from '../../hooks/useFormDraft';
+import { useMemo, useState, useEffect } from 'react';
+import { useDraftState, readFormDraft, writeFormDraft, clearFormDraft } from '../../hooks/useFormDraft';
 import { Link } from 'react-router-dom';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
@@ -18,22 +18,27 @@ const usedForLabel = (code) => (code === 'mother' || !code ? 'Mother' : `Baby ${
 const errData = (err) => err?.response?.data || {};
 
 // Asks for a short written reason (void, correct, allergy override, waived total).
-function ReasonModal({ open, title, description, label = 'Reason', confirmLabel = 'Confirm', busy, onCancel, onConfirm }) {
-  const [reason, setReason] = useState('');
+// draftKey persists the typed reason so a refresh mid-prompt doesn't lose it.
+function ReasonModal({ open, title, description, label = 'Reason', confirmLabel = 'Confirm', busy, onCancel, onConfirm, draftKey }) {
+  const [reason, setReason] = useState(() => (draftKey ? (readFormDraft(draftKey) ?? '') : ''));
+  useEffect(() => {
+    if (open && draftKey) setReason(readFormDraft(draftKey) ?? '');
+  }, [open, draftKey]);
+  const discard = () => { if (draftKey) clearFormDraft(draftKey); onCancel?.(); };
   return (
     <Modal
       open={open}
-      onClose={onCancel}
+      onClose={discard}
       title={title}
       footer={(
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onCancel}>Cancel</Button>
-          <Button loading={busy} disabled={reason.trim().length < 3} onClick={() => { onConfirm(reason.trim()); setReason(''); }}>{confirmLabel}</Button>
+          <Button variant="ghost" onClick={discard}>Cancel</Button>
+          <Button loading={busy} disabled={reason.trim().length < 3} onClick={() => { if (draftKey) clearFormDraft(draftKey); onConfirm(reason.trim()); setReason(''); }}>{confirmLabel}</Button>
         </div>
       )}
     >
       {description && <p className="text-sm text-ink-600 mb-3">{description}</p>}
-      <Textarea label={label} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} autoFocus />
+      <Textarea label={label} rows={3} value={reason} onChange={(e) => { setReason(e.target.value); if (draftKey) writeFormDraft(draftKey, e.target.value); }} autoFocus />
     </Modal>
   );
 }
@@ -66,9 +71,26 @@ export function StepItems({
   const [savingPackages, setSavingPackages] = useState(false);
   const [query, setQuery] = useDraftState(`adm:${admission.id}:items-query`, '');
   const [category, setCategory] = useDraftState(`adm:${admission.id}:items-category`, 'all');
-  const [staged, setStaged] = useState([]);
+  const [staged, setStaged] = useDraftState(`adm:${admission.id}:items-staged`, []);
   const [reasonFor, setReasonFor] = useState(null);
   const [correcting, setCorrecting] = useState(null);
+  // A half-written quantity correction survives refresh — keyed per item line.
+  const correctKey = correcting?.item?.id != null ? `adm:${admission.id}:item-correct:${correcting.item.id}` : null;
+  function openCorrection(it) {
+    const stored = readFormDraft(`adm:${admission.id}:item-correct:${it.id}`);
+    setCorrecting({ item: it, quantity: stored?.quantity ?? String(Number(it.quantity)), reason: stored?.reason ?? '' });
+  }
+  function updateCorrection(patch) {
+    setCorrecting((c) => {
+      const next = { ...c, ...patch };
+      if (correctKey) writeFormDraft(correctKey, { quantity: next.quantity, reason: next.reason || '' });
+      return next;
+    });
+  }
+  function closeCorrection(discard = false) {
+    if (discard && correctKey) clearFormDraft(correctKey);
+    setCorrecting(null);
+  }
   const [waiveOpen, setWaiveOpen] = useState(false);
   const chosen = (admission.philhealth_packages || []).map(String);
   const packageOptions = byGroup.package || [];
@@ -107,6 +129,7 @@ export function StepItems({
           description: data.message,
           label: 'Why is it being given anyway?',
           confirmLabel: 'Give with reason',
+          draftKey: `adm:${admission.id}:reason:allergy:${payload.option_id || 'item'}`,
           onCancel: () => { setReasonFor(null); resolve(false); },
           onConfirm: async (reason) => { setReasonFor(null); resolve(await postLine(payload, { ...extras, allergy_reason: reason })); }
         }));
@@ -171,6 +194,7 @@ export function StepItems({
     try {
       await admissionService.correctItem(admission.id, item.id, { quantity: Number(quantity), reason, ...(confirmLarge ? { confirm_large: true } : {}) });
       toast.success('Quantity corrected');
+      if (correctKey) clearFormDraft(correctKey);
       setCorrecting(null);
       await onChanged();
     } catch (err) {
@@ -395,7 +419,7 @@ export function StepItems({
                   )}
                   {canEdit && !isVoid && (
                     <div className="flex items-center">
-                      <button type="button" onClick={() => setCorrecting({ item: it, quantity: String(Number(it.quantity)) })} disabled={busy} aria-label={`Edit quantity of ${it.label}`} className="px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 rounded-lg">
+                      <button type="button" onClick={() => openCorrection(it)} disabled={busy} aria-label={`Edit quantity of ${it.label}`} className="px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 rounded-lg">
                         Edit
                       </button>
                       <button
@@ -406,6 +430,7 @@ export function StepItems({
                           title: `Void "${it.label}"`,
                           description: 'The line stays in the history as voided and is left out of totals and reports.',
                           confirmLabel: 'Void item',
+                          draftKey: `adm:${admission.id}:reason:void:${it.id}`,
                           onCancel: () => setReasonFor(null),
                           onConfirm: (reason) => voidLine(it, reason)
                         })}
@@ -518,6 +543,7 @@ export function StepItems({
         label={reasonFor?.label}
         confirmLabel={reasonFor?.confirmLabel}
         busy={busy}
+        draftKey={reasonFor?.draftKey}
         onCancel={reasonFor?.onCancel || (() => setReasonFor(null))}
         onConfirm={(r) => reasonFor?.onConfirm(r)}
       />
@@ -527,16 +553,17 @@ export function StepItems({
         description="There is nothing to charge. Confirm with a reason (for example free of charge or waived) to send it."
         confirmLabel="Send with reason"
         busy={sending}
+        draftKey={`adm:${admission.id}:reason:waive`}
         onCancel={() => setWaiveOpen(false)}
         onConfirm={(reason) => sendToTransactions({ waived_reason: reason })}
       />
       <Modal
         open={Boolean(correcting)}
-        onClose={() => setCorrecting(null)}
+        onClose={closeCorrection}
         title={correcting ? `Edit quantity of "${correcting.item.label}"` : ''}
         footer={(
           <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setCorrecting(null)}>Cancel</Button>
+            <Button variant="ghost" onClick={() => closeCorrection(true)}>Cancel</Button>
             <Button
               loading={busy}
               disabled={!(Number(correcting?.quantity) > 0) || (correcting?.reason || '').trim().length < 3}
@@ -550,8 +577,8 @@ export function StepItems({
         {correcting && (
           <div className="space-y-3">
             <p className="text-sm text-ink-600">The old line is voided and a corrected one is added, so the history is kept.</p>
-            <Stepper value={correcting.quantity} label={correcting.item.label} onChange={(q) => setCorrecting((c) => ({ ...c, quantity: q }))} />
-            <Textarea label="Reason" rows={2} value={correcting.reason || ''} onChange={(e) => setCorrecting((c) => ({ ...c, reason: e.target.value }))} />
+            <Stepper value={correcting.quantity} label={correcting.item.label} onChange={(q) => updateCorrection({ quantity: q })} />
+            <Textarea label="Reason" rows={2} value={correcting.reason || ''} onChange={(e) => updateCorrection({ reason: e.target.value })} />
           </div>
         )}
       </Modal>

@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon';
 import { useAuth } from '../contexts/AuthContext';
 import api, { apiError } from '../services/api';
 import { MODULES, ROLE_MODULES } from '../lib/modules';
-import { useDraftState } from '../hooks/useFormDraft';
+import { useDraftState, readFormDraft, writeFormDraft, clearFormDraft } from '../hooks/useFormDraft';
 
 const EMPTY_FORM = { name: '', username: '', email: '', password: '', role: 'clinical_staff' };
 
@@ -211,10 +211,22 @@ export function ManageUsers() {
   }
 
   // ── Edit ────────────────────────────────────────────────────────────────────
+  // Edits survive refresh too — password is never persisted (secret, not a draft).
+  const editDraftKey = (uid) => `manageusers:edit:${uid}`;
+
+  useEffect(() => {
+    if (!editTarget) return;
+    writeFormDraft(editDraftKey(editTarget.id), { form: { ...editForm, password: '' }, modules: editModules });
+  }, [editTarget, editForm, editModules]);
+
   function openEdit(user) {
+    const stored = readFormDraft(editDraftKey(user.id));
+    const base = { name: user.name, username: user.username || '', email: user.email, role: user.role, password: '', can_sign_clinical: Boolean(user.can_sign_clinical) };
     setEditTarget(user);
-    setEditForm({ name: user.name, username: user.username || '', email: user.email, role: user.role, password: '', can_sign_clinical: Boolean(user.can_sign_clinical) });
-    setEditModules(user.allowed_modules && typeof user.allowed_modules === 'object' ? { ...user.allowed_modules } : { ...(ROLE_MODULES[user.role] || ALL_EDIT) });
+    setEditForm(stored?.form ? { ...base, ...stored.form, password: '' } : base);
+    setEditModules(stored?.modules && typeof stored.modules === 'object'
+      ? stored.modules
+      : (user.allowed_modules && typeof user.allowed_modules === 'object' ? { ...user.allowed_modules } : { ...(ROLE_MODULES[user.role] || ALL_EDIT) }));
   }
 
   const updateEdit = (k) => (e) => setEditForm((f) => ({ ...f, [k]: e.target.value }));
@@ -244,6 +256,7 @@ export function ManageUsers() {
       if (editForm.password) payload.password = editForm.password;
       const { data } = await api.put(`/auth/users/${editTarget.id}`, payload);
       toast.success(data.message || 'User updated');
+      clearFormDraft(editDraftKey(editTarget.id));
       setEditTarget(null);
       fetchUsers();
     } catch (err) {

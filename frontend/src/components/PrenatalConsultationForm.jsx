@@ -97,15 +97,22 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
   const { user } = useAuth();
   const providerName = user?.name || '';
 
-  const draftBase = initial?.id ? null : `consult:prenatal:${patientId || 'new'}`;
+  const draftBase = initial?.id ? `consult:prenatal:edit:${initial.id}` : `consult:prenatal:${patientId || 'new'}`;
   const [pregnancy, setPregnancy] = useState(null);
   const [lastVisit, setLastVisit] = useState(null);
   const [loadingPreg, setLoadingPreg] = useState(true);
   const [baseline, setBaseline, baselineDraft] = useDraftState(draftBase && `${draftBase}:baseline`, blankBaseline);
   const [historyRows, setHistoryRows, historyDraft] = useDraftState(draftBase && `${draftBase}:history`, []);
+  // When editing, the saved visit's prenatal_data seeds the initial value —
+  // a stored draft still wins over it inside useDraftState.
   const [visit, setVisit, visitDraft] = useDraftState(
     draftBase && `${draftBase}:visit`,
-    { ...blankVisit, provider_name: providerName }
+    (() => {
+      const base = { ...blankVisit, provider_name: providerName };
+      const data = initial?.prenatal_data;
+      if (!data) return base;
+      return { ...base, ...Object.fromEntries(Object.keys(blankVisit).map((k) => [k, data[k] ?? base[k]])) };
+    })()
   );
 
   const ongoing = useMemo(() => {
@@ -157,15 +164,8 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
     setVisit((v) => (v.provider_name ? v : { ...v, provider_name: providerName }));
   }, [providerName]);
 
-  // Seed fields from an existing consultation when editing.
-  useEffect(() => {
-    if (!initial?.prenatal_data) return;
-    const data = initial.prenatal_data;
-    setVisit((v) => ({ ...v, ...Object.fromEntries(Object.keys(blankVisit).map((k) => [k, data[k] ?? v[k]])) }));
-    if (data.delivery_location) {
-      setVisit((v) => ({ ...v, delivery_location: data.delivery_location }));
-    }
-  }, [initial?.id]);
+  // Visit fields are seeded from initial.prenatal_data via the draft's initial
+  // value above — no effect needed (and none wanted: it would clobber drafts).
 
   useEffect(() => {
     let cancelled = false;

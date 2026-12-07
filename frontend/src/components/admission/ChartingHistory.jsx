@@ -8,6 +8,7 @@ import { useToast } from '../UI/Toast';
 import { admissionService } from '../../services/admissionService';
 import { apiError } from '../../services/api';
 import { formatDay } from '../../lib/admission';
+import { readFormDraft, writeFormDraft, clearFormDraft } from '../../hooks/useFormDraft';
 
 // Shared pieces for the merged charting feed (notes + vitals + labor + items),
 // used by both Monitoring (all admissions) and the admission's Midwife's notes step.
@@ -163,6 +164,24 @@ export function ChartingHistoryCard({ admissionId, isAdmin, refreshKey }) {
   const [correcting, setCorrecting] = useState(null); // { description, reason }
   const [saving, setSaving] = useState(false);
 
+  // A half-written correction survives refresh — keyed per note.
+  const correctKey = viewing ? `adm:${admissionId}:note-correct:${viewing.id}` : null;
+  function openCorrection() {
+    setCorrecting(readFormDraft(correctKey) ?? { description: viewing.description || '', reason: '' });
+  }
+  function updateCorrection(patch) {
+    setCorrecting((c) => {
+      const next = { ...c, ...patch };
+      if (correctKey) writeFormDraft(correctKey, next);
+      return next;
+    });
+  }
+  function closeDetails() {
+    if (correctKey) clearFormDraft(correctKey);
+    setViewing(null);
+    setCorrecting(null);
+  }
+
   const load = useCallback(async (silent = false) => {
     if (!silent) setRows(null);
     try {
@@ -183,6 +202,7 @@ export function ChartingHistoryCard({ admissionId, isAdmin, refreshKey }) {
     setSaving(true);
     try {
       await admissionService.correctNote(admissionId, viewing.id, correcting.description.trim(), correcting.reason.trim());
+      if (correctKey) clearFormDraft(correctKey);
       setCorrecting(null);
       setViewing(null);
       toast.success('Note corrected');
@@ -248,7 +268,7 @@ export function ChartingHistoryCard({ admissionId, isAdmin, refreshKey }) {
       )}
       <p className="text-xs text-ink-500 mt-3">The Shift column repeats the colour in words, so it still reads in print.</p>
 
-      <Modal open={!!viewing} onClose={() => { setViewing(null); setCorrecting(null); }} title={viewing ? `${KIND_META[viewing.kind]?.label || 'Charting'} details` : 'Details'} size="lg">
+      <Modal open={!!viewing} onClose={closeDetails} title={viewing ? `${KIND_META[viewing.kind]?.label || 'Charting'} details` : 'Details'} size="lg">
         {viewing && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
@@ -269,15 +289,15 @@ export function ChartingHistoryCard({ admissionId, isAdmin, refreshKey }) {
             <EntryDetails row={viewing} />
             {viewing.kind === 'note' && isAdmin && !correcting && (
               <div className="flex justify-end">
-                <Button variant="secondary" size="sm" onClick={() => setCorrecting({ description: viewing.description || '', reason: '' })}>Correct note</Button>
+                <Button variant="secondary" size="sm" onClick={openCorrection}>Correct note</Button>
               </div>
             )}
             {viewing.kind === 'note' && correcting && (
               <div className="space-y-2 rounded-lg border border-ink-200 p-3">
-                <Textarea label="Corrected note" rows={3} value={correcting.description} onChange={(e) => setCorrecting({ ...correcting, description: e.target.value })} />
-                <Textarea label="Reason for the correction" rows={2} value={correcting.reason} onChange={(e) => setCorrecting({ ...correcting, reason: e.target.value })} />
+                <Textarea label="Corrected note" rows={3} value={correcting.description} onChange={(e) => updateCorrection({ description: e.target.value })} />
+                <Textarea label="Reason for the correction" rows={2} value={correcting.reason} onChange={(e) => updateCorrection({ reason: e.target.value })} />
                 <div className="flex gap-2 justify-end">
-                  <Button size="sm" variant="ghost" onClick={() => setCorrecting(null)}>Cancel</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { if (correctKey) clearFormDraft(correctKey); setCorrecting(null); }}>Cancel</Button>
                   <Button size="sm" onClick={saveCorrection} loading={saving} disabled={correcting.reason.trim().length < 3}>Save correction</Button>
                 </div>
               </div>

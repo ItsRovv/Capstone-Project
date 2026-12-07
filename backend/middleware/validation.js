@@ -73,7 +73,7 @@ const patientSchema = Joi.object({
   sex: Joi.string().valid('Male', 'Female', 'Other').allow(null, ''),
   address: Joi.string().trim().max(500).allow(null, ''),
   contact_number: Joi.string().trim().max(30).allow(null, ''),
-  emergency_contact: Joi.string().trim().max(30).allow(null, ''),
+  emergency_contact: Joi.string().trim().max(150).allow(null, ''),
   allergies: Joi.string().trim().max(1000).allow(null, ''),
   personal_info: personalInfoSchema,
   medical_info: medicalInfoSchema

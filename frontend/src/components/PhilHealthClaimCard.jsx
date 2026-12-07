@@ -97,8 +97,22 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
     setUploading(kind);
     try {
       const dataUrl = await readAsDataUrl(file);
-      await admissionService.addClaimAttachment(admissionId, dataUrl, kind);
+      const res = await admissionService.addClaimAttachment(admissionId, dataUrl, kind);
       toast.success(kind === 'proof' ? 'Proof photo attached' : 'Claim form photo attached');
+      // The photo was read on upload — fill only fields that are still empty
+      // so staff entries are never overwritten.
+      const ex = res?.extracted;
+      if (ex && (ex.filed_at || ex.transmittal_no || ex.amount_received != null || ex.paid_at)) {
+        setForm((f) => ({
+          filed_at: f.filed_at || ex.filed_at || '',
+          transmittal_no: f.transmittal_no || ex.transmittal_no || '',
+          amount_received: f.amount_received || (ex.amount_received != null ? String(ex.amount_received) : ''),
+          paid_at: f.paid_at || ex.paid_at || '',
+          notes: f.notes
+        }));
+        const read = [ex.filed_at && 'filed date', ex.transmittal_no && 'reference no.', ex.amount_received != null && `₱${Number(ex.amount_received).toLocaleString()}`, ex.paid_at && 'paid date'].filter(Boolean);
+        if (read.length) toast.success(`Read from the photo: ${read.join(', ')} — check before saving`);
+      }
       await load();
     } catch (err) {
       toast.error(apiError(err, 'Upload failed'));

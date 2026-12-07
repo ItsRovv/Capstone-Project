@@ -22,6 +22,7 @@ const {
 const User = require('../models/User');
 const svc = require('../services/admissionService');
 const { onDelivered } = require('../services/admissionSync');
+const claimExtract = require('../services/claimExtractService');
 const { routeError } = require('../utils/routeError');
 
 router.use(auth, requireAdmissionAccess);
@@ -1009,8 +1010,11 @@ router.post('/:id/claim-attachments', requireClinical, loadAdmission({ allowLock
       data,
       uploaded_by: req.user?.id
     });
-    await audit(req, 'CREATE', id, undefined, { admission_id: a.id, kind }, 'patient_images');
-    res.status(201).json({ id, message: 'Photo attached' });
+    // Best-effort: read filed/paid dates, reference and amount off the photo so
+    // staff don't retype what the document already says.
+    const extracted = await claimExtract.extractClaimFields({ mime: m[1].toLowerCase(), data }).catch(() => null);
+    await audit(req, 'CREATE', id, undefined, { admission_id: a.id, kind, extracted }, 'patient_images');
+    res.status(201).json({ id, message: 'Photo attached', extracted });
   } catch (err) { routeError(res, err); }
 });
 

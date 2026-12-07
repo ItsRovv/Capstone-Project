@@ -1,0 +1,1816 @@
+=== PDF PAGE 1 ===
+ 
+ 
+ 
+Jean Lying-In Maternity Services Information System 
+  
+ 
+ 
+An Undergraduate Capstone Project​
+ Presented to the Faculty of​
+ Computer Communication Development Institute​
+ Sorsogon City​
+​
+ In Partial Fulfillment​
+ of the Requirements for the Degree of​
+ Bachelor of Science in Computer Science and Bachelor of Science in Information Systems 
+  
+ 
+ 
+ Proponents: 
+ 
+CHARLES JOSEPH A. GREFALDA 
+RACHEL MAE J. TISOY 
+ROVIN JOHN MANTES 
+SHERWIN JAY I. CAMACHO  
+ 
+ 
+A.Y. 2026-2027 
+ 
+
+=== PDF PAGE 2 ===
+ 
+ 
+ 
+CHAPTER I 
+Introduction 
+ 
+ 
+Background of the Study  
+Lying-in clinics are healthcare facilities that primarily provide maternity and 
+childbirth-related services to pregnant women and newborns. These services commonly include 
+prenatal and postnatal consultations, monitoring of pregnancy, normal delivery, newborn 
+screening, and other maternal and newborn care. In their daily operations, lying-in clinics 
+typically rely on patient information forms, consultation records, admission forms, laboratory 
+request forms, medical notes, discharge summaries, logbooks, and other paper-based documents 
+to record and monitor patient information. Some clinics also use digital tools, such as 
+spreadsheets, to organize patient details and monitor consultations, expected delivery dates, and 
+other important records. Since these operations involve handling a large amount of patient 
+information, proper and organized record management is important to support efficient 
+healthcare services and ensure that patient information can be accessed when needed. 
+Jean Lying-In Maternity Clinic (JLMC) is a maternity clinic located in Tughan, Juban, 
+Sorsogon, that provides various maternity-related services, including prenatal and postnatal care, 
+normal spontaneous delivery, newborn screening, and newborn hearing tests. Its daily operations 
+involve patient consultation, profiling, admission, monitoring, discharge, and the management of 
+patient records. Since these activities involve collecting and maintaining important patient 
+information, proper record management is essential to ensure that information is accurately 
+recorded, updated, organized, and readily available when needed. At present, JLMC uses various 
+paper-based forms for its consultation and admission processes. These include the Laboratory 
+Request Form, Midwives’ Notes, and Discharge Summary, which are used to document patient 
+information, laboratory requests, observations, medications, and other details throughout the 
+patient’s stay. Paper records are stored in folders, while a logbook is used to manually check and 
+locate information about previous patients. The clinic also uses Google Sheets to monitor patient 
+information, including patient names, contact numbers, expected delivery dates, and consultation 
+status.  
+ 
+
+=== PDF PAGE 3 ===
+ 
+ 
+ 
+One of the processes identified by the clinic for improvement is the relationship between 
+prenatal consultation and admission. Currently, consultation and admission are documented 
+using separate forms even though some patient information is required in both processes. During 
+prenatal consultation, the midwife determines whether the patient intends to give birth at JLMC. 
+If the patient chooses JLMC for delivery, the information collected during the consultation is 
+needed again when the patient is admitted. Under the existing process, some of these details may 
+have to be manually entered again, resulting in repeated data entry. Another process that requires 
+improvement is the recording and monitoring of the Expected Delivery Date (EDD). Currently, 
+the EDD is manually entered by the clinic staff. JLMC intends to improve this process by 
+allowing the system to automatically calculate the expected delivery date based on the patient’s 
+Last Menstrual Period (LMP). The clinic also monitors patients who are expected to give birth 
+and those who are no longer attending consultations using its existing Google Sheet. In addition, 
+the clinic owner manually checks and counts information when preparing statistics and reports, 
+including the number of patients who have given birth and newborn screening records. These 
+activities require staff to repeatedly review and organize information from different sources, 
+which may consume time and increase the possibility of errors. 
+In response to these needs, the researchers proposed the Jean Lying-In Maternity Services 
+Information System, designed to support the clinic in managing patient-related information and 
+daily operations. The proposed system will provide a centralized platform for managing patient 
+profiling, prenatal consultation, admission, patient records, monitoring, and clinic reports. It will 
+allow staff to access relevant consultation information during admission for patients who intend 
+to give birth at JLMC, automatically calculate the expected delivery date based on the recorded 
+LMP, and organize patient information for easier retrieval and monitoring. The system will also 
+support the generation of statistics and reports based on the information stored in the database. 
+Through these functions, the proposed system aims to reduce repetitive data entry, improve the 
+organization and accessibility of patient records, and support JLMC staff in performing their 
+daily tasks more efficiently.  
+ 
+ 
+
+=== PDF PAGE 4 ===
+ 
+ 
+ 
+Purpose and Description  
+The Jean Lying-In Maternity Services Information System is a web-based system that 
+digitizes and stores the basic clinical procedures of the Jean Lying-In Clinic. This system will 
+enhance the management of patient records and clinical procedures. This study will also address 
+the current inefficiencies of the clinic's manual and paper-based approach to patient filing and 
+record management. It will design an innovative system that will speed up patient registration, 
+consultation, admission, discharge, and reporting procedures while enhancing the security of 
+patients' health information. Additionally, this study will shorten the time taken to register, file, 
+and locate patients' records, thereby reducing waiting hours and improving service delivery at the 
+clinic. Furthermore, this project will also facilitate the generation of clinical reports and ensure 
+health records are adequately protected within the facility. Thus, the study will be crucial in 
+promoting the application of information technology in the efficient management of the clinic's 
+operations and patient needs. 
+ 
+The system will be built as a full-stack web application using JavaScript for both frontend 
+and backend architectures. The client-side interface will utilize React 18 paired with Vite, 
+Tailwind CSS, and React Router, while the server-side architecture will rely on Node.js with 
+Express to handle RESTful API operations secured through JWT, Helmet, and Morgan 
+middleware. Data persistence will be managed using Supabase (a cloud-hosted PostgreSQL 
+database) connected via node-postgres, with an automatic failover to a local PostgreSQL 
+instance to maintain clinic operations during connectivity interruptions. All source code will be 
+version-controlled in GitHub to trigger automated deployment pipelines, with the frontend 
+hosted on Vercel, the backend API on the DigitalOcean App Platform, and the database on 
+Supabase. The system will be constructed following a modular approach focused on patient 
+profiling, consultation transactions, admission and discharge management, and administrative 
+reporting, and will be delivered as a web-accessible platform to the Jean Lying-In Clinic, 
+accompanied by end-user operational training and structured system evaluation. 
+ 
+ 
+
+=== PDF PAGE 5 ===
+ 
+ 
+ 
+Objectives 
+ 
+The primary objective of this study is to design and develop the Jean Lying-In Maternity 
+Care Information and Management System for Jean Lying-In Maternity Clinic in Tughan, Juban, 
+Sorsogon, aimed at modernizing patient record management, streamlining clinical workflows, 
+and enhancing the accuracy and efficiency of administrative reporting processes. 
+ 
+Specifically, the study seeks to achieve the following objectives: 
+1.  To develop a Patient Profiling Module. 
+2. To implement a Consultation Transactions Module.  
+3. To develop an Admission and Discharge Module.  
+4. To implement an Automated Report Generation Module. 
+5.     To deploy and evaluate the developed system. 
+ 
+Scope and Delimitations 
+The Patient Profiling Module will be designed as a digital record management tool that 
+will enable the authorized clinic personnel to register, view, alter, store, retrieve, and manage 
+patients’ profiles. The module captures patient demographics, contact data, obstetrics records, 
+and any other relevant information required by the clinic to manage pregnancies. The Patient 
+Profiling Module offers a single repository for storing and managing patient data that can be 
+retrieved and altered by authorized personnel when needed. By providing a centralized database 
+for recording patient information, the system will help eliminate the problem of duplicated 
+records, facilitate easy record management, and ensure easy access to patient records.  
+The Consultation Transactions Module is a record-keeping feature that will be used to 
+record, file, store, and track information relating to patient consultations and clinical encounters 
+by authorized clinic personnel. The record-keeping feature will track consultation information 
+including the patient's clinical encounter and consultation summary. Thus, the proposed 
+ 
+
+=== PDF PAGE 6 ===
+ 
+ 
+ 
+record-keeping feature will enhance the storage of consultation records in a structured manner, 
+which will ease record retrieval and management. 
+Admission and Discharge Module is a feature that will enable the clinic personnel to 
+organize and supervise the flow of maternity patients from queue entry and consultation to 
+admission and discharge, and completing the pregnancy data. The system will enable the clinic 
+personnel to track the progress of each patient through the different stages of their service and 
+update the patient’s status as they move from one stage to the next. Such organization of the 
+maternity patients’ flow will eliminate delays, enhance the clinic’s workflow, and provide easy 
+access to the patient’s records at any stage of the process. 
+An Automated Report Generation Module will also be incorporated into the system. This 
+module will generate structured reports derived from patient records and clinical transactions 
+maintained within the system. The reports will include consultation summaries, admission and 
+discharge statistics, clinic status summaries, and maternal health monitoring reports. The 
+generated reports will be capable of being filtered according to daily, weekly, monthly, and 
+trimester periods to assist authorized clinic personnel in monitoring clinic operations and 
+reviewing recorded information. 
+The study additionally includes the deployment and evaluation of the developed system 
+within the operational environment of JLMC. The evaluation will involve designated end-users 
+and qualified information technology experts and will assess the system based on selected 
+software quality criteria, particularly functionality, usability, reliability, and performance. This 
+evaluation is intended to determine the technical effectiveness and acceptability of the developed 
+information system within the context of the clinic's identified requirements. 
+The study delimits functions and features that fall outside the scope of the operational 
+needs identified for the Jean Lying-In Clinic (JLMC). These include laboratory management, 
+including recording and processing laboratory tests and results, and remote patient monitoring. 
+Billing, accounting, payroll, purchasing, and other financial systems and processes will also be 
+excluded from the study. The software system will not be intended to replace medical devices 
+and equipment such as laboratory machines and will not be able to make measurements or 
+ 
+
+=== PDF PAGE 7 ===
+ 
+ 
+ 
+provide other data on its own unless the information is entered manually by the responsible 
+personnel. Insurance processing, claims management, connections with other hospitals and 
+clinics, and predictive analytics capabilities will also be excluded from the study. The application 
+of the system will be limited to JLMC and the users involved. Therefore, the study will focus on 
+the specific needs and processes of the clinic and will not attempt to improve the wider area of 
+healthcare.  
+ 
+Significance of the Study 
+The development of the Jean Lying-In Maternity Services Information System is 
+expected to provide significant benefits to the following: 
+Jean Lying-In Maternity Clinic. The clinic will be the primary beneficiary of the 
+proposed system. The implementation of a centralized information system will reduce manual 
+paperwork and streamline the management of patient records from consultation to admission and 
+discharge. It will improve the accuracy, consistency, and accessibility of patient information, 
+allowing the clinic to generate organized reports that can support operational planning, 
+monitoring, and decision-making. 
+Clinic Personnel. Doctors, midwives, and administrative staff will benefit from a more 
+efficient and organized workflow. The system will minimize repetitive data entry, reduce 
+documentation errors, and provide faster access to patient information. This may help clinic 
+personnel perform their duties more effectively and allocate more time to delivering quality 
+maternity care services. 
+Patients. Patients will indirectly benefit from the proposed system through improved 
+healthcare service delivery. Faster registration, accurate patient records, and efficient 
+management of consultation and admission information may contribute to shorter waiting times, 
+better continuity of care, and an improved patient experience throughout their maternity care 
+journey. 
+ 
+
+=== PDF PAGE 8 ===
+ 
+ 
+ 
+Researchers. The study will provide the researchers with practical experience in systems 
+analysis, software development, database management, and healthcare information systems. The 
+project will enhance their technical knowledge and strengthen their ability to develop 
+technology-based solutions for real-world organizational problems. 
+Future Researchers. This study may serve as a reference for future researchers who 
+intend to conduct related studies or develop information systems for maternity clinics and other 
+healthcare institutions. The findings and system design may contribute to the continuous 
+improvement of healthcare information systems and technology-driven solutions. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+=== PDF PAGE 9 ===
+ 
+ 
+ 
+Definition of Terms  
+Electronic Health Record (EHR) – Is an electronic record containing information about a 
+patient’s health condition and healthcare services received. In this study, it refers to the digital 
+patient and clinical information maintained within the Jean Lying-In Maternity Services 
+Information System. 
+ 
+Gestational Age – Refers to the duration of a pregnancy, commonly expressed in weeks and 
+days. In this study, it refers to the pregnancy duration calculated and displayed by the system 
+based on the patient’s recorded pregnancy information. 
+ 
+Obstetric History – Refers to information about a woman's previous pregnancies, including 
+pregnancy and delivery outcomes. In this study, it refers to the patient's previous pregnancy and 
+delivery information recorded in the Patient Profiling Module and used to determine the patient's 
+Obstetric Index (GTPAL). 
+ 
+Obstetric Index (GTPAL) – Refers to a notation used to summarize a woman's obstetric history 
+through gravida, term births, preterm births, abortions, and living children. In this study, it refers 
+to the obstetric information recorded and calculated by the Patient Profiling Module based on the 
+patient's pregnancy and delivery history. 
+ 
+SOAP Notes – Refers to a structured clinical documentation method consisting of Subjective, 
+Objective, Assessment, and Plan. In this study, it refers to the format used by the system to 
+record consultation information, including patient-reported concerns, clinical findings, 
+assessment, and care plans. 
+ 
+JavaScript – Refers to a programming language commonly used for client-side web 
+development and server-side development through runtimes such as Node.js. In this study, 
+JavaScript refers to the programming language used for both the frontend and backend of the 
+Jean Lying-In Maternity Services Information System, including the React frontend and the 
+Node.js and Express backend. 
+ 
+
+=== PDF PAGE 10 ===
+ 
+ 
+ 
+ 
+React 18 – Refers to version 18 of React, a JavaScript library used for rendering user interfaces 
+through reusable components. In this study, React 18 refers to the frontend library used to build 
+the user interface of the Jean Lying-In Maternity Services Information System, including its 
+pages, components, user interactions, and state management. 
+ 
+Vite – Refers to a frontend build tool that provides a development server and a build process for 
+modern web applications. In this study, Vite refers to the build tool and development server used 
+for the React frontend of the Jean Lying-In Maternity Services Information System. 
+ 
+Tailwind CSS – Refers to a utility-first CSS framework that provides classes for styling web 
+interfaces. In this study, Tailwind CSS refers to the styling framework used to design the user 
+interface of the Jean Lying-In Maternity Services Information System, including its responsive 
+interface components. 
+ 
+React Router – Refers to a routing library for React applications that provides mechanisms for 
+managing routes and navigation. In this study, React Router refers to the routing technology used 
+to manage navigation between the different pages and modules of the Jean Lying-In Maternity 
+Services Information System. 
+ 
+Node.js – Refers to a JavaScript runtime designed for building network applications and 
+executing JavaScript outside a web browser. In this study, Node.js refers to the runtime used for 
+the backend or server-side application of the Jean Lying-In Maternity Services Information 
+System. 
+ 
+Express – Refers to a web application framework for Node.js that provides features for building 
+web applications and APIs. In this study, Express refers to the backend framework used to 
+handle the RESTful API of the Jean Lying-In Maternity Services Information System, including 
+route handling, middleware, and request and response processing. 
+ 
+ 
+
+=== PDF PAGE 11 ===
+ 
+ 
+ 
+RESTful API – Refers to an application programming interface designed around the 
+Representational State Transfer (REST) architectural style for communication between 
+networked components. In this study, RESTful API refers to the application programming 
+interface used for communication between the frontend and backend of the Jean Lying-In 
+Maternity Services Information System, including patient operations, consultation records, 
+pregnancy tracking, report generation, authentication, and dashboard data. 
+ 
+JSON Web Token (JWT) – Refers to a compact, URL-safe means of representing claims that 
+can be transferred between parties as a JSON object and digitally signed or protected (Jones et 
+al., 2015). In this study, JWT refers to the authentication technology used to support 
+authenticated sessions and role-based access for authorized users of the Jean Lying-In Maternity 
+Services Information System. 
+ 
+Helmet – Refers to Node.js middleware that helps secure web applications by setting HTTP 
+response headers that provide security protections. In this study, Helmet refers to the security 
+middleware used in the backend of the Jean Lying-In Maternity Services Information System to 
+apply HTTP security protections. 
+ 
+Morgan – Refers to HTTP request logger middleware for Node.js that records information about 
+HTTP requests and responses. In this study, Morgan refers to the backend middleware used to 
+log HTTP requests and responses of the Jean Lying-In Maternity Services Information System. 
+ 
+Supabase – Refers to a platform that provides a PostgreSQL database and tools for connecting 
+to, managing, and securing database resources. In this study, Supabase refers specifically to the 
+cloud-hosted PostgreSQL database used as the primary database of the Jean Lying-In Maternity 
+Services Information System. 
+ 
+PostgreSQL – Refers to an open-source object-relational database management system designed 
+to store and manage structured data. In this study, PostgreSQL refers to the database system used 
+to store the core data of the Jean Lying-In Maternity Services Information System, including 
+ 
+
+=== PDF PAGE 12 ===
+ 
+ 
+ 
+patient profiles, consultation records, pregnancy information, reports, and user account 
+information. 
+ 
+node-postgres – Refers to a collection of Node.js modules used to interface with PostgreSQL 
+databases, supporting database connections, queries, and connection pooling. In this study, 
+node-postgres refers to the PostgreSQL client used by the Node.js backend to connect to the 
+database resources configured for the Jean Lying-In Maternity Services Information System. 
+ 
+GitHub – Refers to a platform used to host software repositories and support software 
+development and version control through Git-based repositories. In this study, GitHub refers to 
+the platform used to store and manage the source code of the Jean Lying-In Maternity Services 
+Information System. 
+ 
+Vercel – Refers to a platform that provides tools and infrastructure for building and deploying 
+web applications. In this study, Vercel refers to the hosting platform used to deploy the frontend 
+or client-side application of the Jean Lying-In Maternity Services Information System. 
+ 
+DigitalOcean App Platform – Refers to a managed Platform-as-a-Service (PaaS) that deploys 
+applications from source repositories or container images and manages the underlying 
+infrastructure. In this study, DigitalOcean App Platform refers to the hosting platform used to 
+deploy the backend API or server-side application of the Jean Lying-In Maternity Services 
+Information System. 
+ 
+Automated Report Generation – Refers to the process of producing reports from collected and 
+organized data with limited manual preparation. In this study, it refers to the system function that 
+generates reports from recorded maternity clinic information to support monitoring and 
+reporting. 
+ 
+Estimated Date of Delivery (EDD) – Refers to the estimated date when a pregnant woman is 
+expected to give birth. It can be estimated using information such as the first day of the last 
+ 
+
+=== PDF PAGE 13 ===
+ 
+ 
+ 
+menstrual period and ultrasound findings. In this study, it refers to the date calculated by the 
+system using the patient's recorded Last Menstrual Period (LMP) to help monitor the expected 
+time of delivery. 
+ 
+Last Menstrual Period (LMP) – Refers to the date of the first day of a woman's most recent 
+menstrual period before pregnancy, which may be used to estimate the pregnancy's due date. In 
+this study, it refers to the date recorded in the patient's profile and used by the system to calculate 
+the Estimated Date of Delivery (EDD). 
+ 
+Patient Profiling – Refers to the process of collecting and organizing information about an 
+individual to establish a structured profile. In this study, it refers to the system module used to 
+record and maintain maternity patients' personal information, contact details, pregnancy 
+information, and obstetric history. 
+ 
+Trimester – Refers to one of the three periods into which pregnancy is commonly divided: the 
+first, second, and third trimesters (ACOG, n.d.). In this study, it refers to the pregnancy period 
+used to organize or filter maternity information in the system's monitoring and reporting 
+functions. 
+ 
+Web-Based System – Refers to a software application accessed through a web browser over a 
+network rather than requiring a separate native application for each device (Wang, 2001). In this 
+study, it refers to the Jean Lying-In Maternity Services Information System, which is designed to 
+allow authorized users to access its maternity clinic functions through a web browser. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+=== PDF PAGE 14 ===
+ 
+ 
+ 
+Endnotes 
+Parameshwari, V., Suresh Kumar, P. K., Marla, A. P., & Rai, S. (2022). Comparison between 
+retrieval time of manual and electronic medical records: A case study. International Journal of 
+Case 
+Studies 
+in 
+Business, 
+IT 
+and 
+Education, 
+6(2), 
+1–14. 
+https://doi.org/10.47992/IJCSBE.2581.6942.0182 
+American College of Obstetricians and Gynecologists. (2017). *Methods for estimating the due 
+date* (Committee Opinion No. 700). 
+https://www.acog.org/clinical/clinical-guidance/committee-opinion/articles/2017/05/methods-for
+-estimating-the-due-date 
+National Library of Medicine. (n.d.). *Electronic health records*. Medical Subject Headings  
+(MeSH). 
+ https://www.ncbi.nlm.nih.gov/mesh/68057286 
+National 
+Library 
+of 
+Medicine. 
+(n.d.). 
+*Past 
+obstetric 
+history*. 
+MedGen. 
+https://www.ncbi.nlm.nih.gov/medgen/1687632 
+Podder, V., Lew, V., & Ghassemzadeh, S. (2023). SOAP notes. In *StatPearls*. StatPearls 
+Publishing. 
+ https://www.ncbi.nlm.nih.gov/books/NBK482263/ 
+Ricci, S. S., Kyle, T., & Carman, S. (2024). *Maternity and pediatric nursing* (5th ed.). Wolters 
+Kluwer. 
+Thiemann, V. S., Xu, T., Röhrig, R., & Majeed, R. W. (2017). Automated report generation for 
+research data repositories: From i2b2 to PDF. *Studies in Health Technology and Informatics, 
+245*, 1289.  
+https://doi.org/10.3233/978-1-61499-830-3-1289 
+UP Manila National Telehealth Center. (2026). *PH Core Patient: Draft PH Core Implementation 
+Guide* (Version 0.2.0).  
+https://fhir.doh.gov.ph/phcore/StructureDefinition-ph-core-patient.html 
+Wang, S. (2001). Toward a general model for web-based information systems. *International 
+Journal 
+of 
+Information 
+Management, 
+21*(5), 
+385–396. 
+https://doi.org/10.1016/S0268-4012(01)00029-9 
+ 
+ 
+
+=== PDF PAGE 15 ===
+ 
+ 
+CHAPTER II 
+REVIEW OF RELATED LITERATURE AND STUDIES 
+ 
+This chapter reviews literature and studies related to the development of the Jean 
+Lying-In Maternity Services Information System. The discussion is organized into Foreign 
+Literature, Local Literature, Foreign Studies, and Local Studies. The chapter also presents the 
+similarities and differences among the reviewed literature and studies, followed by the synthesis 
+and research gap, conceptual framework, and endnotes. 
+ 
+Foreign Literature 
+ 
+The Impact of Electronic Medical Records on Maternal Healthcare discusses the use of 
+Electronic Medical Records (EMRs) in maternity settings and the factors that influence their 
+implementation and outcomes. The scoping review included 13 studies and identified both 
+positive effects and challenges associated with the use of EMRs in maternal healthcare. The 
+authors identified stakeholder involvement, user training, and healthcare providers' willingness 
+to adapt as important factors that support successful implementation. However, challenges such 
+as data quality issues, high initial costs, patient refusal, staffing complexities, alarm fatigue, and 
+low EMR usage among maternity patients were also reported. Kirwa et al. (2025) 
+ 
+This literature is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because JLMC handles maternity information that is currently maintained through paper-based 
+records and manual processes. Similar to the discussion of Kirwa et al. (2025), the proposed 
+system aims to organize maternity information through an electronic platform. It focuses on 
+patient profiling, consultation transactions, admission and discharge, monitoring, and automated 
+report generation. The literature also provides insights into the possible benefits and 
+implementation challenges that should be considered when introducing electronic records into a 
+maternity clinic. 
+ 
+ 
+ 
+
+=== PDF PAGE 16 ===
+ 
+ 
+Adoption of Electronic Health Record Systems to Enhance the Quality of Healthcare in 
+Low-Income Countries examines the status, opportunities, and challenges associated with the 
+adoption of Electronic Health Record (EHR) systems in low-income countries. Using a 
+systematic review approach, the authors examined 12 studies and identified several barriers to 
+EHR adoption, including poor infrastructure, lack of management commitment, inadequate 
+standards, interoperability issues, and insufficient support and experience. The review also 
+identified healthcare providers' positive perceptions and willingness to use electronic records as 
+factors that may support adoption. The findings emphasize that successful EHR implementation 
+depends not only on the availability of technology but also on the people, environment, tools, 
+and tasks involved in its use. Woldemariam and Jimma (2023) 
+ 
+This literature is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because the system will be introduced into a local maternity clinic where the technology needs to 
+fit the clinic's existing operations and available resources. Similar to the discussion of 
+Woldemariam and Jimma (2023), the JLMC project considers the conditions surrounding system 
+implementation rather than focusing only on software development. However, while the review 
+examines EHR adoption across low-income countries, the proposed system specifically 
+addresses the information-management and maternity workflow requirements of one lying-in 
+clinic. 
+ 
+Common Data Quality Elements for Health Information Systems discusses the common 
+data quality dimensions used in health information systems. Through a systematic review of the 
+available literature, the authors identified 14 data quality dimensions: accuracy, consistency, 
+security, 
+timeliness, 
+completeness, 
+reliability, 
+accessibility, 
+objectivity, 
+relevancy, 
+understandability, navigation, reputation, efficiency, and value-added. Among these dimensions, 
+accuracy, completeness, and timeliness were identified as the three most frequently used in the 
+reviewed literature. The study emphasizes the importance of considering different dimensions 
+when assessing the quality of health information. Ghalavand et al. (2024) 
+ 
+This literature is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because the system will manage patient information and clinical records that may be used across 
+ 
+
+=== PDF PAGE 17 ===
+ 
+ 
+different processes, including patient profiling, consultation transactions, admission and 
+discharge, monitoring, and automated reporting. Similar to the findings of Ghalavand et al. 
+(2024), the proposed system recognizes the importance of maintaining accurate, complete, and 
+timely health information. These data quality considerations are important in organizing 
+maternity clinic records and supporting the generation of reports based on the information 
+recorded in the system. 
+ 
+Digitalization of Home-Based Records for Maternal, Newborn, and Child Health 
+discusses efforts to digitalize home-based records used for maternal, newborn, and child health. 
+The scoping review mapped 107 references covering 120 digital interventions and examined the 
+experiences and lessons related to the digitalization of these records. The findings showed that 
+many digital interventions focused on maternal and child health, particularly pregnancy-related 
+applications and portals that provide access to health records. The review also identified 
+usability, digital literacy, language skills, access to digital devices, and reliable electricity and 
+internet connectivity as important factors associated with the successful implementation of 
+digital home-based records. Geldof et al. (2023) 
+ 
+This literature is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both focus on improving the management and accessibility of maternal and child health 
+information through digital approaches. The proposed system aims to organize maternity clinic 
+records digitally instead of relying mainly on paper-based documentation. It focuses on the 
+clinic's internal processes, including patient profiling, consultation transactions, admission and 
+discharge, monitoring, and automated reporting. However, while Geldof et al. (2023) focused on 
+the digitalization of home-based records for maternal, newborn, and child health, the proposed 
+system is designed for the internal information-management needs of a maternity clinic. 
+ 
+The Implementation Guide to the Routine Health Information System Toolkit, published 
+by the World Health Organization, explains the role of the Routine Health Information System 
+(RHIS) within the broader national health information system. The guide describes how routine 
+health service data are collected directly from health facilities, where information is regularly 
+produced by healthcare workers and community health workers. It focuses on strengthening the 
+ 
+
+=== PDF PAGE 18 ===
+ 
+ 
+collection, management, and use of routine health information to support health monitoring and 
+the use of information in healthcare systems. World Health Organization (2024) 
+ 
+This literature is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because JLMC generates health information through its routine maternity services and currently 
+maintains records using paper forms, a logbook, and Google Sheets. The proposed system aims 
+to organize these records digitally and support the generation of reports based on the information 
+recorded in the system. Similar to the WHO guide, the proposed system recognizes the 
+importance of facility-generated health information for monitoring and reporting. However, 
+while the WHO guide addresses routine health information systems at a broader health-system 
+level, the proposed system focuses on the specific information-management and reporting needs 
+of one local maternity clinic. 
+ 
+ Local Literature 
+Organizational Factors Influencing Electronic Health Record Adoption in Philippine 
+Public Hospitals: A Systematic Review discusses the organizational factors that influence the 
+implementation of Electronic Health Record (EHR) systems in Philippine public hospitals. Using 
+the Consolidated Framework for Implementation Research (CFIR), the authors synthesized 
+findings from seven studies conducted in Philippine public-hospital settings. The review 
+identified infrastructure, information technology support, training, and software-workflow fit as 
+important factors affecting EHR implementation. It also highlighted leadership engagement, 
+training support, user involvement, and phased implementation as factors that may facilitate 
+successful EHR adoption. (Villarino & Zheng, 2026) 
+The findings are relevant to the proposed Jean Lying-In Maternity Services Information System 
+because they emphasize the importance of designing an electronic system that fits the actual 
+operations and needs of a healthcare facility. Similar to the discussion of Villarino and Zheng 
+(2026), the proposed system considers the clinic's existing processes and available resources 
+when organizing its maternity-related information. However, unlike the public hospitals 
+examined in the review, JLMC is a smaller lying-in maternity clinic. Therefore, the proposed 
+ 
+
+=== PDF PAGE 19 ===
+ 
+ 
+system focuses on a more specific set of processes, including patient profiling, consultation 
+transactions, admission and discharge, monitoring, and automated report generation. 
+Improving Health Information Systems for Universal Health Coverage in the Philippines 
+discusses the development and challenges of health information systems in the Philippines in 
+relation to Universal Health Coverage (UHC). The article examined recent Philippine health 
+information system reforms, including the establishment of the National Health Data Repository 
+and the Health Sector Enterprise Architecture. The authors also identified continuing challenges 
+involving insufficient investment, system reliability, technical support, data quality, and 
+cybersecurity. They emphasized the need for investment in information technology, internet 
+connectivity, human-resource capacity, data portability, and the implementation of existing 
+policies and guidelines to improve the country's health information systems. (Chung et al., 2025) 
+This literature is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because the concerns identified by Chung et al. (2025), particularly data quality, technical 
+support, cybersecurity, and human-resource capacity, are important considerations when 
+developing a local health information system. Similar to the article's discussion, the proposed 
+system recognizes the importance of properly managing health information through an electronic 
+platform. However, while the article addresses health information system reforms and challenges 
+at the national level, the proposed JLMC system focuses on organizing the specific maternity 
+records and processes handled by one lying-in clinic. 
+The National Health Data Repository Framework provides a structure for the 
+establishment and maintenance of the National Health Data Repository (NHDR) in the 
+Philippines. Developed by the Department of Health and the Philippine Health Insurance 
+Corporation, the framework outlines the objectives, guiding principles, and architectural 
+components needed to support the integration and interoperability of health information systems. 
+It also discusses the processing, submission, management, sharing, exchange, and governance of 
+health and health-related data. Furthermore, it identifies the responsibilities of agencies involved 
+in establishing and maintaining the NHDR and provides an action plan for its implementation. 
+(Department of Health & Philippine Health Insurance Corporation, 2022) 
+ 
+
+=== PDF PAGE 20 ===
+ 
+ 
+This framework is relevant to the proposed Jean Lying-In Maternity Services Information 
+System because it emphasizes the importance of structured health information management and 
+proper data handling. The proposed system applies these general principles within the clinic's 
+own operations by organizing patient records, consultation transactions, admission and discharge 
+information, monitoring records, and reports. However, while the NHDR Framework provides 
+guidance for managing and integrating health information across the Philippine health system, 
+the proposed JLMC system is a localized information system designed for the clinic's maternity 
+records, workflow, and reporting requirements. 
+Discoursing Terminology Standards and Interoperability in Relation to the Philippine 
+eHealth Strategy examines terminology standards and interoperability within the Philippine 
+National eHealth Strategy. The authors used secondary literature, internet searches, Philippine 
+laws, administrative orders, memorandum circulars, and grey literature to examine the country's 
+eHealth strategy and identify barriers and gaps related to these two areas. The article identified 
+issues such as the lack of common semantics, the absence of institutional mechanisms for 
+regulating electronic medical records, and the lack of incentives for eHealth providers and 
+stakeholders to adopt interoperability standards. It emphasized the importance of developing 
+shared standards to support the connection and exchange of information among different health 
+information systems. (Sylim et al., 2022) 
+This literature is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because it highlights the importance of using organized and consistent health information in 
+electronic systems. The proposed system also requires structured information for patient 
+profiling, consultation transactions, admission and discharge, monitoring, and reporting. 
+However, while Sylim et al. (2022) examined terminology standards and interoperability within 
+the broader Philippine eHealth environment, the JLMC project focuses on the internal 
+management of information within one maternity clinic and does not claim to establish 
+national-level interoperability. 
+Exploring the Landscape of Health Information Systems in the Philippines: A Methodical 
+Analysis of Features and Challenges presents an analysis of health information systems in the 
+Philippines, focusing on their common features and implementation challenges. Using the 
+ 
+
+=== PDF PAGE 21 ===
+ 
+ 
+PRISMA approach, the authors initially identified 313 articles, of which 285 were excluded 
+based on the study's criteria, leaving 28 articles for analysis. The review classified HIS features 
+into scheduling and communication, record-keeping and prescription, knowledge and 
+information management, and marketplace and payment systems. It also identified commonly 
+reported features such as patient profiling, notification systems, membership verification, 
+laboratory result generation, and electronic appointment scheduling. In addition, the review 
+discussed challenges involving human resources, infrastructure, regional strategies and policies, 
+and financial resources that may affect the development and maintenance of health information 
+systems in the Philippines. (Tinam-isan & Naga, 2024) 
+This literature is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because several features discussed in the review are related to the functions planned for JLMC, 
+particularly patient profiling, record-keeping, information management, and reporting. It also 
+provides a Philippine context for understanding the challenges that may affect the development 
+and maintenance of health information systems. However, while the review examines health 
+information systems in the Philippines broadly, the proposed JLMC system has a narrower scope 
+focused on the maternity clinic's documented workflow, including patient profiling, consultation 
+transactions, admission and discharge, monitoring, and automated report generation. 
+Foreign Studies  
+ 
+Web-Based Medical Record Information System at Rita Sekuro Jepara Midwife Clinic 
+Using the Waterfall Method was developed to address difficulties in managing patient medical 
+records through manual, book-based record-keeping at the Rita Sekuro Jepara Midwife Clinic. 
+The study aimed to provide a web-based system that would make patient information easier to 
+search, organize, and manage. Developed using the Waterfall methodology, the system included 
+patient registration, medical data recording, and report generation. The researchers used 
+black-box testing to check the system's functionality, while User Acceptance Testing (UAT) 
+obtained an 88.2% success rate, indicating that the system met most of the clinic's identified 
+needs. (Rezsuwandi & Ummah, 2025). 
+ 
+ 
+
+=== PDF PAGE 22 ===
+ 
+ 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both projects aim to improve patient record management in a midwife-operated 
+healthcare facility. Similar to the developed system, the proposed JLMC system will provide 
+centralized patient records, consultation documentation, and automated report generation to 
+reduce reliance on manual record-keeping. However, while the Rita Sekuro system focuses on 
+general medical record management, the proposed JLMC system is designed specifically for 
+maternity-related processes, including patient profiling, consultation transactions, admission and 
+discharge, and clinic monitoring. 
+ 
+Design and Development of a Web-Based Patient Medical Record Information System at 
+Yanti Midwife Clinic focused on improving the processing and management of patient medical 
+records at a midwife clinic. The researchers identified that the clinic's manual, paper-based 
+record-keeping required considerable time and effort, making it difficult to retrieve patient 
+information and prepare reports promptly. The system was designed using Unified Modeling 
+Language (UML) and developed through the Waterfall methodology, with PHP and MySQL 
+used for its implementation. The resulting web-based system was intended to assist clinic 
+personnel in processing and managing patient information more efficiently. (Susandi & Risalati, 
+2022). 
+ 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both systems address the difficulties associated with manual patient record management 
+in midwife-operated facilities. The study supports the use of a web-based platform to organize 
+patient information and make medical records easier to process and retrieve. However, while the 
+Yanti Midwife Clinic system focuses on general patient medical record management, the 
+proposed JLMC system includes a more specific maternity workflow covering patient profiling, 
+consultation transactions, admission and discharge, monitoring, and automated report generation. 
+ 
+Web-Based Pregnant Women's Health Recording Information System focused on 
+developing a website-based information system to improve the recording and processing of 
+pregnancy-related information at Integrated Health Posts (Posyandu). The researchers identified 
+that patient registration and examination results were still recorded manually in maternity 
+ 
+
+=== PDF PAGE 23 ===
+ 
+ 
+registers, making data processing difficult and resulting in inaccurate reports. Using observation 
+and interviews to gather information, the study examined the recording and processing activities 
+performed by village midwives and health workers. The proposed system was intended to 
+support more efficient patient registration, examination recording, data processing, and maternal 
+health reporting. (Suryadi et al., 2025). 
+ 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both projects focus on improving the management of pregnancy-related information 
+through a web-based platform. Similar to the study, the proposed JLMC system will organize 
+maternity patient information and consultation records while supporting the preparation of clinic 
+reports. However, while the study focuses on pregnancy health recording at community-based 
+Integrated Health Posts, the proposed JLMC system is designed for a lying-in maternity clinic 
+and covers additional processes, particularly admission and discharge management and clinic 
+monitoring. 
+ 
+Web-Based Inpatient Reporting System at AFIFA Clinic aimed to improve the accuracy and 
+efficiency of inpatient reporting at AFIFA Clinic, an inpatient and maternity healthcare facility in 
+Indonesia. The researchers identified that reports were prepared manually using registers, which 
+caused delays and recording errors. Using interviews, direct observation, and the Rapid 
+Application Development (RAD) methodology, the researchers developed a web-based 
+application with features for patient registration, diagnosis recording, inpatient monitoring, and 
+report generation. The study reported that the developed system reduced reporting time and 
+recording errors while providing more organized and accessible clinical information. (Akrom & 
+Nisak, 2025). 
+ 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both projects involve healthcare facilities that provide maternity-related services and 
+require organized patient records and reporting processes. The patient registration and inpatient 
+monitoring features are particularly related to the proposed system's Patient Profiling and 
+Admission and Discharge Modules. Furthermore, its reporting function is similar to the proposed 
+Automated Report Generation Module. However, while the AFIFA system emphasizes inpatient 
+ 
+
+=== PDF PAGE 24 ===
+ 
+ 
+reporting, the proposed JLMC system covers a broader sequence of maternity-related clinic 
+activities, from patient profiling and consultation transactions to admission, discharge, 
+monitoring, and report generation. 
+ 
+Development of a Web Application for Managing Medical Records at the D'Mujer a 
+Mujer Obstetric Clinic in the La Maná Canton presented the development and implementation of 
+a web application for managing medical records at an obstetric clinic in Ecuador. The researchers 
+used the Agile Scrum methodology and developed the application using HTML, CSS, 
+JavaScript, PHP, and MySQL. Its features included patient registration, appointment scheduling, 
+clinical report generation, and access to medical histories. The researchers gathered requirements 
+through surveys and interviews and conducted a user satisfaction survey after developing the 
+application. The results showed that all respondents found medical records easier to access, 95% 
+observed improved service times, and 98% reported overall satisfaction with the application. 
+(Chicaiza Ricaurte et al., 2025). 
+ 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both projects involve developing web-based applications for obstetric or maternity 
+healthcare facilities. Similar to the D'Mujer a Mujer application, the proposed JLMC system will 
+organize patient information, provide access to medical records, and support the generation of 
+clinical and operational reports. Both projects also consider the actual processes and information 
+needs of their respective healthcare facilities during system development. However, while the 
+D'Mujer a Mujer application includes appointment scheduling, the proposed JLMC system 
+focuses on consultation transactions, admission and discharge, clinic monitoring, and automated 
+report generation. 
+ 
+Local Studies  
+Development of a Maternity Clinic Information Management System was developed for 
+Robles Maternity Clinic to address problems associated with paper-based records, including 
+duplicated or misplaced files, delays in appointment scheduling, and difficulties in monitoring 
+medicine inventory. The researchers used the Agile Scrum methodology to develop a system 
+with patient record management, medicine inventory monitoring, online appointment scheduling, 
+ 
+
+=== PDF PAGE 25 ===
+ 
+ 
+audit logs, and a Messenger chatbot. The system was evaluated by clinic representatives, 
+patients, and information technology professionals. The findings indicated that the developed 
+system was functional and suitable for implementation. (Batoon et al., 2022). 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both projects aim to improve patient record management and daily operations in a 
+maternity clinic. Similar to the developed system, the proposed JLMC system will provide 
+centralized patient records, consultation documentation, admission and discharge management, 
+clinic monitoring, and automated report generation. However, the functions of the JLMC system 
+will be based on the actual needs and confirmed workflow of Jean Lying-In Maternity Clinic. 
+Maternity Clinic Information System with SMS Support: A Repository System focused 
+on improving the management of maternal health records that were previously maintained 
+through hardcopy logbooks. The researcher developed a system for storing maternal clinical 
+records, managing prescribed medications, and tracking appointments and checkups. In addition, 
+the system incorporated SMS support and used the Rapid Application Development (RAD) 
+methodology. Its usability and performance were evaluated through a survey, and the reported 
+results indicated that the system was usable and operational. (Fernandez, 2022). 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both systems aim to centralize maternity patient information and make records easier to 
+manage and retrieve. The study supports the use of a digital platform for organizing maternal 
+health records and improving information management. However, although the reviewed system 
+included SMS support, this feature will not automatically be included in the JLMC system 
+because it is not part of the clinic's confirmed requirements. The proposed system will instead 
+focus on patient profiling, consultation transactions, admission and discharge, clinic monitoring, 
+and automated report generation. 
+Web-Based Maternity Record System with Appointment and Billing for a Lying-In Clinic 
+in Laguna examined the challenges associated with manual record management, appointment 
+scheduling, and bill generation in a lying-in clinic. Using a descriptive-quantitative approach, the 
+researchers gathered information from healthcare providers and patients regarding their 
+experiences with the existing processes. The findings highlighted concerns about manual 
+ 
+
+=== PDF PAGE 26 ===
+ 
+ 
+procedures and patient dissatisfaction with paper-based processes, supporting the need for a more 
+organized information management approach. (Dator et al., 2024). 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both focus on improving the management of maternity clinic information and 
+operations. It highlights the importance of organizing clinic records and processes through an 
+information management system. However, although the reviewed study included appointment 
+and billing functions, the proposed JLMC system will focus on the modules supported by the 
+clinic's confirmed requirements rather than assuming that these functions are part of its scope. 
+Development of a Web-Based Maternal Health System in Quezon City presented a 
+system intended to support maternal healthcare services in public health facilities. The 
+researchers examined challenges such as long queues, repeated manual form completion, 
+paper-based documentation, and delays in referrals. The study explored user requirements 
+through interviews and surveys involving healthcare personnel. The developed system supported 
+the documentation of prenatal, natal, and postnatal care, as well as appointment-related 
+processes, communication, and referrals. The reported findings indicated positive assessments of 
+the system's usability and quality, along with improvements in the management of maternal 
+healthcare information. (Abad et al., 2024). 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both projects aim to improve the organization and accessibility of maternal health 
+records through a digital platform. Both systems concern maternal healthcare documentation and 
+the management of maternity-related information. However, while the reviewed study addresses 
+maternal health services in a broader public healthcare setting, the proposed JLMC system is 
+designed around the specific workflow of one lying-in maternity clinic, covering patient 
+profiling, consultation transactions, admission and discharge, clinic monitoring, and automated 
+report generation. 
+Digitalization of Prenatal Healthcare System with SMS Notification for the Health 
+Centers in Negros Occidental focused on developing a web-based, mobile-responsive 
+information management system to support prenatal healthcare services in local health centers. 
+The study aimed to digitize prenatal healthcare records and support checkup monitoring through 
+ 
+
+=== PDF PAGE 27 ===
+ 
+ 
+features such as prenatal record management and SMS notifications. The researchers used the 
+Rapid Application Development (RAD) methodology and gathered information about existing 
+processes to guide the system's development. The developed system was evaluated by experts to 
+assess its quality and suitability for its intended purpose. (Billones et al., 2023). 
+This study is relevant to the proposed Jean Lying-In Maternity Services Information System 
+because both projects aim to improve the organization and management of maternal healthcare 
+information through a web-based platform. Similar to the reviewed system, the proposed JLMC 
+system will provide digital patient records and support the management of maternity-related 
+information. However, while Billones et al. focused on prenatal healthcare services in health 
+centers and included SMS notifications, the proposed JLMC system is designed for the specific 
+workflow of a lying-in maternity clinic. Its scope covers patient profiling, consultation 
+transactions, admission and discharge, clinic monitoring, and automated report generation. 
+  
+Similarities and Differences 
+ 
+In improving maternity clinic operations through computerized information management, 
+the Development of a Maternity Clinic Information Management System by Batoon et al. (2022) 
+presents a similar purpose to the proposed Jean Lying-In Maternity Services Information System. 
+Both systems focus on organizing patient information and making clinical records easier to 
+manage and retrieve. The study developed a web-based system for Robles Maternity Clinic that 
+included electronic medical records, patient medical history, and medical reports. Similarly, the 
+proposed system will provide centralized patient profiling, consultation transaction records, 
+admission and discharge processing, monitoring, and automated report generation. However, the 
+system developed by Batoon et al. (2022) also included medicine inventory, appointment 
+scheduling, and a Messenger chatbot, which are not part of the confirmed scope of the proposed 
+JLMC system. Despite these differences, the study is relevant because it demonstrates how a 
+computerized information system can support the daily operations of a maternity clinic. 
+ 
+ 
+
+=== PDF PAGE 28 ===
+ 
+ 
+The need to maintain organized maternity-related patient records is also addressed in 
+Maternity Clinic Information System with SMS Support: A Repository System by Fernandez 
+(2022). Like the proposed JLMC system, the study focuses on maintaining patient information 
+and documenting healthcare-related activities to make records more accessible and organized. 
+Fernandez (2022) developed a system that supports the management of maternal clinical records, 
+prescribed medications, appointments, and checkups, with SMS support for communication. In 
+comparison, the proposed JLMC system focuses on patient profiling, consultation transactions, 
+admission and discharge processing, monitoring, and automated report generation. Although the 
+proposed system does not include SMS notifications, the study is relevant because it 
+demonstrates the use of an information system in organizing maternity clinic records and 
+supporting the documentation of patient care. 
+ 
+A related effort to improve the handling of maternity clinic information can be found in 
+the Web-Based Maternity Record System with Appointment and Billing for a Lying-In Clinic in 
+Laguna by Dator et al. (2024). Both this study and the proposed JLMC system focus on 
+improving the management of maternity clinic records through a web-based platform. They are 
+also concerned with the organization of patient information and the documentation of clinic 
+transactions. Dator et al. (2024) examined the processes involved in managing maternity records, 
+appointments, and billing in a lying-in clinic. Meanwhile, the proposed JLMC system focuses on 
+patient profiling, consultation transactions, admission and discharge processing, monitoring, and 
+automated report generation. Although the study includes appointment and billing-related 
+processes that are not part of the confirmed scope of the proposed system, it is relevant because it 
+addresses information management in a lying-in clinic setting. 
+ 
+The importance of digital recordkeeping in maternal healthcare is further demonstrated 
+by the Development of a Web-Based Maternal Health System in Quezon City by Abad et al. 
+(2024). Both systems aim to improve maternal healthcare information management through a 
+web-based platform and focus on organizing maternal health records and supporting the 
+documentation of healthcare services. Abad et al. (2024) developed a system that covers 
+prenatal, natal, and postnatal healthcare processes, including referral-related functions. Similarly, 
+the proposed JLMC system will manage patient profiles, consultation transactions, admission 
+ 
+
+=== PDF PAGE 29 ===
+ 
+ 
+and discharge records, monitoring, and automated reports within a maternity clinic. However, the 
+study addresses maternal healthcare processes in a broader public healthcare setting, while the 
+proposed system is designed specifically for the operations of Jean Lying-In Maternity Clinic. 
+This study is relevant because it demonstrates how web-based technology can support the 
+recording and management of maternal healthcare information. 
+ 
+Another example of using digital technology to support maternal healthcare is the 
+Digitalization of Prenatal Healthcare System with SMS Notification for the Health Centers in 
+Negros Occidental by Billones et al. (2023). Similar to the proposed JLMC system, this study 
+aims to improve the management of maternal healthcare information through digital technology. 
+Both systems focus on organizing patient records and supporting the monitoring of maternal 
+healthcare activities. Billones et al. (2023) developed a prenatal healthcare system that allows 
+health centers to manage prenatal records and monitor checkups, with SMS notification features. 
+In comparison, the proposed JLMC system covers a wider clinic workflow, including patient 
+profiling, consultation transactions, admission and discharge processing, monitoring, and 
+automated report generation. Although the study includes SMS notification, which is not part of 
+the proposed system, it is relevant because it demonstrates the use of a digital platform in 
+managing prenatal information and monitoring patient care. 
+ 
+In the area of digital medical recordkeeping for maternity facilities, the Web-Based 
+Medical Record Information System at Rita Sekuro Jepara Midwife Clinic Using the Waterfall 
+Method by Rezsuwandi and Ummah (2025) provides a related example. Both systems aim to 
+improve the management of patient records in a maternity healthcare facility by organizing 
+patient information and supporting the documentation of clinical activities. Rezsuwandi and 
+Ummah (2025) developed a web-based medical record system that supports patient registration, 
+clinical data management, and reporting. Similarly, the proposed JLMC system will provide 
+patient profiling, consultation transaction recording, admission and discharge processing, 
+monitoring, and automated report generation. However, the proposed system also considers the 
+clinic's workflow for maternity patients, including the computation of the Expected Date of 
+Delivery (EDD) based on the patient's Last Menstrual Period (LMP). This study is relevant 
+ 
+
+=== PDF PAGE 30 ===
+ 
+ 
+because it demonstrates how a web-based medical record system can support the operations of a 
+midwife clinic. 
+ 
+Patient medical record management is likewise the central concern of Rancang Bangun 
+Sistem Informasi Rekam Medis Pasien Berbasis Website pada Klinik Bidan Yanti by Susandi 
+and Risalati (2022). The study shares with the proposed JLMC system the goal of improving 
+patient record management through a web-based information system. Both systems focus on 
+organizing and maintaining patient medical information to support more efficient record 
+management. Susandi and Risalati (2022) developed a website-based medical record system for 
+Klinik Bidan Yanti, which is relevant to the management of patient records in a midwife clinic. 
+In comparison, the proposed JLMC system includes specific modules for patient profiling, 
+consultation transactions, admission and discharge processing, monitoring, and automated report 
+generation. The proposed system also considers the maternity clinic's patient workflow, 
+including EDD computation based on LMP. This study is relevant because it provides a related 
+example of using web technology to manage patient medical records in a midwife clinic. 
+ 
+Beyond clinic-based medical records, the Web-Based Pregnant Women's Health 
+Recording Information System by Suryadi et al. (2025) also highlights the role of digital 
+platforms in managing maternal health information. Both systems aim to improve the recording 
+and management of maternal health information through a web-based platform. They focus on 
+maintaining pregnancy-related records and supporting the monitoring of maternal healthcare 
+activities. Suryadi et al. (2025) developed a system for recording pregnant women's health 
+information in a Posyandu setting, including registration, examination records, data management, 
+and reporting. Similarly, the proposed JLMC system will organize maternity patient profiles, 
+consultation records, and other clinical transactions while supporting monitoring and automated 
+report generation. However, the study focuses on pregnant women's health recording in a 
+community-based setting, whereas the proposed system is designed for the clinical workflow of a 
+lying-in maternity clinic. This study is relevant because it demonstrates the importance of 
+organized digital records in monitoring maternal healthcare. 
+ 
+ 
+
+=== PDF PAGE 31 ===
+ 
+ 
+The management of patient information and the preparation of healthcare reports are also 
+important aspects of the Web-Based Inpatient Reporting System at AFIFA Clinic by Akrom and 
+Nisak (2025). Like the proposed JLMC system, the study aims to improve healthcare 
+information management and reporting through a web-based platform. Both systems focus on 
+organizing patient-related information and supporting the documentation of healthcare services. 
+Akrom and Nisak (2025) developed a system that manages patient registration, diagnosis 
+information, inpatient monitoring, and reporting. Similarly, the proposed JLMC system will 
+manage patient profiles, consultation transactions, admission and discharge records, monitoring, 
+and automated report generation. However, the proposed system is specifically designed for 
+maternity-related services and includes the computation of EDD based on LMP, while the study 
+focuses on inpatient reporting in a clinic setting. This study is relevant because it demonstrates 
+how web-based systems can support patient record management and the generation of healthcare 
+reports. 
+ 
+A more specific application of digital record management in obstetric care is presented in 
+the Development of a Web Application for Managing Medical Records at the D'Mujer a Mujer 
+Obstetric Clinic in the La Maná Canton by Chicaiza Ricaurte et al. (2025). Similar to the 
+proposed JLMC system, this study aims to improve the management of medical records in an 
+obstetric clinic through a web-based application. Both systems focus on organizing patient 
+information and supporting the documentation of healthcare services. Chicaiza Ricaurte et al. 
+(2025) developed a system that includes patient registration, appointment scheduling, clinical 
+report generation, and medical history management using the Agile Scrum methodology. In 
+comparison, the proposed JLMC system focuses on patient profiling, consultation transactions, 
+admission and discharge processing, monitoring, and automated report generation. Although the 
+study includes appointment scheduling, which is not part of the confirmed scope of the proposed 
+system, it is relevant because both systems are intended to support the information management 
+needs of maternity-related healthcare facilities. 
+ 
+The reviewed local and foreign studies share the common goal of improving healthcare 
+information management through the use of computerized and web-based systems. They 
+demonstrate how digital platforms can help organize patient records, document clinical activities, 
+ 
+
+=== PDF PAGE 32 ===
+ 
+ 
+monitor healthcare services, and generate reports. However, the proposed Jean Lying-In 
+Maternity Services Information System differs in its focus on the specific workflow of Jean 
+Lying-In Maternity Clinic, from patient profiling and consultation transactions to admission and 
+discharge processing, monitoring, and automated report generation. It also includes the 
+computation of the Expected Date of Delivery based on the patient's Last Menstrual Period. 
+Rather than simply adopting the features of the reviewed systems, the proposed system brings 
+together the functions that address the confirmed information management needs of JLMC. 
+ 
+Conceptual Framework  
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+FIGURE 1. Research Paradigm 
+  
+ 
+
+=== PDF PAGE 33 ===
+ 
+ 
+This conceptual framework illustrates the Input–Process–Output (IPO) model that 
+governs the development and functionality of the Jean Lying-In Maternity Services Information 
+System for Jean Lying-In Maternity Clinic (JLMC). 
+ 
+In this framework, the inputs consist of staff-provided patient information such as 
+personal and contact details, obstetric history, medical information, and emergency contact data 
+collected during patient profiling; prenatal consultation data including the patient's Last 
+Menstrual Period (LMP), baseline measurements, obstetric index, and S.O.A.P. consultation 
+notes; consultation transaction data such as selected PhilHealth packages and doctor 
+recommendations; admission and discharge information including daily queue entries and patient 
+status updates; user account data used to register authorized clinic personnel; and report 
+requirements for the clinic's daily, weekly, and monthly summaries. These inputs serve as the 
+foundational data that enables the system to operate accurately and efficiently. 
+ 
+The process stage involves a series of system-driven operations that transform the 
+collected inputs into meaningful results. These operations include user authentication to verify 
+authorized personnel, patient profiling to store and retrieve centralized maternity patient records, 
+automatic calculation of the Expected Delivery Date (EDD) based on the recorded LMP, 
+consultation documentation using the structured S.O.A.P. format, consultation transaction 
+recording, admission and discharge workflow tracking from queue registration to pregnancy 
+outcome completion, and the generation of daily, weekly, monthly, and trimester clinic reports. 
+Through these automated processes, the system ensures accurate data handling, streamlined 
+clinical workflows, and effective patient information management. 
+ 
+The outputs of the system include centralized and searchable patient profiles, structured 
+consultation records, consultation transaction histories, queue and admission status monitoring, 
+automated EDD and pregnancy tracking data, and comprehensive clinic reports accessible to 
+authorized personnel. These measurable outputs directly support JLMC's objective of reducing 
+repetitive data entry, improving the organization and accessibility of patient records, and 
+ 
+
+=== PDF PAGE 34 ===
+ 
+ 
+enhancing the efficiency of maternity care services within Tughan, Juban, Sorsogon. By applying 
+the IPO model, the system establishes a structured workflow that promotes efficiency, reliability, 
+and improved service delivery. 
+ 
+ 
+End notes 
+ 
+1.​ Geldof, M., Gerlach, N., & Portela, A. (2023). Digitalization of home-based records for 
+maternal, newborn, and child health: A scoping review. *BMC Digital Health, 1*, Article 
+32. https://doi.org/10.1186/s44247-023-00032-1 
+2.​ Ghalavand, H., Shirshahi, S., Rahimi, A., Zarrinabadi, Z., & Amani, F. (2024). Common 
+data quality elements for health information systems: A systematic review. *BMC 
+Medical 
+Informatics 
+and 
+Decision 
+Making, 
+24*, 
+Article 
+243. 
+https://doi.org/10.1186/s12911-024-02644-7 
+3.​ Kirwa, T., Lobo, E. H., Engstrom, T., Felix, T., Vasudevan, A., McDonald, N., Turner, L., 
+Butler, L., Reid, N., McPhail, S., Ferris, J., & Sullivan, C. (2025). The impact of 
+electronic medical records on maternal healthcare: A scoping review. *International 
+Journal 
+of 
+Medical 
+Informatics, 
+200*, 
+Article 
+105929. 
+https://doi.org/10.1016/j.ijmedinf.2025.105929 
+4.​ World Health Organization. (2024). *Implementation guide to the routine health 
+information system toolkit*. https://doi.org/10.2471/9789240089204 
+5.​ Woldemariam, M. T., & Jimma, W. (2023). Adoption of electronic health record systems 
+to enhance the quality of healthcare in low-income countries: A systematic review. *BMJ 
+Health 
+& 
+Care 
+Informatics, 
+30*(1), 
+Article 
+e100704. 
+https://doi.org/10.1136/bmjhci-2022-100704 
+6.​ Chung, C. A., Dabu, J. A. V., Norada, F. R. A., Loreche, A. M., Pepito, V. C. F., & Dayrit, 
+M. M. (2025). Improving health information systems for universal health coverage in the 
+Philippines. 
+*Public 
+Health 
+Challenges, 
+4*(2), 
+Article 
+e70050. 
+https://doi.org/10.1002/puh2.70050 
+ 
+
+=== PDF PAGE 35 ===
+ 
+ 
+7.​ Department of Health, & Philippine Health Insurance Corporation. (2022). *National 
+health 
+data 
+repository 
+framework. 
+https://www.philhealth.gov.ph/about_us/NationalHealthDataRepositoryFramework03282
+022.pdf 
+8.​ Sylim, P. G., Lu, J. L., & Marcelo, P. G. F. (2022). Discoursing terminology standards 
+and interoperability in relation to the Philippine eHealth strategy. *Acta Medica 
+Philippina, 56*(1), 106–117. https://doi.org/10.47895/amp.v56i1.3937 
+9.​ Tinam-isan, M. A. C., & Naga, J. F. (2024). Exploring the landscape of health 
+information systems in the Philippines: A methodical analysis of features and challenges. 
+*International Journal of Computing and Digital Systems, 16*(1), 225–237. 
+https://doi.org/10.12785/ijcds/160118 
+10.​Villarino, R. T., & Zheng, L. (2026). Organizational factors influencing electronic health 
+record adoption in Philippine public hospitals: A systematic review. *International 
+Journal 
+of 
+Medical 
+Informatics, 
+218*, 
+Article 
+106546. 
+https://doi.org/10.1016/j.ijmedinf.2026.106546 
+11.​Akrom, M. F., & Nisak, U. K. (2025). Web-based inpatient reporting system at AFIFA 
+clinic: Sistem pelaporan pasien rawat inap berbasis web di Klinik AFIFA. *Indonesian 
+Journal on Health Science and Medicine, 2*(2). https://doi.org/10.21070/ijhsm.v2i2.218 
+12.​Chicaiza Ricaurte, S. G., Chiriboga Guarochico, E. D. R., Córdova Vaca, A. M., & Diaz 
+Puruncaja, D. M. (2025). Development of a web application for managing medical 
+records at the D’Mujer a Mujer obstetric clinic in the La Maná cantón: Desarrollo de una 
+aplicación web para la gestión del Historial Médico en la Clínica Obstétrica D’Mujer a 
+Mujer 
+en 
+el 
+Cantón 
+La 
+Maná. 
+*InnovaSciT, 
+3*(2), 
+85–95. 
+https://doi.org/10.70577/innovascit.v3i2.58 
+13.​Rezsuwandi, F. R. S., & Ummah, K. R. (2025). *Sistem informasi rekam medis berbasis 
+website pada Klinik Bidan Rita Sekuro Jepara menggunakan metode Waterfall* 
+[Undergraduate thesis, Universitas Muhammadiyah Surakarta]. UMS ETD-db. 
+https://eprints.ums.ac.id/131794/ 
+14.​Susandi, D., & Risalati, B. K. (2022). Rancang bangun sistem informasi rekam medis 
+pasien berbasis website pada Klinik Bidan Yanti. *Jurnal Sistem Informasi dan 
+Informatika (SIMIKA), 5*(1), 30–37. https://doi.org/10.47080/simika.v5i1.1381 
+ 
+
+=== PDF PAGE 36 ===
+ 
+ 
+15.​Suryadi, A., Khoiriyah, D., Fernandes, I., & Xavier, P. d. C. d. J. (2025). Web-based 
+pregnant women’s health recording information system. In *Proceeding of the 6th 
+International Conference of Health, Science and Technology (ICOHETECH)* (pp. 
+129–137). https://doi.org/10.47701/hvb6c609 
+16.​Abad, S. J. G., Alarcon, A. G., Atenta, I. N., Jr., Balosa, S. L. V., Dalina, C. L. C., Prima, 
+J. R. A., Ramiscal, C. S., Roco, J. S., & Rotairo, M. M. C. (2024). Development of a 
+web-based maternal health system in Quezon City. *QCU Monographs: Student Research 
+and 
+Innovation 
+Issue, 
+3*(2), 
+55–70. 
+https://qcu.edu.ph/wp-content/uploads/2024/11/QCU-MONOGRAPHS-Student-Research
+-and-Innovation-Issue-Vol.-3-No.-2-v2-10-11-24.pdf 
+17.​Batoon, J. A., Flores, G. G., Lorenzo, M. J. P., Oronce, F. J. N. L., Samson, K. N. D. C., 
+& Angeles, J. A. H. (2022). Development of a maternity clinic information management 
+system. *International Journal of Advanced Trends in Computer Science and 
+Engineering, 11*(2), 71–76. https://doi.org/10.30534/ijatcse/2022/061122022 
+18.​Dator, R. Y. B., Vicuña, A. R., Legrama, M. J. R., & Balocon, O. H. (2024). Web-based 
+maternity record system with appointment and billing for a lying-in clinic in Laguna. 
+*Ignatian International Journal for Multidisciplinary Research, 2*(5), 1172–1182. 
+https://doi.org/10.5281/zenodo.11191499 
+19.​Fernandez, S. M. B. (2022). Maternity clinic information system with SMS support: A 
+repository system. *International Journal of Research in Engineering and Science, 
+10*(6), 521–525. https://www.ijres.org/papers/Volume-10/Issue-6/1006521525.pdf 
+20.​Billones, G. A., Dorilag, C., Osden, K. M., & Cordevilla, A. J. (2023). Digitalization of 
+prenatal healthcare system with SMS notification for the health centers in Negros 
+Occidental. Kabatiran, 1(1). https://doi.org/10.61864/kabatiran.v1i1.38 
+ 
+ 
+
+=== PDF PAGE 37 ===
+ 
+CHAPTER III 
+ 
+This chapter talks about how researchers did research and collected the information 
+needed for the project. We will discuss who helped us with our study, what tools were used to 
+gather information, what programming languages and software were worked with, how the 
+system works, and how to test it with real users.  
+ 
+RESPONDENTS OF THE STUDY 
+The respondents to this research are going to be the key stakeholders of Jean Lying-In 
+Maternity Clinic (JLMC). The main ones will include: the owner of the clinic, Ms. Chelsea J. 
+Mallari; and certain personnel of the clinic which includes (1) senior midwife, (3) clinical 
+assistants (RMs), (1) manager, and (2) MOA Doctors who have direct involvement in the daily 
+operations and services of the clinic. The participation of these people is important for the 
+researchers as it would provide necessary data on the existing procedure, management of 
+patients' records, consultation transactions, admissions and discharges, and report making 
+process in the clinic. The data obtained from them is going to be useful for identifying the needs 
+and challenges of the operations of the clinic. It will also be used for creating the Jean Lying-In 
+Maternity Services Information System according to the actual work of the clinic. 
+RESEARCH INSTRUMENT USED 
+ 
+Interview 
+With the use of interviews, the researchers will gain important information regarding the 
+present system of profiling of patients, consultation, admissions and discharges, as well as 
+generation of operational reports at JLMC. With the help of the instrument, the researchers will 
+also determine the problems faced by the JLMC personnel in handling the patient data and 
+accomplishing their duties through the present system of record-keeping. The information 
+collected from the interviews will be used as a basis in identifying the requirements and features 
+needed in the proposed Jean Lying-In Maternity Services Information System. 
+ 
+ 
+
+=== PDF PAGE 38 ===
+ 
+Observation 
+​
+The researchers will conduct systematic observations of the current operations and record 
+management process of the Jean Lying-In Maternity Clinic (JLMC). Through observation, the 
+researchers will analyze the way the staff of the clinic profiles patients, consultations of the 
+patients, admitting and discharging of patients, as well as reporting. 
+The information collected through the observation guide will form the base for the determination 
+of the requirements for the proposed system and what features it should have. The information 
+from the observations will help the researchers to confirm the information collected during the 
+interviews. 
+Internet Research 
+​
+Online research using the Internet will be conducted to collect useful information from 
+reliable online resources like academic journals, other studies, and technical documents about the 
+development of the system. The researchers will analyze existing practices and technologies 
+regarding electronic health records, maternity services information systems, patient records 
+management, admissions and discharges, and report automation. The collected information will 
+assist the researchers to learn about useful system features and the development process that 
+might be appropriate to meet the needs of the Jean Lying-In Maternity Clinic (JLMC). Reliable 
+information collected online will provide additional references for the data collected through 
+interviews and observations. 
+Library Research 
+​
+In order to obtain relevant literature and studies that could help the development of Jean 
+Lying-In Maternity Services Information System, the researchers performed library research on 
+the Computer Communication Development Institute (CCDI), the University of Santo 
+Tomas-Legazpi (UST Legazpi), and Bicol University. The researchers made use of the available 
+theses, capstone projects, books, journals, and other academic resources related to information 
+systems in healthcare, electronic health records, patient record management, inventory 
+management, and web application development. The gathered information was used as a basis 
+for the creation of the concept and approach in formulating the said system. 
+ 
+
+=== PDF PAGE 39 ===
+ 
+ 
+Programming Languages and Software Used 
+ 
+Javascript 
+JavaScript will serve as the primary programming language used in developing the Jean 
+Lying-In Maternity Services Information System. It will be utilized for both client-side and 
+server-side development, allowing the system to handle user interactions, process requests, and 
+manage communication between its different components. Its use will support the 
+implementation of the system's features, including patient profiling, consultation records, 
+admission and discharge, and automated report generation.  
+ 
+React 18 
+​
+React 18 will be used to develop the user interface of the Jean Lying-In Maternity 
+Services Information System. It allows the developers to create reusable interface components, 
+making the system easier to organize and maintain. Through React, the system can present 
+information and interactive features that enable authorized clinic personnel to navigate its 
+modules and manage relevant patient and operational records efficiently. 
+ 
+Vite 
+​
+Vite will be used as the development and build tool for the frontend application. It 
+provides a development environment that supports fast startup and updates while the developers 
+create and test the system. Vite will also prepare and bundle the frontend files for deployment, 
+helping ensure that the user interface can be delivered to the intended hosting environment. 
+ 
+Tailwind CSS 
+​
+Tailwind CSS will be used to design and style the user interface of the proposed system. 
+It provides utility classes that allow the developers to apply layout, spacing, colors, typography, 
+and other visual styles directly to interface elements. Its use will help maintain a consistent 
+appearance across the system's pages and modules, making the interface more organized and 
+easier for clinic personnel to use. 
+ 
+ 
+
+=== PDF PAGE 40 ===
+ 
+React Router 
+​
+React Router will be used to manage navigation between the different pages and modules 
+of the system. It will allow users to move between available sections, such as patient records, 
+consultation, admission and discharge, and reports, without requiring a full page reload for each 
+navigation action. This will help organize the system's interface and provide a more convenient 
+navigation experience for authorized users.  
+ 
+Node.js 
+​
+Node.js will serve as the runtime environment for executing JavaScript on the server side. 
+It will support the backend operations of the Jean Lying-In Maternity Services Information 
+System, including processing incoming requests, applying application logic, and communicating 
+with the database. Its use will allow the developers to implement the server-side functions 
+required to support the system's modules and handle data exchanged between the frontend and 
+backend. 
+ 
+Express 
+​
+Express will be used as the backend web framework for developing the system's RESTful 
+Application Programming Interface (API). It will define the routes and request handlers 
+responsible for processing frontend requests and returning appropriate responses. Through 
+Express, the system can provide structured communication between the user interface and the 
+database for operations such as retrieving, adding, updating, and managing records according to 
+the application's implemented rules and permissions.  
+ 
+PostgreSQL 
+​
+PostgreSQL will serve as the relational database management system of the proposed 
+Jean Lying-In Maternity Services Information System. It will be used to store and organize 
+structured information, including patient profiles, consultation records, admission and discharge 
+details, and operational reports or the data needed to generate them. Its relational structure will 
+help maintain relationships between related records and support the retrieval and management of 
+information required by the system. 
+ 
+ 
+
+=== PDF PAGE 41 ===
+ 
+Supabase 
+​
+Supabase will serve as the primary database platform for the proposed system, providing 
+a managed PostgreSQL database environment. It will support the storage and retrieval of the 
+structured information required by the clinic's operations. By using Supabase, the developers can 
+manage the system's database through a hosted platform rather than relying solely on a locally 
+installed database, helping support access to the database by the deployed application. 
+ 
+Node-Postgres  
+​
+The node-postgres library, also known as pg, will be used to establish communication 
+between the Node.js backend and the PostgreSQL database. It will allow the backend to execute 
+database queries and retrieve or modify stored information when authorized operations are 
+performed. This library will support data management functions involving patient records, 
+consultation details, admission and discharge information, and other records handled by the 
+system. 
+ 
+JSON Web Token (JWT)  
+​
+JSON Web Token (JWT) will be used to support authentication and authorization-related 
+processes in the proposed system. It provides a method of representing claims in a digitally 
+signed token that can be verified by the backend. When implemented with appropriate 
+authentication and authorization checks, JWT can help the system identify authenticated users 
+and determine whether their requests are permitted. This is important for protecting sensitive 
+clinic records and ensuring that access to system functions is controlled according to the 
+application's defined permissions. 
+ 
+ 
+ 
+ 
+Helmet 
+​
+Helmet will be used as a security middleware in the Express backend. It helps improve 
+the application's security by setting HTTP response headers that provide protection against 
+certain common web vulnerabilities. Its implementation will contribute to the overall security of 
+ 
+
+=== PDF PAGE 42 ===
+ 
+the Jean Lying-In Maternity Services Information System. However, Helmet is only one 
+component of web application security and must be complemented by appropriate authentication, 
+authorization, input validation, and secure database access practices. 
+ 
+Morgan  
+​
+Morgan will be used as HTTP request logging middleware in the Express backend. It 
+records information about incoming HTTP requests and their responses, which can help 
+developers monitor application activity and investigate technical issues during development and 
+maintenance. Its logging capabilities will assist in identifying request-related errors and 
+understanding how the backend processes requests. Care must be taken to avoid recording 
+sensitive patient information or authentication credentials in application logs. 
+ 
+GitHub  
+​
+GitHub will be used as the platform for source-code version control and project 
+collaboration. It will allow the developers to store and manage the system's source code, track 
+changes, and maintain a history of development activities. These capabilities will help organize 
+the development process, facilitate collaboration, and support the recovery or review of previous 
+code versions when necessary. 
+ 
+Vercel 
+​
+Vercel will be used to host and deploy the frontend application of the proposed Jean 
+Lying-In Maternity Services Information System. It will make the system's user interface 
+accessible through a web browser, subject to the application's access controls and deployment 
+configuration. By deploying the frontend through Vercel, the developers can publish updates and 
+make the user interface available to authorized clinic personnel without requiring the application 
+to run exclusively on a local development computer. 
+ 
+DigitalOcean App Platform  
+​
+DigitalOcean App Platform will be used to deploy and host the backend application of 
+the proposed system. It will provide the hosting environment needed to run the Node.js and 
+Express services that process application requests and communicate with the database. 
+ 
+
+=== PDF PAGE 43 ===
+ 
+Deploying the backend on this platform will allow the frontend application to interact with the 
+server-side functions over the network, subject to the configured API endpoints, security 
+measures, and database connectivity settings. 
+ 
+Platform  
+​
+The platform used in developing the Jean Lying-In Maternity Services Information 
+System will provide the environment in which the application operates and is accessed by its 
+intended users. It will support the integration of the system's frontend, backend, database, and 
+other implemented services. The platform will help make the system's functions available to 
+authorized clinic personnel based on the deployment configuration and access permissions 
+established by the developers. 
+ 
+BCRPYT 
+​
+BCRYPT will be used to securely hash user passwords before they are stored in the 
+system's database. Password hashing helps protect users' credentials by avoiding the storage of 
+passwords in plain text. When a user attempts to log in, the application can compare the 
+submitted password against the stored password hash through bcrypt's verification process. Its 
+use will contribute to protecting user accounts and sensitive clinic information from unauthorized 
+access. 
+ 
+Passport.js (Google OAuth 2.0)  
+​
+Passport.js will be used as authentication middleware in the Node.js backend, with 
+Google OAuth 2.0 supporting the Google sign-in process if implemented in the system. This will 
+allow users to authenticate through their Google accounts rather than relying exclusively on a 
+locally managed username and password. The integration can help simplify the login process 
+while supporting user authentication. Access to the system's protected features must still be 
+controlled through appropriate authorization rules and account-permission checks. 
+Google Gemini API  
+​
+The Google Gemini API will be used to integrate Google's generative artificial 
+intelligence capabilities into the system, if included in the implemented features. It can process 
+submitted prompts and generate responses based on the information provided to it. Depending on 
+ 
+
+=== PDF PAGE 44 ===
+ 
+the system's actual implementation, this capability may support selected information-processing 
+or text-generation tasks. Any use involving maternity care records must be carefully controlled to 
+protect patient confidentiality, and AI-generated outputs should not replace professional medical 
+judgment or be treated as verified clinical conclusions. 
+ 
+Nodemailer 
+​
+Nodemailer will be used to enable the Node.js backend to send emails through a 
+configured email service. Depending on the system's implemented functions, it may support 
+sending account-related messages, notifications, or other relevant system communications to 
+authorized recipients. This functionality can help improve communication and provide users with 
+timely information about designated system activities. Email delivery will depend on the 
+configuration of the email service and the validity of the recipient's address. 
+ 
+node-cron  
+​
+node-cron will be used to schedule tasks that need to run automatically at specified times 
+or intervals within the Node.js application. Depending on the system's implementation, it may 
+support scheduled maintenance tasks, periodic processing, or the preparation of recurring 
+operational summaries. Its use can reduce the need for users to initiate certain routine tasks 
+manually. The actual scheduled activities will depend on the tasks configured by the developers. 
+ 
+n8n  
+​
+n8n will be used as a workflow automation tool to connect and coordinate supported 
+services and application processes. Depending on its implementation, it may automate selected 
+tasks by triggering workflows when specified events occur or when predefined conditions are 
+met. In the proposed Jean Lying-In Maternity Services Information System, it may support 
+integrations or routine processes that reduce repetitive manual work. Its contribution will depend 
+on the workflows configured for the clinic's actual operational requirements. 
+Docker Compose  
+​
+Docker Compose will be used to define and manage multiple application services through 
+a configuration file. It allows developers to configure services, networks, environment variables, 
+and other settings needed to run components together in a development or deployment 
+ 
+
+=== PDF PAGE 45 ===
+ 
+environment. Its use can help simplify the setup and testing of the system's services and improve 
+consistency between development environments. The specific services managed through Docker 
+Compose will depend on the project's configuration. 
+ 
+GitHub Actions (CI/CD)  
+​
+GitHub Actions will be used to automate selected software development tasks through 
+configured workflows. It can support continuous integration and continuous delivery or 
+deployment (CI/CD) by automatically running tasks such as code checks, tests, builds, and 
+deployment steps when specified events occur in the project's GitHub repository. Its use can help 
+the developers identify certain problems earlier, maintain a more consistent development 
+process, and streamline the release of system updates. The actual automated steps will depend on 
+the workflows established for the project. 
+System Development Methodology 
+​
+The chosen methodology to develop the Jean Lying-In Maternity Services Information 
+System by the researchers is the Agile Software Development Methodology since it provides an 
+iterative and flexible approach in system development. It enables the researchers to design the 
+system in smaller chunks, test its functionalities and improve upon it according to identified 
+requirements and feedback from the users of the system. It suits the proposed system since the 
+clinic has certain needs for patient profiling, consultation transactions, admissions and 
+discharges, and automatic generation of reports. Using Agile, the researchers will be able to 
+assess the developed functionalities of the system, identify problems and make changes 
+accordingly so that they suit the workflow of Jean Lying-In Maternity Clinic (JLMC). Moreover, 
+the process of testing and improving the system will also help the researchers rectify the 
+mistakes in the system and consider the feedback to develop an effective system. 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+=== PDF PAGE 46 ===
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+Figure 2.0 
+ 
+The researchers will use the Agile Software Development Methodology in developing the 
+Jean Lying-In Maternity Services Information System. Agile is an iterative approach to software 
+development that emphasizes continuous planning, development, testing, evaluation, and 
+improvement. This methodology is appropriate for the proposed system because it allows the 
+researchers to develop its features incrementally and make necessary modifications based on 
+identified requirements and feedback from the intended users. The development process will 
+involve requirements gathering and analysis, system planning and design, iterative development, 
+testing and evaluation, and refinement and deployment.  
+ 
+Requirements Gathering and Analysis  
+​
+The Requirements Planning phase focused on gathering essential information to define 
+the system's functionalities and scope. This involved interviews with the clinic owner and 
+personnel, on-site observation of daily clinic operations, and review of existing paper-based 
+forms, logbooks, and Google Sheets records.  
+ 
+The analysis of the existing operations of Jean Lying-In Maternity Clinic (JLMC) 
+revealed that patient information and clinic records are managed using paper forms, folders, 
+logbooks, and Google Sheets. These methods can make it challenging to organize, retrieve, and 
+maintain consistent patient records, particularly when information is needed across consultation, 
+ 
+
+=== PDF PAGE 47 ===
+ 
+pregnancy monitoring, admission, and discharge. Managing records through separate recording 
+methods may also result in repetitive data entry, difficulties in updating patient information, and 
+additional effort when preparing operational reports. These challenges highlight the need for a 
+centralized information system that can support the clinic's record-keeping procedures and 
+improve the organization of its operational data. 
+Based on these findings, the researchers identified the key requirements of the proposed 
+Jean Lying-In Maternity Services Information System. The system must provide patient profiling 
+and record management, consultation transaction recording, admission and discharge 
+documentation, pregnancy monitoring, and automated generation of daily, weekly, monthly, and 
+trimester-related operational reports based on available records. The system must also support 
+the organization and retrieval of patient information throughout the clinic's consultation and 
+admission processes. In addition, non-functional requirements, including functionality, usability, 
+reliability, performance, and appropriate access control for sensitive patient information, will be 
+considered. These identified requirements will serve as the foundation for the system's design, 
+development, testing, and evaluation. 
+The User Design phase focused on transforming the identified system requirements into 
+structured interface designs and prototypes for the Jean Lying-In Maternity Services Information 
+System. Information gathered during the Requirements Planning phase was analyzed to 
+understand the existing workflows and operational needs of Jean Lying-In Maternity Clinic 
+(JLMC). These findings guided the design of the system interfaces to support the responsibilities 
+of authorized clinic personnel in managing patient information and maternity care records. 
+Based on the identified requirements, the researchers designed the interfaces for the 
+system's major modules, including patient profiling, consultation transactions, admission and 
+discharge, pregnancy monitoring, and automated report generation. The interface designs were 
+intended to organize information clearly and provide accessible navigation between the different 
+modules. These designs served as a guide for the system's layout, functionality, and presentation 
+of patient and operational records. 
+ 
+ 
+
+=== PDF PAGE 48 ===
+ 
+The proposed interface designs and prototypes could then be reviewed by the clinic 
+owner and selected personnel to determine whether the layout, navigation, and planned functions 
+correspond to the clinic's actual workflow. Feedback regarding the organization of patient 
+records, consultation and admission procedures, pregnancy monitoring, and report presentation 
+would help identify areas requiring clarification or improvement. Any relevant feedback 
+gathered during the review would be considered in revising the interface designs to improve 
+usability and alignment with the clinic's operational requirements. 
+Through this phase, the researchers aimed to establish a clear and organized interface 
+design before proceeding with the full implementation of the system. Emphasis was placed on 
+making the modules understandable and accessible to authorized clinic personnel while 
+supporting the accurate recording, retrieval, and management of maternity care information. The 
+expected output of the User Design phase was a set of interface designs and prototypes that 
+would serve as the basis for the construction of the proposed system. 
+Construction Phase 
+The Construction phase focused on developing the functional Jean Lying-In Maternity 
+Services Information System based on the system designs established during the User Design 
+phase. During this phase, the planned interfaces and system requirements were translated into 
+working application features. The different modules were developed and integrated to support 
+the clinic's patient record management and maternity care operations. 
+The development of the system covered its major modules, including user authentication 
+and access control, patient profiling, consultation transactions, admission and discharge, 
+pregnancy monitoring, and automated report generation. The developers used JavaScript, React, 
+Node.js, Express, and PostgreSQL-related technologies to implement the system's frontend, 
+backend, and database components. Each module was developed according to its intended 
+functions and connected to the database to support the storage, retrieval, and updating of relevant 
+clinic records. Individual modules were tested to determine whether their functions operated 
+according to the identified requirements. 
+ 
+
+=== PDF PAGE 49 ===
+ 
+After the individual modules were developed, integration testing was conducted to verify 
+whether the different components worked together correctly. Sample transactions were 
+performed to check whether patient information could be recorded and retrieved, consultation 
+records could support the admission process, and admission and discharge information could be 
+stored properly. The researchers also checked whether the automated reports reflected the 
+available records accurately and whether information was transferred correctly between related 
+modules. 
+Errors and inconsistencies identified during testing were documented and addressed 
+through the necessary corrections and modifications. The system was then checked again to 
+determine whether the identified issues had been resolved and whether the integrated modules 
+performed according to their intended functions. The expected output of the Construction phase 
+was a functional and integrated version of the Jean Lying-In Maternity Services Information 
+System that could proceed to further testing, evaluation, and refinement before deployment. 
+Cutover Phase 
+The Cutover phase will mark the transition from system development and testing to the 
+implementation of the Jean Lying-In Maternity Services Information System at Jean Lying-In 
+Maternity Clinic (JLMC). During this phase, the completed system will be prepared for use by 
+the clinic's authorized personnel to support patient record management and daily maternity care 
+operations. 
+Before implementation, the researchers will provide an orientation to familiarize the 
+clinic owner and designated personnel with the system's features and procedures. The orientation 
+will cover patient profiling, consultation transactions, admission and discharge, pregnancy 
+monitoring, and automated report generation.is will help the intended users understand how to 
+navigate the system, enter and retrieve information, and perform their assigned tasks using the 
+available modules. 
+During the initial implementation, the researchers will monitor the system's operation and 
+gather feedback from the intended users regarding its functionality, usability, and overall 
+performance. Any issues or difficulties encountered will be documented and addressed through 
+ 
+
+=== PDF PAGE 50 ===
+ 
+appropriate corrections and improvements. Guidance will also be provided to help users 
+understand the system's functions and resolve difficulties encountered during its use. 
+Through this phase, the researchers aim to prepare the system and its intended users for 
+implementation at JLMC. The expected output will be a deployed system that has undergone 
+testing and evaluation and is ready to support the clinic's information management processes, 
+subject to the clinic's implementation arrangements and user readiness. 
+Client Test Implementation 
+The researchers will conduct client testing of the developed Jean Lying-In Maternity 
+Services Information System at Jean Lying-In Maternity Clinic (JLMC) to evaluate whether the 
+system meets the clinic's identified operational requirements. Before testing, the researchers will 
+provide an orientation to the clinic owner and designated personnel to familiarize them with the 
+system's features, navigation, and procedures. The orientation will cover patient profiling, 
+consultation transactions, admission and discharge, pregnancy monitoring, and automated report 
+generation. 
+During the client testing phase, the clinic's participating personnel will be given the 
+opportunity to use the system's available functions and perform tasks relevant to their 
+responsibilities. The researchers will observe the system's operation and document any errors, 
+difficulties, or inconsistencies encountered during testing. The participants will then be asked to 
+provide feedback regarding the system's functionality, usability, reliability, and performance. 
+Their responses will help the researchers determine whether the system supports the clinic's 
+existing workflow and information management needs. 
+In addition to client testing, qualified information technology experts will evaluate the 
+system to assess its technical implementation and overall software quality. Their evaluation and 
+recommendations will help identify areas that may require further improvement. The researchers 
+will consolidate the findings from the client testing and IT expert evaluation, review the 
+identified issues, and make necessary revisions to the system. The results of this phase will serve 
+as the basis for determining the extent to which the proposed system meets its objectives and for 
+identifying recommendations for future improvements. 
+ 
+
+=== PDF PAGE 51 ===
+ 
+ 
+ 
+
+=== PDF PAGE 52 ===
+ 
+ 
+ 
+

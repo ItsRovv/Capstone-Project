@@ -854,16 +854,22 @@ describe('Signing, delivery checks, discharge details and consent', () => {
     expect(saved.newborns[0].name).toBe('Baby Test');
   });
 
-  test('delivery attendants must be chosen from the staff list and are stored by name', async () => {
+  test('delivery attendants keep valid staff ids, drop stale ones, and preserve recorded names', async () => {
     Admission.findById.mockResolvedValue(stay({ admitted_at: new Date('2026-10-30T00:00:00Z') }));
     Admission.saveDelivery.mockResolvedValue(3);
     require('../services/admissionSync').onDelivered.mockResolvedValue();
     User.listClinicalStaff.mockResolvedValue([{ id: 7, name: 'Ana Reyes', role: 'midwife_staff' }, { id: 8, name: 'Dr. Cruz', role: 'clinical_consultant' }]);
-    const bad = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', attendant_ids: [99], newborns: [baby] });
-    expect(bad.status).toBe(400);
-    const ok = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', attendant_ids: [7, 8], newborns: [baby] });
+    // Id 99 no longer resolves (deleted account / role change) — it must not
+    // block the save; a name already on file survives as free text.
+    const ok = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', attendant_ids: [7, 99], attendant: 'Ana Reyes, Guest Midwife', newborns: [baby] });
     expect(ok.status).toBe(200);
-    expect(Admission.saveDelivery.mock.calls.pop()[1].attendant).toBe('Ana Reyes, Dr. Cruz');
+    const saved = Admission.saveDelivery.mock.calls.pop()[1];
+    expect(saved.attendant_ids).toEqual([7]);
+    expect(saved.attendant).toBe('Ana Reyes, Guest Midwife');
+    // All-stale ids still save, keeping whatever was already recorded.
+    const allStale = await as('clinical_consultant', 'put', '/admissions/10/delivery').send({ delivered_at: '2026-10-30T05:00:00Z', attendant_ids: [99], attendant: 'Ana Reyes, Guest Midwife', newborns: [baby] });
+    expect(allStale.status).toBe(200);
+    expect(Admission.saveDelivery.mock.calls.pop()[1].attendant_ids).toEqual([]);
   });
 
   test('discharge: a death needs who, cause and time; impossible combinations are refused', async () => {

@@ -95,7 +95,15 @@ export function draftToPayload(draft) {
 export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave, onRefer }) {
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
   const [staff, setStaff] = useState([]);
-  useEffect(() => { admissionService.staff().then(setStaff).catch(() => setStaff([])); }, []);
+  useEffect(() => {
+    admissionService.staff().then((list) => {
+      setStaff(list || []);
+      // Drop ids that are not on the current staff list (deleted accounts, role
+      // changes, legacy rows) so they neither render nor block the next save.
+      const valid = new Set((list || []).map((s) => Number(s.id)));
+      setDraft((d) => ({ ...d, attendant_ids: (d.attendant_ids || []).filter((id) => valid.has(Number(id))) }));
+    }).catch(() => setStaff([]));
+  }, []);
   const types = (byGroup.delivery_type || []).filter((t) => !t.legacy || t.code === draft.delivery_type);
   const toggle = (key, value) => setDraft((d) => ({ ...d, [key]: d[key].includes(value) ? d[key].filter((v) => v !== value) : [...d[key], value] }));
   return (

@@ -575,9 +575,15 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
     }
     if (value.attendant_ids?.length) {
       const staff = (await User.listClinicalStaff()) || [];
-      const names = value.attendant_ids.map((id) => staff.find((s) => Number(s.id) === Number(id))?.name);
-      if (names.some((n) => !n)) return res.status(400).json({ message: 'Choose attendants from the list of midwives and doctors.' });
-      value.attendant = names.join(', ');
+      // Ids that no longer resolve to clinical staff (deleted accounts, role
+      // changes, legacy rows) are dropped instead of blocking the whole save.
+      const validIds = value.attendant_ids.filter((id) => staff.some((s) => Number(s.id) === Number(id)));
+      const names = validIds.map((id) => staff.find((s) => Number(s.id) === Number(id)).name);
+      // Names already recorded as free text — people outside the staff list —
+      // are kept so regenerating the list never loses an attendee.
+      const extra = String(value.attendant || '').split(',').map((n) => n.trim()).filter((n) => n && !names.includes(n));
+      value.attendant_ids = validIds;
+      value.attendant = [...names, ...extra].join(', ') || null;
     }
     const conflict = svc.deliveryRiskConflict({
       riskFlags: a.risk_flags, ackReason: a.risk_ack_reason, deliveryType: value.delivery_type

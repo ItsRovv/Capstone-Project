@@ -1,0 +1,261 @@
+=== SLIDE 1 ===
+Present by Group 
+Jean Lying-In Maternity Services Information System
+Charles Joseph A. Grefalda
+Rachel Mae J. Tisoy
+Rovin John Mantes
+Sherwin Jay I. Camacho
+=== SLIDE 2 ===
+I · INTRODUCTION
+×   ×   ×   ×
+×  ×  ×  ×
+Background of the Study
+JLMC in Tughan, Juban, Sorsogon offers prenatal and postnatal care, normal delivery, newborn screening, and newborn hearing tests.
+Records are kept on paper forms, folders, a logbook, and Google Sheets.
+Staff re-enter consultation details during admission, compute EDDs and statistics by hand, and risk errors from repeated manual counting.
+The clinic also monitors expected deliveries and patients who miss consultations through a Google Sheet.
+=== SLIDE 3 ===
+I · INTRODUCTION
+×   ×   ×   ×
+×  ×  ×  ×
+Purpose and Description
+Develop a web-based system for authorized JLMC personnel.
+Digitizes patient profiling, consultation, admission, discharge, and reports.
+Centralizes records with role-based access, encryption, and automated reports.
+Speeds up registration and record retrieval.
+=== SLIDE 4 ===
+I · INTRODUCTION
+×   ×   ×   ×
+Objectives
+To develop a Patient Profiling Module.
+To implement a Consultation Transactions Module.
+To develop an Admission and Discharge Module.
+To implement an Automated Report Generation Module.
+To deploy and evaluate the system.
+=== SLIDE 5 ===
+I · INTRODUCTION
+×   ×   ×   ×
+×  ×  ×  ×
+Scope and Delimitation
+Develop a web-based system for authorized JLMC personnel covering patient profiling, consultations and transactions, daily queue, admission and discharge, pregnancy tracking, and automated reports.
+Intended users are authorized personnel of JLMC in Tughan, Juban, Sorsogon, with role-based access (admin, doctor, midwife, nurse, staff).
+Reports can be filtered daily, weekly, monthly, trimester, or custom dates.
+Excludes laboratory services, remote monitoring, payment processing and billing, insurance claims, and integration with other facilities.
+=== SLIDE 6 ===
+I · INTRODUCTION
+×   ×   ×   ×
+×  ×  ×  ×
+Significance of the Study
+Jean Lying-In Maternity Clinic (JLMC): Less paperwork and organized digital records that support faster, more informed clinic decisions and reporting.
+Clinic personnel: Less repeated data entry and fewer recording errors, patient data carries across consultations, admissions, and transactions automatically.
+Patients: Faster check-in and more reliable records, since profiles, consultations, and follow-ups are tracked in one system instead of scattered paper.
+Researchers and future researchers: A working reference for similar health information systems, including real-world design decisions around roles, encryption, and clinical workflows.
+=== SLIDE 7 ===
+I · INTRODUCTION
+×   ×   ×   ×
+Definition of Terms
+Jean Lying-In Maternity Clinic (JLMC): The client clinic located in Tughan, Juban, Sorsogon; it benefits from organized records and faster report generation.
+Clinic Personnel: Authorized staff who use the system, administrators, doctors, midwives, and front-desk staff; they benefit from reduced repeated data entry and faster access to patient records.
+Patients: Maternity patients receiving care at JLMC; they benefit from faster registration and better continuity of care through centralized records.
+Researchers: The system developers and future developers who gain experience and a reference implementation for similar healthcare information systems.
+=== SLIDE 8 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+Foreign Literature
+Kirwa et al. (2025): EMRs in maternal care; training and user involvement help, data quality and cost are challenges.
+Woldemariam and Jimma (2023): EHR adoption in low-income countries depends on people, tools, and infrastructure.
+Ghalavand et al. (2024): accuracy, completeness, and timeliness are key data quality dimensions.
+=== SLIDE 9 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+Foreign Literature
+Geldof et al. (2023): digital maternal and child records need usability, devices, and reliable power and internet.
+WHO (2024): routine facility data supports health monitoring and reporting.
+=== SLIDE 10 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+Local Literature
+Villarino and Zheng (2026): software must fit workflow; training and phased rollout help EHR adoption.
+Chung et al. (2025): data quality, technical support, and cybersecurity remain challenges.
+Tinam-isan and Naga (2024): common features include patient profiling and record-keeping.
+DOH and PhilHealth (2022); Sylim et al. (2022): need for structured, consistent health data.
+=== SLIDE 11 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+Foreign Studies
+Rezsuwandi and Ummah (2025): midwife clinic records system; 88.2% UAT success.
+Susandi and Risalati (2022): web-based records for Yanti Midwife Clinic.
+Suryadi et al. (2025): pregnancy health recording at Posyandu.
+Akrom and Nisak (2025): AFIFA Clinic reports with less time and fewer errors.
+Chicaiza Ricaurte et al. (2025): obstetric clinic app; 98% satisfaction.
+=== SLIDE 12 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+Local Studies
+Batoon et al. (2022): Robles Maternity Clinic system with inventory and chatbot.
+Fernandez (2022): maternity records with SMS support.
+Dator et al. (2024): lying-in clinic records, appointments, billing in Laguna.
+Abad et al. (2024): maternal health system in Quezon City.
+Billones et al. (2023): prenatal system with SMS in Negros Occidental.
+=== SLIDE 13 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+Similarities and Differences
+Similarities
+Digital patient records and consultation documentation.
+Admission and inpatient monitoring (Akrom and Nisak, 2025).
+Report generation from stored records.
+Web-based platforms in maternity facilities.
+=== SLIDE 14 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+Similarities and Differences
+Differences
+Reviewed systems add SMS, billing, appointments, or inventory; JLMC does not.
+JLMC computes the EDD from the LMP and uses SOAP notes.
+Research Gap
+Few studies cover JLMC's workflow from profiling to discharge.
+=== SLIDE 15 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+What information goes into the system?
+Patient profile data: demographics, contact details, obstetric history, and emergency contacts
+Prenatal consultation data: Last Menstrual Period (LMP), baseline measurements, GTPAL (Gravida, Term, Preterm, Abortus, Living) index, and SOAP (Subjective, Objective, Assessment, Plan) notes
+Consultation transaction data: PhilHealth packages, doctor recommendations, and items used
+=== SLIDE 16 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+What information goes into the system?
+Admission and discharge information: queue entries, vitals, labor, delivery, newborn, and discharge details
+User account data: authorized clinic personnel and their roles
+Report requirements: daily, weekly, monthly, and trimester summaries
+=== SLIDE 17 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+How does the system process it?
+Authenticate users → Queue patients → Profile and consult (EDD computed from LMP) → Track admission and discharge → Record transactions → Generate reports and monitor follow-ups
+=== SLIDE 18 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+What does the system deliver?
+Searchable patient profiles
+Structured consultation, admission, and newborn records
+Queue, admission, and postpartum follow-up tracking
+Daily, weekly, monthly, trimester, and custom-date reports
+=== SLIDE 19 ===
+II · RELATED LITERATURE AND STUDIES
+×   ×   ×   ×
+×  ×  ×  ×
+Input
+Patient Profile Data
+Prenatal Consultation Data
+Consultation Transaction Data
+Admission and Discharge Information
+User Account Data
+Report Requirements
+Process
+JLMC Services
+Information System
+Output
+Centralized, searchable patient profiles
+Structured consultation records
+Consultation transaction histories
+Queue and admission status monitoring
+EDD and pregnancy tracking data
+Daily, weekly, monthly, and trimester clinic reports
+Feedback
+Conceptual Framework
+=== SLIDE 20 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+Respondents of the Study
+Clinic Owner and Manager
+Give operational requirements and review the system.
+3 Midwife, 3 Clinical Assistants (RMs), and 2 MOA Doctors and 1 Administrator
+Daily users who describe workflows and test the system.
+=== SLIDE 21 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+×  ×  ×  ×
+Research Instrument Used
+Interview with the JLMC owner and personnel.
+Topics: patient profiling, consultation, admission and discharge, and reports.
+Findings guide the required features and system outputs.
+=== SLIDE 22 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+×  ×  ×  ×
+Programming Languages and Software
+Application development: JavaScript, React 18, Vite, Tailwind CSS, React Router: frontend interface, styling, and navigation.
+Server and API: Node.js and Express: REST API handling requests, authentication, and application logic.
+Database: Supabase PostgreSQL via node-postgres: managed cloud storage with automatic local PostgreSQL failover.
+Tools and testing: Jest for automated testing; Git, GitHub, and Visual Studio Code for version control and editing.
+=== SLIDE 23 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+Security and Deployment
+Security: JWT, bcrypt password hashing, Helmet, Morgan, role-based access, field-level encryption, and row-level security.
+Deployment: GitHub, Vercel (frontend), DigitalOcean (backend).
+Automation: GitHub Actions, Docker Compose, node-cron.
+Optional email reports via Nodemailer (SMTP).
+=== SLIDE 24 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+×  ×  ×  ×
+Project Development Methodology
+Use an iterative Agile approach with rapid prototyping and continuous user feedback.
+Follow requirements planning, interface design, module construction, testing, and deployment.
+Repeat prototype review, user feedback, refinement, and retesting each iteration.
+=== SLIDE 25 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+×  ×  ×  ×
+Requirements Planning Phase
+Interview the owner and staff and observe daily clinic operations.
+Review paper forms, the logbook, and Google Sheets.
+Identify required modules, reports, and access control.
+=== SLIDE 26 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+User Design Phase
+Design interfaces for profiling, consultation, admission, discharge, and reports.
+Prototype the screens and review them with the owner and staff.
+Revise the designs based on feedback.
+=== SLIDE 27 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+×  ×  ×  ×
+Construction Phase
+Build and integrate the system modules.
+Implement queue management, consultations, admission/discharge, transactions, and reporting modules.
+Check that reports reflect the recorded data.
+Correct errors, retest, and return design changes for user review.
+=== SLIDE 28 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+×  ×  ×  ×
+Cutover Phase
+Prepare the system for deployment at JLMC.
+Orient the owner and staff on all modules.
+Monitor initial use and collect feedback.
+Address issues found during use.
+=== SLIDE 29 ===
+III · TECHNICAL BACKGROUND
+×   ×   ×   ×
+Client Test Implementation
+JLMC owner and staff perform tasks for their roles.
+Researchers observe and record errors or difficulties.
+Participants give feedback on functionality, usability, reliability, and performance.
+Technical quality is evaluated using ISO/IEC 25010; issues found are corrected and retested.
+=== SLIDE 30 ===
+×   ×   ×   ×
+×   ×   ×   ×
+Thank You!

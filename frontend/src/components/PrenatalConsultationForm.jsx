@@ -52,6 +52,7 @@ const blankHistoryRow = {
   delivery_date: '',
   delivery_type: '',
   birth_outcome: '',
+  term_status: '',
   children_count: '',
   pregnancy_hypertension: '',
   preeclampsia: '',
@@ -62,6 +63,7 @@ const HISTORY_FIELDS = [
   { key: 'delivery_date', label: 'Date of delivery', type: 'date' },
   { key: 'delivery_type', label: 'Type of Delivery', options: [['N', 'Normal (N)'], ['CS', 'Caesarean (CS)']] },
   { key: 'birth_outcome', label: 'Birth Outcome', options: [['A', 'Alive (A)'], ['M', 'Miscarriage (M)'], ['S', 'Stillbirth (S)']] },
+  { key: 'term_status', label: 'Gestation', options: [['T', 'Term ≥37wk (T)'], ['P', 'Preterm <37wk (P)']] },
   { key: 'children_count', label: 'No. of children delivered', options: [['S', 'Single (S)'], ['T', 'Twins (T)'], ['M', 'Multiple']] },
   { key: 'pregnancy_hypertension', label: 'Pregnancy Induced Hypertension', options: [['Y', 'Y'], ['N', 'N']] },
   { key: 'preeclampsia', label: 'Preeclampsia / Eclampsia', options: [['PE', 'PE'], ['E', 'E'], ['N', 'N']] },
@@ -199,6 +201,19 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
     ]).then(([pregnancies, consultations]) => {
       if (cancelled) return;
       setPregnancy(pregnancies?.[0] || null);
+      // Carry forward pregnancy history recorded on earlier completed
+      // pregnancies — a returning mother's past pregnancies show up
+      // automatically instead of being re-typed.
+      const pastHistory = [...(pregnancies || [])].reverse()
+        .filter((p) => ['delivered', 'discharged', 'completed'].includes(String(p.status || '').toLowerCase()))
+        .flatMap((p) => {
+          let h = p.pregnancy_history;
+          if (typeof h === 'string') { try { h = JSON.parse(h); } catch { h = []; } }
+          return Array.isArray(h) ? h : [];
+        });
+      if (pastHistory.length) {
+        setHistoryRows((rows) => (rows.length ? rows : pastHistory.slice(0, 6).map((r) => ({ ...blankHistoryRow, ...r }))));
+      }
       // Latest earlier prenatal visit — its readings prefill this visit's vitals
       // (standard prenatal-chart carryforward) and show as a reference strip.
       const prior = (consultations || [])
@@ -234,6 +249,23 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
   useEffect(() => {
     setBaseline((b) => ({ ...b, edd: addDays(b.lmp, 280) }));
   }, [baseline.lmp]);
+
+  // GTPAL computed live from the pregnancy-history rows plus this pregnancy's
+  // number — the clinic's OB-index notation (G gravidity, T term, P preterm,
+  // A abortions, L living children).
+  const gtpal = useMemo(() => {
+    const g = Number(baseline.pregnancy_number) || historyRows.length + 1;
+    let t = 0, p = 0, a = 0, l = 0;
+    for (const r of historyRows) {
+      if (r.birth_outcome === 'M') { a += 1; continue; }
+      if (r.term_status === 'T') t += 1;
+      else if (r.term_status === 'P') p += 1;
+      if (r.birth_outcome === 'A') {
+        l += r.children_count === 'T' ? 2 : r.children_count === 'M' ? 3 : r.children_count ? 1 : 0;
+      }
+    }
+    return { g, t, p, a, l, para: t + p };
+  }, [historyRows, baseline.pregnancy_number]);
 
   // AOG by LMP for the visit = ongoing pregnancy LMP or the baseline being filled in.
   useEffect(() => {
@@ -279,7 +311,16 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
             lmp: baseline.lmp || null,
             edd: baseline.edd || null,
             aog: visit.aog_lmp || null,
-            ob_index: baseline.ob_index || null,
+            ob_index: baseline.ob_index || `G${gtpal.g}T${gtpal.t}P${gtpal.p}A${gtpal.a}L${gtpal.l}`,
+            gp: `G${gtpal.g}P${gtpal.para}`,
+            weeks: (() => {
+              const lmpD = baseline.lmp ? new Date(baseline.lmp) : null;
+              const vd = visit.visit_date ? new Date(visit.visit_date) : new Date();
+              return lmpD && !Number.isNaN(lmpD) && !Number.isNaN(vd)
+                ? Math.max(0, Math.floor((vd - lmpD) / (7 * 86400000)))
+                : null;
+            })(),
+            trimester: visit.trimester || null,
             blood_type: baseline.blood_type || null,
             baseline_weight_kg: visit.weight_kg || null,
             baseline_height_cm: baseline.height_cm || null,
@@ -433,6 +474,15 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
                   </div>
                 ))}
               </div>
+            )}
+            {historyRows.length > 0 && (
+              <p className="text-xs text-primary-700 bg-primary-50 border border-primary-200 rounded-lg px-3 py-2 mt-3">
+                <span className="font-semibold">OB index (computed):</span>{' '}
+                G{gtpal.g}T{gtpal.t}P{gtpal.p}A{gtpal.a}L{gtpal.l}
+                {' '}<span className="text-primary-500">
+                  — G{gtpal.g} gravidity · T{gtpal.t} term · P{gtpal.p} preterm · A{gtpal.a} abortions · L{gtpal.l} living
+                </span>
+              </p>
             )}
           </div>
         </div>

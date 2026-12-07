@@ -580,8 +580,10 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
       const validIds = value.attendant_ids.filter((id) => staff.some((s) => Number(s.id) === Number(id)));
       const names = validIds.map((id) => staff.find((s) => Number(s.id) === Number(id)).name);
       // Names already recorded as free text — people outside the staff list —
-      // are kept so regenerating the list never loses an attendee.
-      const extra = String(value.attendant || '').split(',').map((n) => n.trim()).filter((n) => n && !names.includes(n));
+      // are kept so regenerating the list never loses an attendee. Tokens that
+      // are actually leftover ciphertext blobs are dropped, not kept as names.
+      const looksEncrypted = (n) => /^[A-Za-z0-9+/]{32,}={0,2}$/.test(n);
+      const extra = String(value.attendant || '').split(',').map((n) => n.trim()).filter((n) => n && !names.includes(n) && !looksEncrypted(n));
       value.attendant_ids = validIds;
       value.attendant = [...names, ...extra].join(', ') || null;
     }

@@ -252,6 +252,9 @@ export function AdmissionDetail() {
   const minute = (v) => (v ? new Date(v).toISOString().slice(0, 16) : v);
   const canonDelivery = (payload) => JSON.stringify({
     ...payload,
+    // Attendant names are regenerated server-side from attendant_ids — the
+    // stored text is never edited directly, so it must not count as a change.
+    attendant: null,
     // Checkbox fields are sets — click order must not count as an edit.
     attendant_ids: [...(payload.attendant_ids || [])].map(Number).sort((a, b) => a - b),
     problems: [...(payload.problems || [])].sort(),

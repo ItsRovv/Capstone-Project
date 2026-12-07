@@ -86,11 +86,14 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
     }
   }
 
-  async function onPick(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const [dragKind, setDragKind] = useState(null); // slot kind currently being dragged over
+
+  async function uploadFile(file, kind) {
     if (!file) return;
-    const kind = pendingKind.current;
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type)) {
+      toast.error('Only PNG, JPG, WebP or GIF photos can be attached');
+      return;
+    }
     setUploading(kind);
     try {
       const dataUrl = await readAsDataUrl(file);
@@ -102,6 +105,22 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
     } finally {
       setUploading(null);
     }
+  }
+
+  function onPick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    uploadFile(file, pendingKind.current);
+  }
+
+  function onDrop(kind) {
+    return (e) => {
+      e.preventDefault();
+      setDragKind(null);
+      if (!canEdit || uploading) return;
+      const file = e.dataTransfer?.files?.[0];
+      if (file) uploadFile(file, kind);
+    };
   }
 
   async function onRemove(img) {
@@ -184,11 +203,23 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
           { kind: 'draft', title: 'Claim form photo', hint: 'Printed claim form / CF2 — attach before filing', items: drafts },
           { kind: 'proof', title: 'Proof of submission', hint: 'Screenshot or photo of the filed claim', items: proofs }
         ].map((slot) => (
-          <div key={slot.kind} className="rounded-lg border border-dashed border-ink-200 p-3">
+          <div
+            key={slot.kind}
+            onDragOver={canEdit ? (e) => { e.preventDefault(); setDragKind(slot.kind); } : undefined}
+            onDragLeave={canEdit ? () => setDragKind((k) => (k === slot.kind ? null : k)) : undefined}
+            onDrop={canEdit ? onDrop(slot.kind) : undefined}
+            className={`rounded-lg border p-3 transition-colors ${
+              dragKind === slot.kind
+                ? 'border-primary-400 bg-primary-50/60'
+                : 'border-dashed border-ink-200'
+            }`}
+          >
             <div className="flex items-center justify-between mb-2">
               <div>
                 <p className="text-xs font-semibold text-ink-800">{slot.title}</p>
-                <p className="text-[10px] text-ink-400">{slot.hint}</p>
+                <p className="text-[10px] text-ink-400">
+                  {dragKind === slot.kind ? 'Drop to upload' : slot.hint}
+                </p>
               </div>
               {canEdit && (
                 <Button variant="secondary" onClick={() => pick(slot.kind)} loading={uploading === slot.kind} disabled={!!uploading}>
@@ -197,7 +228,9 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
               )}
             </div>
             {slot.items.length === 0 ? (
-              <p className="text-[11px] text-ink-400 italic">No photo yet</p>
+              <p className="text-[11px] text-ink-400 italic">
+                {canEdit ? 'No photo yet — drop an image here or use Upload' : 'No photo yet'}
+              </p>
             ) : (
               <div className="flex flex-wrap gap-2">
                 {slot.items.map((img) => (

@@ -204,9 +204,12 @@ class Admission {
   // Every line, voided ones included (they stay visible in history).
   static async listItems(admissionId) {
     const [rows] = await db.execute(
-      `SELECT i.*, u.name AS given_by_name, v.name AS voided_by_name FROM admission_items i
+      `SELECT i.*, u.name AS given_by_name, v.name AS voided_by_name,
+              mg.dose AS med_dose, mg.route AS med_route, mg.given_at AS med_given_at
+       FROM admission_items i
        LEFT JOIN users u ON u.id = i.given_by
        LEFT JOIN users v ON v.id = i.voided_by
+       LEFT JOIN medications_given mg ON mg.item_id = i.id
        WHERE i.admission_id = ? ORDER BY i.given_at, i.id`,
       [admissionId]
     );
@@ -736,6 +739,16 @@ class Admission {
   // Points a medication record at the billable line created for it.
   static async linkMedicationItem(medicationId, itemId) {
     await db.execute('UPDATE medications_given SET item_id = ? WHERE id = ?', [itemId, medicationId]);
+  }
+
+  // A voided line takes its linked medication record with it — the dose was never given.
+  static async removeLinkedMedications(itemId) {
+    await db.execute('DELETE FROM medications_given WHERE item_id = ?', [itemId]);
+  }
+
+  // A corrected line gets a new id; move the medication link onto it.
+  static async moveMedicationItem(fromItemId, toItemId) {
+    await db.execute('UPDATE medications_given SET item_id = ? WHERE item_id = ?', [toItemId, fromItemId]);
   }
 
   // ── Bed moves ────────────────────────────────────────────────────────────

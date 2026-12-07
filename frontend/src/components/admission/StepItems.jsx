@@ -12,6 +12,8 @@ import { apiError } from '../../services/api';
 import { formatDateTime, nightsText, peso } from '../../lib/admission';
 
 const CATEGORY_LABELS = { medicine: 'Medicines', antibiotic: 'Antibiotics', supply: 'Supplies', service: 'Services and fees', other: 'Other' };
+const MED_CATEGORIES = new Set(['medicine', 'antibiotic']);
+const MED_ROUTES = ['oral', 'IV', 'IM', 'SC', 'topical', 'other'];
 const UNITS = ['pc', 'pair', 'ampule', 'vial', 'bottle', 'pack', 'box', 'set'];
 
 const usedForLabel = (code) => (code === 'mother' || !code ? 'Mother' : `Baby ${String(code).replace('baby_', '')}`);
@@ -112,7 +114,7 @@ export function StepItems({
   });
 
   const stagedHas = (o) => staged.some((s) => s.option.id === o.id);
-  const toggleStage = (o) => setStaged((list) => (stagedHas(o) ? list.filter((s) => s.option.id !== o.id) : [...list, { option: o, quantity: '1', used_for: 'mother' }]));
+  const toggleStage = (o) => setStaged((list) => (stagedHas(o) ? list.filter((s) => s.option.id !== o.id) : [...list, { option: o, quantity: '1', used_for: 'mother', dose: '', route: '' }]));
   const patchStage = (id, patch) => setStaged((list) => list.map((s) => (s.option.id === id ? { ...s, ...patch } : s)));
 
   // Sends one line, resolving the two confirmations the server can ask for (big quantity, allergy).
@@ -143,7 +145,11 @@ export function StepItems({
     setBusy(true);
     const remaining = [];
     for (const s of staged) {
-      const ok = await postLine({ option_id: s.option.id, quantity: Number(s.quantity) || 0, used_for: s.used_for });
+      const med = MED_CATEGORIES.has(s.option.category);
+      const ok = await postLine({
+        option_id: s.option.id, quantity: Number(s.quantity) || 0, used_for: s.used_for,
+        ...(med ? { dose: s.dose || undefined, route: s.route || undefined } : {})
+      });
       if (!ok) remaining.push(s);
     }
     setStaged(remaining);
@@ -250,7 +256,7 @@ export function StepItems({
         <Card>
           <div className="mb-4">
             <h3 className="text-base sm:text-lg font-semibold text-ink-900">What was used?</h3>
-            <p className="text-sm text-ink-500">Tap items to select them, set how many, then add them to this stay.</p>
+            <p className="text-sm text-ink-500">Tap items to select them, set how many, then add them to this stay. Medicines and antibiotics also ask for the dose and route — that is the medication record.</p>
           </div>
 
           {catalog.length === 0 ? (
@@ -337,6 +343,26 @@ export function StepItems({
                       {partyOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                     </select>
                   )}
+                  {MED_CATEGORIES.has(s.option.category) && (
+                    <>
+                      <input
+                        aria-label={`Dose of ${s.option.label}`}
+                        placeholder="Dose (e.g. 10 units)"
+                        className="h-10 w-32 rounded-lg border border-ink-200 bg-white px-2 text-sm"
+                        value={s.dose || ''}
+                        onChange={(e) => patchStage(s.option.id, { dose: e.target.value })}
+                      />
+                      <select
+                        aria-label={`Route of ${s.option.label}`}
+                        className="h-10 rounded-lg border border-ink-200 bg-white px-2 text-sm"
+                        value={s.route || ''}
+                        onChange={(e) => patchStage(s.option.id, { route: e.target.value })}
+                      >
+                        <option value="">Route</option>
+                        {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    </>
+                  )}
                   <button type="button" onClick={() => toggleStage(s.option)} aria-label={`Unselect ${s.option.label}`} className="p-2 text-ink-400 hover:text-red-600">
                     <Icon.Close width={16} height={16} />
                   </button>
@@ -375,7 +401,7 @@ export function StepItems({
 
       <Card padding="p-0" className="overflow-hidden">
         <div className="px-4 sm:px-6 py-4 border-b border-ink-100">
-          <h3 className="text-base sm:text-lg font-semibold text-ink-900">Items used in this stay</h3>
+          <h3 className="text-base sm:text-lg font-semibold text-ink-900">Items and medications used</h3>
         </div>
         {bed?.number && (
           <div className="px-4 sm:px-6 py-3 border-b border-ink-100 flex items-center gap-3 bg-primary-50/40">
@@ -404,6 +430,7 @@ export function StepItems({
                     </p>
                     <p className="text-xs text-ink-500">
                       {usedForLabel(it.used_for)} · {formatDateTime(it.given_at)}{it.given_by_name ? ` · ${it.given_by_name}` : ''}
+                      {(it.med_dose || it.med_route) && <span className="text-primary-700"> · given{it.med_dose ? ` ${it.med_dose}` : ''}{it.med_route ? ` ${it.med_route}` : ''}</span>}
                       {!isVoid && it.charged === false && <span> · Not charged</span>}
                       {!isVoid && it.price_missing && <span className="text-amber-700"> · no price set</span>}
                     </p>

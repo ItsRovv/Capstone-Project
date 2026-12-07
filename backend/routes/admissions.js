@@ -95,11 +95,13 @@ async function buildItemLine(value, admission) {
   let priceMissing = false;
   let allergyTags = null;
   let unlisted = false;
+  let category = null;
   if (value.option_id) {
     const option = await ClinicOption.findById(value.option_id);
     if (!option || option.option_group !== 'item' || !option.active) {
       return { fail: { status: 400, body: { message: 'That item is not available. Please choose from the list.' } } };
     }
+    category = option.category || null;
     label = option.label;
     unit = unit || option.unit || null;
     charged = option.charged !== false;
@@ -125,7 +127,8 @@ async function buildItemLine(value, admission) {
     line: {
       option_id: value.option_id || null, label, unit_price: unitPrice ?? 0, quantity: Number(value.quantity), given_at: value.given_at,
       unit, charged, price_missing: priceMissing, used_for: value.used_for || 'mother', unlisted, note
-    }
+    },
+    category
   };
 }
 
@@ -788,8 +791,18 @@ router.post('/:id/items', requireAdmissionOps, loadAdmission({ allowLockedFor: [
     const built = await buildItemLine(value, req.admission);
     if (built.fail) return res.status(built.fail.status).json(built.fail.body);
     const id = await Admission.addItem(req.params.id, built.line, req.user.id);
-    await audit(req, 'CREATE', id, undefined, { admission_id: Number(req.params.id), label: built.line.label, quantity: built.line.quantity }, 'admission_items');
-    res.status(201).json({ id, message: 'Item added' });
+    // A medicine or antibiotic used in the stay is also a medication given: one entry,
+    // recorded as given by whoever logged it, linked so the two records never disagree.
+    const isMedication = built.category === 'medicine' || built.category === 'antibiotic' || Boolean(value.dose || value.route);
+    let medId = null;
+    if (isMedication) {
+      medId = await Admission.addMedication(req.params.id, {
+        drug: built.line.label, dose: value.dose, route: value.route, given_at: built.line.given_at
+      }, req.user.id);
+      await Admission.linkMedicationItem(medId, id);
+    }
+    await audit(req, 'CREATE', id, undefined, { admission_id: Number(req.params.id), label: built.line.label, quantity: built.line.quantity, medication: Boolean(medId) }, 'admission_items');
+    res.status(201).json({ id, medication: Boolean(medId), message: medId ? 'Item added — medication recorded' : 'Item added' });
   } catch (err) { routeError(res, err); }
 });
 
@@ -829,6 +842,7 @@ router.put('/:id/items/:itemId', requireAdmissionOps, loadAdmission({ allowLocke
     if (!check.ok) return res.status(check.code === 'LARGE_QUANTITY' ? 409 : 400).json({ code: check.code, message: check.message });
     const newId = await Admission.replaceItem(req.params.id, req.params.itemId, value.quantity, value.reason, req.user.id);
     if (!newId) return res.status(404).json({ message: 'Item not found or already voided' });
+    await Admission.moveMedicationItem(Number(req.params.itemId), newId);
     await audit(req, 'UPDATE', Number(req.params.itemId), undefined, { admission_id: Number(req.params.id), quantity: value.quantity, reason: value.reason }, 'admission_items');
     res.json({ id: newId, message: 'Quantity corrected. The old line stays in the history as voided.' });
   } catch (err) { routeError(res, err); }
@@ -844,6 +858,7 @@ router.post('/:id/items/:itemId/void', requireAdmissionOps, loadAdmission({ allo
     if (error) return bad(res, error);
     const ok = await Admission.voidItem(req.params.id, req.params.itemId, value.reason, req.user.id);
     if (!ok) return res.status(404).json({ message: 'Item not found or already voided' });
+    await Admission.removeLinkedMedications(Number(req.params.itemId));
     await audit(req, 'DELETE', Number(req.params.itemId), { admission_id: Number(req.params.id) }, { voided: true, reason: value.reason }, 'admission_items');
     res.json({ message: 'Item voided. It stays in the history.' });
   } catch (err) { routeError(res, err); }

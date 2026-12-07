@@ -263,7 +263,9 @@ const admissionItemSchema = Joi.object({
   quantity: Joi.number().integer().greater(0).max(1000).default(1),
   given_at: Joi.date(),
   unit: Joi.string().valid(...ITEM_UNITS),
-  used_for: Joi.string().pattern(/^(mother|baby_[1-6])$/).default('mother'),
+  used_for: Joi.string().pattern(/^(mother|baby_(10|[1-9]))$/).default('mother'),
+  dose: Joi.string().trim().max(80).allow('', null),
+  route: Joi.string().trim().max(40).allow('', null),
   confirm_large: Joi.boolean(),
   allergy_reason: Joi.string().trim().min(3).max(500)
 }).or('option_id', 'label').unknown(false);

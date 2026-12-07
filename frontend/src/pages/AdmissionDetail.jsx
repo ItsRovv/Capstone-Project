@@ -22,7 +22,6 @@ import { PatientRecordCard } from '../components/admission/PatientRecordCard';
 import { PatientForm } from '../components/PatientForm';
 import { PrintSummary } from '../components/admission/PrintSummary';
 import { HistoryCard } from '../components/admission/HistoryCard';
-import { MedicationsCard } from '../components/admission/MedicationsCard';
 import { ChartingHistoryCard } from '../components/admission/ChartingHistory';
 import { RiskHeader } from '../components/admission/RiskHeader';
 import { RiskAlert } from '../components/admission/RiskAlert';
@@ -396,7 +395,6 @@ export function AdmissionDetail() {
                     <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
                     <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} />
                   </section>
-                  <MedicationsCard admission={admission} canEdit={canEdit} byGroup={byGroup} onChanged={() => load()} />
                   <section>
                     <h3 className="text-sm font-semibold text-ink-700 mb-2">Notes</h3>
                     <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog />
@@ -406,7 +404,7 @@ export function AdmissionDetail() {
                 <Card><p className="text-sm text-ink-600">The chart — labor notes, vital signs, medications and the partograph — is a clinical record. Consultants and the owner midwife record it.</p></Card>
               )}
               <section>
-                <h3 className="text-sm font-semibold text-ink-700 mb-2">Items used</h3>
+                <h3 className="text-sm font-semibold text-ink-700 mb-2">Items &amp; medications used</h3>
                 <StepItems
                   admission={admission} items={items} itemsTotal={detail.itemsTotal} totalStatus={detail.totalStatus} babyCount={delivery?.newborns?.length || 0} bed={detail.bed} grandTotal={detail.grandTotal} packages={detail.packages} philhealthTotal={detail.philhealthTotal} byGroup={byGroup}
                   canEdit={canEditItems} onChanged={() => load()}

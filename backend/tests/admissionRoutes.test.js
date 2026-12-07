@@ -666,6 +666,31 @@ describe('Item usage tracking', () => {
     expect(Admission.addItem).toHaveBeenCalledWith('10', expect.objectContaining({ label: 'Baby diaper (newborn size)', quantity: 3, unit: 'pc', charged: false, used_for: 'baby_1', price_missing: false }), 5);
   });
 
+  test('a medicine or antibiotic used in the stay is also recorded as given, linked to the line', async () => {
+    openStay();
+    Patient.findById.mockResolvedValue({ id: 1, allergies: '' });
+    ClinicOption.findById.mockResolvedValue({ id: 5, option_group: 'item', category: 'antibiotic', active: true, label: 'Ampicillin 500mg', price: 25, unit: 'vial', charged: true });
+    Admission.addItem.mockResolvedValue(30);
+    Admission.addMedication.mockResolvedValue(31);
+    const res = await as('clinical_consultant', 'post', '/admissions/10/items')
+      .send({ option_id: 5, quantity: 2, dose: '500 mg', route: 'IV' });
+    expect(res.status).toBe(201);
+    expect(res.body.medication).toBe(true);
+    expect(Admission.addMedication).toHaveBeenCalledWith('10', expect.objectContaining({ drug: 'Ampicillin 500mg', dose: '500 mg', route: 'IV' }), 5);
+    expect(Admission.linkMedicationItem).toHaveBeenCalledWith(31, 30);
+  });
+
+  test('a supply stays billing-only — no medication record is written', async () => {
+    openStay();
+    Patient.findById.mockResolvedValue({ id: 1, allergies: '' });
+    ClinicOption.findById.mockResolvedValue({ id: 6, option_group: 'item', category: 'supply', active: true, label: 'IV cannula', price: 40, unit: 'pc', charged: true });
+    Admission.addItem.mockResolvedValue(32);
+    const res = await as('admission_staff', 'post', '/admissions/10/items').send({ option_id: 6, quantity: 1 });
+    expect(res.status).toBe(201);
+    expect(res.body.medication).toBe(false);
+    expect(Admission.addMedication).not.toHaveBeenCalled();
+  });
+
   test('zero, negative, fractional and text quantities are rejected; a large one asks for confirmation', async () => {
     openStay();
     Patient.findById.mockResolvedValue({ id: 1 });

@@ -42,10 +42,16 @@ router.get('/', async (req, res) => {
 router.get('/consult-packages', async (req, res) => {
   try {
     const [rows] = await db.execute(
-      `SELECT c.id, c.visit_date, c.consultation_type, c.philhealth_package, c.philhealth_total,
+      `SELECT c.id, c.visit_date, c.consultation_type, c.philhealth_package,
+              t.philhealth_total,
               p.first_name, p.last_name, p.id AS patient_id
        FROM consultations c
        JOIN patients p ON p.id = c.patient_id
+       LEFT JOIN LATERAL (
+         SELECT SUM(philhealth_total) AS philhealth_total
+         FROM consultation_transactions ct
+         WHERE ct.consultation_id = c.id
+       ) t ON TRUE
        WHERE c.philhealth_package IS NOT NULL
        ORDER BY c.visit_date DESC
        LIMIT 200`

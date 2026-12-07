@@ -246,11 +246,22 @@ export function AdmissionDetail() {
   const savedForm = JSON.stringify(formToPayload(admissionToForm(admission)));
   // The default birth time moves every minute, so it is left out until a delivery is saved.
   const stripTime = (payload) => (delivery ? payload : { ...payload, delivered_at: null });
-  const savedDraft = JSON.stringify(stripTime(draftToPayload(deliveryToDraft(delivery))));
+  // The form only keeps minute precision while the server stores seconds, so
+  // timestamps are compared at minute precision — otherwise the draft looks
+  // dirty forever and every step switch asks to discard "changes".
+  const minute = (v) => (v ? new Date(v).toISOString().slice(0, 16) : v);
+  const canonDelivery = (payload) => JSON.stringify({
+    ...payload,
+    delivered_at: minute(payload.delivered_at),
+    placenta_at: minute(payload.placenta_at),
+    oxytocin_at: minute(payload.oxytocin_at),
+    newborns: payload.newborns.map((b) => ({ ...b, born_at: minute(b.born_at) }))
+  });
+  const savedDraft = canonDelivery(stripTime(draftToPayload(deliveryToDraft(delivery))));
   // Admit paperwork auto-saves on step change; the delivery/baby draft still
   // asks before leaving because saving it early would create a real record.
   const admitDirty = canAdmitEdit && JSON.stringify(formToPayload(form)) !== savedForm;
-  const deliveryDirty = canEdit && JSON.stringify(stripTime(draftToPayload(draft))) !== savedDraft;
+  const deliveryDirty = canEdit && canonDelivery(stripTime(draftToPayload(draft))) !== savedDraft;
   const dirty = admitDirty || deliveryDirty;
   dirtyRef.current = dirty;
   const goToStep = async (key) => {

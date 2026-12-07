@@ -89,8 +89,20 @@ const blankVisit = {
   remarks: '',
   next_visit: '',
   delivery_location: '',
-  provider_name: ''
+  provider_name: '',
+  // Internal examination (bimanual/speculum findings at this visit)
+  ie_done: '',
+  ie_dilation: '',
+  ie_effacement: '',
+  ie_station: '',
+  ie_presentation: '',
+  ie_membranes: '',
+  ie_bleeding: '',
+  ie_remarks: ''
 };
+
+// Postgres TIME comes back as "HH:MM:SS"; <input type="time"> wants "HH:MM".
+const toTimeInput = (v) => (v ? String(v).slice(0, 5) : '');
 
 export function PrenatalConsultationForm({ patientId, initial, submitting, onCancel, onSubmit, pregnancyContext, trimester: queueTrimester }) {
   const toast = useToast();
@@ -113,6 +125,10 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
       if (!data) return base;
       return { ...base, ...Object.fromEntries(Object.keys(blankVisit).map((k) => [k, data[k] ?? base[k]])) };
     })()
+  );
+  const [times, setTimes, timesDraft] = useDraftState(
+    draftBase && `${draftBase}:times`,
+    { consult_start: toTimeInput(initial?.consult_start), consult_end: toTimeInput(initial?.consult_end) }
   );
 
   const ongoing = useMemo(() => {
@@ -282,6 +298,8 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         subjective: visit.remarks || null,
         prescription: visit.rx_supplements || null,
         delivery_location: visit.delivery_location || null,
+        consult_start: times.consult_start || null,
+        consult_end: times.consult_end || null,
         prenatal_data: {
           ...visit,
           baseline_created: baselineCreated
@@ -293,6 +311,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         baselineDraft.clear();
         historyDraft.clear();
         visitDraft.clear();
+        timesDraft.clear();
       } catch {
         // Parent already surfaced the error; keep the draft for retry.
       }
@@ -442,6 +461,16 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           </Select>
           <Input label="AOG by UTZ" value={visit.aog_utz} onChange={updateVisit('aog_utz')} placeholder="e.g. 20 weeks" />
         </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            type="time" label="Consultation start" value={times.consult_start}
+            onChange={(e) => setTimes((t) => ({ ...t, consult_start: e.target.value }))}
+          />
+          <Input
+            type="time" label="Consultation end" value={times.consult_end}
+            onChange={(e) => setTimes((t) => ({ ...t, consult_end: e.target.value }))}
+          />
+        </div>
 
         {trackingTarget && (
           <p className="text-xs text-ink-500">
@@ -470,6 +499,56 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
             ))}
           </Select>
         </div>
+      </div>
+
+      {/* Internal examination */}
+      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Internal examination</p>
+        <Select label="Exam done this visit" value={visit.ie_done} onChange={updateVisit('ie_done')}>
+          <option value="">Not assessed</option>
+          <option value="Y">Yes</option>
+          <option value="N">No</option>
+        </Select>
+        {visit.ie_done === 'Y' && (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <Input type="number" label="Cervical dilation (cm)" value={visit.ie_dilation} onChange={updateVisit('ie_dilation')} min="0" max="10" step="0.5" />
+              <Input type="number" label="Effacement (%)" value={visit.ie_effacement} onChange={updateVisit('ie_effacement')} min="0" max="100" />
+              <Select label="Station" value={visit.ie_station} onChange={updateVisit('ie_station')}>
+                <option value="">—</option>
+                <option value="-3">−3 (floating)</option>
+                <option value="-2">−2</option>
+                <option value="-1">−1</option>
+                <option value="0">0 (at spines)</option>
+                <option value="+1">+1</option>
+                <option value="+2">+2</option>
+                <option value="+3">+3 (crowning)</option>
+              </Select>
+              <Select label="Presentation" value={visit.ie_presentation} onChange={updateVisit('ie_presentation')}>
+                <option value="">—</option>
+                <option value="cephalic">Cephalic (head down)</option>
+                <option value="breech">Breech</option>
+                <option value="transverse">Transverse</option>
+                <option value="other">Other / not engaged</option>
+              </Select>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Select label="Membranes" value={visit.ie_membranes} onChange={updateVisit('ie_membranes')}>
+                <option value="">—</option>
+                <option value="intact">Intact</option>
+                <option value="ruptured">Ruptured</option>
+              </Select>
+              <Select label="Vaginal bleeding" value={visit.ie_bleeding} onChange={updateVisit('ie_bleeding')}>
+                <option value="">—</option>
+                <option value="none">None</option>
+                <option value="light">Light</option>
+                <option value="moderate">Moderate</option>
+                <option value="heavy">Heavy</option>
+              </Select>
+              <Input label="Other findings" value={visit.ie_remarks} onChange={updateVisit('ie_remarks')} placeholder="e.g. speculum: clear discharge, no lesions" />
+            </div>
+          </>
+        )}
       </div>
 
       {/* Laboratory tests */}

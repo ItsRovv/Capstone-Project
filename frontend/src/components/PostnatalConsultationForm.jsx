@@ -47,6 +47,9 @@ function blankServices() {
   return s;
 }
 
+// Postgres TIME comes back as "HH:MM:SS"; <input type="time"> wants "HH:MM".
+const toTimeInput = (v) => (v ? String(v).slice(0, 5) : '');
+
 function formatDate(d) {
   if (!d) return '—';
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -79,6 +82,10 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
     })()
   );
   const [manualDod, setManualDod, dodDraft] = useDraftState(draftBase && `${draftBase}:manualDod`, '');
+  const [times, setTimes, timesDraft] = useDraftState(
+    draftBase && `${draftBase}:times`,
+    { consult_start: toTimeInput(initial?.consult_start), consult_end: toTimeInput(initial?.consult_end) }
+  );
 
   // Editing keeps the saved visit number; a visit being edited is not "previous".
   const visitNo = initial?.postnatal_data?.visit_no ?? previousVisits.length + 1;
@@ -194,6 +201,8 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
       chief_complaint: 'Postnatal check-up',
       subjective: visit.general_survey || visit.ob_history || null,
       prescription: givenSupplements || null,
+      consult_start: times.consult_start || null,
+      consult_end: times.consult_end || null,
       postnatal_data: {
         visit_no: visitNo,
         visit_date: visit.visit_date,
@@ -214,6 +223,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
       await onSubmit(payload);
       visitDraft.clear();
       dodDraft.clear();
+      timesDraft.clear();
     } catch {
       // Parent already surfaced the error; keep the draft for retry.
     }
@@ -320,6 +330,16 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
               <Input label="Blood Pressure" value={visit.bp} onChange={updateVisit('bp')} placeholder="e.g. 110/70" />
               <Input type="number" label="Temperature (°C)" value={visit.temperature} onChange={updateVisit('temperature')} step="0.1" min="30" max="45" />
               <Input type="number" label="Weight (kg)" value={visit.weight_kg} onChange={updateVisit('weight_kg')} min="0" step="0.1" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                type="time" label="Consultation start" value={times.consult_start}
+                onChange={(e) => setTimes((t) => ({ ...t, consult_start: e.target.value }))}
+              />
+              <Input
+                type="time" label="Consultation end" value={times.consult_end}
+                onChange={(e) => setTimes((t) => ({ ...t, consult_end: e.target.value }))}
+              />
             </div>
           </div>
 

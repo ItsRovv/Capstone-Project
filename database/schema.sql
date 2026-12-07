@@ -136,6 +136,8 @@ ALTER TABLE consultations ADD COLUMN IF NOT EXISTS consultation_type VARCHAR(20)
 ALTER TABLE consultations ADD COLUMN IF NOT EXISTS prenatal_data TEXT;
 ALTER TABLE consultations ADD COLUMN IF NOT EXISTS postnatal_data TEXT;
 ALTER TABLE consultations ADD COLUMN IF NOT EXISTS next_visit DATE;
+ALTER TABLE consultations ADD COLUMN IF NOT EXISTS consult_start TIME;
+ALTER TABLE consultations ADD COLUMN IF NOT EXISTS consult_end TIME;
 
 -- ── consultation_transactions ────────────────────────────────────────────────
 -- Records PhilHealth package charges and the doctor's vitamin/medicine

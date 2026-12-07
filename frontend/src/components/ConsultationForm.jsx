@@ -10,6 +10,9 @@ function formatDate(d) {
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+// Postgres TIME comes back as "HH:MM:SS"; <input type="time"> wants "HH:MM".
+const toTimeInput = (v) => (v ? String(v).slice(0, 5) : '');
+
 function AutoTextarea({ value, onChange, placeholder, className = '' }) {
   const ref = useRef(null);
 
@@ -110,9 +113,12 @@ export function ConsultationForm({
       plan: initial?.plan || '',
       diagnosis: initial?.diagnosis || '',
       prescription: initial?.prescription || '',
-      followUp: initial?.next_visit || '',
-      deliveryLocation: initial?.delivery_location || ''
+      followUp: initial?.next_visit || ''
     }
+  );
+  const [times, setTimes, timesDraft] = useDraftState(
+    draftBase && `${draftBase}:times`,
+    { consult_start: toTimeInput(initial?.consult_start), consult_end: toTimeInput(initial?.consult_end) }
   );
 
   const update = (k) => (e) => setStructured((s) => ({ ...s, [k]: e.target.value }));
@@ -215,7 +221,8 @@ export function ConsultationForm({
       plan: structured.plan || null,
       diagnosis: structured.diagnosis || null,
       prescription: structured.prescription || null,
-      delivery_location: structured.deliveryLocation || null,
+      consult_start: times.consult_start || null,
+      consult_end: times.consult_end || null,
       next_visit: structured.followUp || null,
       ai_summary_used: false
     };
@@ -223,6 +230,7 @@ export function ConsultationForm({
       await onSubmit(payload);
       structuredDraft.clear();
       bulletDraft.clear();
+      timesDraft.clear();
     } catch {
       // Parent already surfaced the error; keep the draft for retry.
     }
@@ -312,6 +320,20 @@ export function ConsultationForm({
             placeholder="Select follow-up date"
           />
         </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Input
+            type="time"
+            label="Consultation start"
+            value={times.consult_start}
+            onChange={(e) => setTimes((t) => ({ ...t, consult_start: e.target.value }))}
+          />
+          <Input
+            type="time"
+            label="Consultation end"
+            value={times.consult_end}
+            onChange={(e) => setTimes((t) => ({ ...t, consult_end: e.target.value }))}
+          />
+        </div>
       </div>
 
       {/* S.O.A.P. Notes — 2x2 grid for landscape */}
@@ -392,12 +414,6 @@ export function ConsultationForm({
         </div>
       </div>
       </div>
-
-      {/* Delivery location */}
-      <DeliveryLocationField
-        value={structured.deliveryLocation}
-        onChange={(value) => setStructured((s) => ({ ...s, deliveryLocation: value }))}
-      />
 
       {/* Prescription */}
       <div className="rounded-lg border border-ink-200 p-4 space-y-4">

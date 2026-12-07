@@ -103,6 +103,8 @@ const consultationSchema = Joi.object({
   prenatal_data: Joi.object().unknown(true).allow(null),
   postnatal_data: Joi.object().unknown(true).allow(null),
   next_visit: Joi.date().allow(null, ''),
+  consult_start: Joi.string().trim().max(8).allow(null, ''),
+  consult_end: Joi.string().trim().max(8).allow(null, ''),
   ai_summary_used: Joi.boolean()
 }).unknown(false);
 

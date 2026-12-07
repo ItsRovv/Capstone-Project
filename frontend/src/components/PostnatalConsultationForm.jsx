@@ -333,7 +333,7 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Input type="date" label="Date of Visit" value={visit.visit_date} onChange={updateVisit('visit_date')} />
               <Input label="Blood Pressure" value={visit.bp} onChange={updateVisit('bp')} placeholder="e.g. 110/70" />
-              <Input type="number" label="Temperature (°C)" value={visit.temperature} onChange={updateVisit('temperature')} step="0.1" min="30" max="45" />
+              <Input type="number" label="Temp (°C)" labelLg="Temperature (°C)" value={visit.temperature} onChange={updateVisit('temperature')} step="0.1" min="30" max="45" />
               <Input type="number" label="Weight (kg)" value={visit.weight_kg} onChange={updateVisit('weight_kg')} min="0" step="0.1" />
             </div>
             {vitalAlerts({ bp: visit.bp, temperature: visit.temperature }).length > 0 && (

@@ -286,19 +286,60 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
               <Input label="Baby's score at 1 minute (0 to 10)" inputMode="numeric" hint="Also called APGAR." value={b.apgar_1} onChange={(e) => setBaby(i, { apgar_1: e.target.value })} />
               <Input label="Baby's score at 5 minutes (0 to 10)" inputMode="numeric" value={b.apgar_5} onChange={(e) => setBaby(i, { apgar_5: e.target.value })} />
             </div>
-            {care.length > 0 && (
-              <div>
-                <p className="text-sm font-medium text-ink-700 mb-2">Newborn care done</p>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {care.map((c) => (
-                    <label key={c.code} className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${b.essential_care.includes(c.code) ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700'}`}>
-                      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600" checked={b.essential_care.includes(c.code)} onChange={() => toggleCare(i, c.code)} />
-                      <span>{c.label}</span>
-                    </label>
-                  ))}
+            {care.length > 0 && (() => {
+              // DOH timing: immediate newborn care at birth; vaccines and the
+              // heel-prick screen happen before discharge — screening only
+              // after the baby is 24 hours old.
+              const AT_BIRTH = ['drying', 'skin_to_skin', 'cord_care', 'breastfeeding', 'vitamin_k', 'eye_prophylaxis'];
+              const LATER = ['bcg', 'hepatitis_b', 'newborn_screening'];
+              const bornMs = b.born_at || draft.delivered_at ? new Date(b.born_at || draft.delivered_at).getTime() : null;
+              const screeningReady = !bornMs || Date.now() >= bornMs + 24 * 3600 * 1000;
+              const groups = [
+                { title: 'Right after birth', codes: AT_BIRTH },
+                { title: 'Before going home (within 24 hours)', codes: LATER }
+              ];
+              const renderCare = (c) => {
+                const isScreening = c.code === 'newborn_screening';
+                const disabled = isScreening && !screeningReady;
+                return (
+                  <label
+                    key={c.code}
+                    className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm ${
+                      disabled ? 'border-ink-200 bg-ink-50 text-ink-400 cursor-not-allowed' : 'cursor-pointer ' + (b.essential_care.includes(c.code) ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700')
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+                      checked={b.essential_care.includes(c.code)}
+                      disabled={disabled}
+                      onChange={() => toggleCare(i, c.code)}
+                    />
+                    <span>
+                      {c.label}
+                      {isScreening && !screeningReady && (
+                        <span className="block text-xs text-ink-400">Heel-prick screen — available 24 hours after birth</span>
+                      )}
+                    </span>
+                  </label>
+                );
+              };
+              return (
+                <div className="space-y-4">
+                  <p className="text-sm font-medium text-ink-700">Newborn care done</p>
+                  {groups.map((g) => {
+                    const items = care.filter((c) => g.codes.includes(c.code));
+                    if (!items.length) return null;
+                    return (
+                      <div key={g.title}>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-ink-400 mb-1.5">{g.title}</p>
+                        <div className="space-y-2">{items.map(renderCare)}</div>
+                      </div>
+                    );
+                  })}
                 </div>
-              </div>
-            )}
+              );
+            })()}
             <Textarea label="Notes about the baby" rows={2} value={b.notes} onChange={(e) => setBaby(i, { notes: e.target.value })} />
           </fieldset>
         </Card>

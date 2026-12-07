@@ -556,6 +556,19 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
     if (noSex >= 0) {
       return res.status(400).json({ code: 'BABY_SEX', message: `Choose the sex for ${value.newborns.length > 1 ? `baby ${noSex + 1}` : 'the baby'}. It is required for a live birth.` });
     }
+    // DOH newborn screening (heel prick) is collected after 24 hours from birth —
+    // earlier samples give false results and must be repeated.
+    const earlyScreen = (value.newborns || []).findIndex((b) => {
+      if (b.birth_status === 'stillbirth' || !(b.essential_care || []).includes('newborn_screening')) return false;
+      const born = b.born_at || value.delivered_at;
+      return born && Date.now() < new Date(born).getTime() + 24 * 3600 * 1000;
+    });
+    if (earlyScreen >= 0) {
+      return res.status(400).json({
+        code: 'SCREENING_TOO_EARLY',
+        message: `Newborn screening is done after 24 hours from birth — earlier samples can give false results. Leave it unticked for now and record it once ${value.newborns.length > 1 ? `baby ${earlyScreen + 1} is` : 'the baby is'} at least a day old.`
+      });
+    }
     if (value.attendant_ids?.length) {
       const staff = (await User.listClinicalStaff()) || [];
       const names = value.attendant_ids.map((id) => staff.find((s) => Number(s.id) === Number(id))?.name);

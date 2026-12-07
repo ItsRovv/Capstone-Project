@@ -12,6 +12,7 @@ const CLINICAL_NAV = [
   { to: '/patients', label: 'Patients' },
   { to: '/consultations', label: 'Consultation' },
   { to: '/transactions', label: 'Transactions' },
+  { to: '/philhealth-claims', label: 'PhilHealth Claims' },
   { to: '/admissions', label: 'Admission and Discharge' },
   { to: '/reports', label: 'Reports' },
   { to: '/pregnancy-tracking', label: 'Pregnancy Tracking' }
@@ -38,11 +39,16 @@ const IT_STAFF_NAV = [
   { to: '/admin/settings', label: 'Clinic Settings' }
 ];
 
+const PHILHEALTH_IT_NAV = [
+  { to: '/philhealth-claims', label: 'PhilHealth Claims' }
+];
+
 function getNavItems(role) {
   if (role === 'midwife_staff') return OWNER_NAV;
   if (role === 'clinical_consultant') return CLINICAL_NAV;
   if (role === 'admission_staff') return ADMISSION_STAFF_NAV;
   if (role === 'it_staff') return IT_STAFF_NAV;
+  if (role === 'philhealth_it') return PHILHEALTH_IT_NAV;
   return CLINICAL_STAFF_NAV;
 }
 
@@ -54,7 +60,7 @@ export function Sidebar({ onClose }) {
   );
 
   useEffect(() => {
-    if (user?.role === 'it_staff') return undefined;
+    if (user?.role === 'it_staff' || user?.role === 'philhealth_it') return undefined;
     let cancelled = false;
     queueService.countWaiting().then((res) => {
       if (!cancelled) setQueueCount(res?.count || 0);

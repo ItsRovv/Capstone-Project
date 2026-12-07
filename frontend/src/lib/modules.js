@@ -8,6 +8,7 @@ export const MODULES = [
   { key: 'patients', label: 'Patients' },
   { key: 'consultations', label: 'Consultation / Daily Queue' },
   { key: 'transactions', label: 'Transactions' },
+  { key: 'philhealth-claims', label: 'PhilHealth Claims' },
   { key: 'admissions', label: 'Admission and Discharge' },
   { key: 'reports', label: 'Reports' },
   { key: 'pregnancy-tracking', label: 'Pregnancy Tracking' },
@@ -21,6 +22,7 @@ const ROUTE_MAP = [
   ['/admin/settings', 'clinic-settings'],
   ['/pregnancy-tracking', 'pregnancy-tracking'],
   ['/transactions', 'transactions'],
+  ['/philhealth-claims', 'philhealth-claims'],
   ['/admissions', 'admissions'],
   ['/monitoring', 'monitoring'],
   ['/patients', 'patients'],
@@ -48,7 +50,7 @@ export const ROLE_MODULES = {
   clinical_consultant: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
     admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'off',
-    'clinic-settings': 'view'
+    'clinic-settings': 'view', 'philhealth-claims': 'view'
   },
   admission_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'view', transactions: 'view',
@@ -58,10 +60,13 @@ export const ROLE_MODULES = {
   midwife_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
     admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'edit',
-    'clinic-settings': 'view', 'manage-users': 'off'
+    'clinic-settings': 'view', 'manage-users': 'off', 'philhealth-claims': 'edit'
   },
   it_staff: {
     'clinic-settings': 'edit', 'manage-users': 'edit'
+  },
+  philhealth_it: {
+    'philhealth-claims': 'edit'
   }
 };
 
@@ -89,6 +94,7 @@ const MODULE_ROUTES = {
   patients: '/patients',
   consultations: '/consultations',
   transactions: '/transactions',
+  'philhealth-claims': '/philhealth-claims',
   admissions: '/admissions',
   reports: '/reports',
   'pregnancy-tracking': '/pregnancy-tracking',

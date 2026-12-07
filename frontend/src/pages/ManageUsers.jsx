@@ -18,7 +18,8 @@ const ROLE_OPTIONS = [
   { value: 'clinical_consultant', label: 'Clinical Consultant' },
   { value: 'admission_staff', label: 'Admission Staff' },
   { value: 'midwife_staff', label: 'Midwife Staff (Owner)' },
-  { value: 'it_staff', label: 'IT Staff' }
+  { value: 'it_staff', label: 'IT Staff' },
+  { value: 'philhealth_it', label: 'IT Staff PhilHealth' }
 ];
 
 const ROLE_SELECT_OPTIONS = ROLE_OPTIONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>);

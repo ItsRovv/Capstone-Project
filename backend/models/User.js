@@ -72,7 +72,7 @@ class User {
   // (e.g. consent witness), as opposed to the clinical-only signing list.
   static async listClinicStaff() {
     const [rows] = await db.execute(
-      "SELECT id, name, role FROM users WHERE role <> 'it_staff' ORDER BY name",
+      "SELECT id, name, role FROM users WHERE role NOT IN ('it_staff', 'philhealth_it') ORDER BY name",
       []
     );
     return rows;

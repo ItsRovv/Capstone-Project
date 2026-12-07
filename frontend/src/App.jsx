@@ -17,6 +17,7 @@ import { Admissions } from './pages/Admissions';
 import { AdmissionDetail } from './pages/AdmissionDetail';
 import { ClinicSettings } from './pages/ClinicSettings';
 import { Monitoring } from './pages/Monitoring';
+import { PhilHealthClaims } from './pages/PhilHealthClaims';
 import { PartographPrint } from './pages/PartographPrint';
 import { NotFound } from './pages/NotFound';
 
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="consultations" element={<ProtectedRoute roles={['clinical_staff', 'clinical_consultant', 'midwife_staff']}><DoctorConsultations /></ProtectedRoute>} />
         <Route path="doctor/consultations" element={<Navigate to="/consultations" replace />} />
         <Route path="transactions" element={<ProtectedRoute roles={[...CLINICAL_ROLES, 'admission_staff']}><ConsultationTransactions /></ProtectedRoute>} />
+        <Route path="philhealth-claims" element={<ProtectedRoute roles={[...STAFF_ROLES, 'philhealth_it']}><PhilHealthClaims /></ProtectedRoute>} />
         <Route path="consultation-transactions" element={<Navigate to="/transactions" replace />} />
         <Route
           path="reports"

@@ -32,7 +32,7 @@ function signToken(user) {
 }
 
 // Roles that IT staff may assign when creating/updating accounts.
-const STAFF_ROLES = ['midwife_staff', 'clinical_consultant', 'clinical_staff', 'admission_staff', 'it_staff'];
+const STAFF_ROLES = ['midwife_staff', 'clinical_consultant', 'clinical_staff', 'admission_staff', 'it_staff', 'philhealth_it'];
 
 /**
  * Set the auth token as an httpOnly cookie so it is inaccessible to JavaScript
@@ -524,6 +524,9 @@ async function updateUser(req, res, next) {
       if (role === 'it_staff' && sanitizedModules) {
         // IT accounts only ever get system modules — never patient data.
         sanitizedModules = { 'clinic-settings': 'edit' };
+      } else if (role === 'philhealth_it' && sanitizedModules) {
+        // The reimbursement tracker only ever gets the claims worklist.
+        sanitizedModules = { 'philhealth-claims': 'edit' };
       } else if (sanitizedModules) {
         delete sanitizedModules['manage-users'];
         delete sanitizedModules['clinic-settings'];

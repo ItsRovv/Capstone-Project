@@ -1,0 +1,13 @@
+import api, { apiError } from './api';
+
+const data = (res) => res?.data ?? res;
+
+export const claimsService = {
+  list: ({ status, q } = {}) =>
+    api.get('/claims', { params: { ...(status ? { status } : {}), ...(q ? { q } : {}) } }).then(data),
+  consultPackages: () => api.get('/claims/consult-packages').then(data),
+  get: (id) => api.get(`/claims/${id}`).then(data),
+  update: (id, payload) => api.patch(`/claims/${id}`, payload).then(data)
+};
+
+export { apiError };

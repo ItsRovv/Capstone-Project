@@ -15,7 +15,8 @@ const PREFIXES = [
   ['/patients', 'patients'],
   ['/reports', 'reports'],
   ['/summary', 'reports'],
-  ['/clinic', 'clinic-settings']
+  ['/clinic', 'clinic-settings'],
+  ['/claims', 'philhealth-claims']
 ];
 
 // Reads that other modules depend on (patient pickers, clinic option lists) stay
@@ -30,7 +31,7 @@ const FOLLOWUP_PATHS = new Set(['/monitoring/followups-month', '/monitoring/retu
 const LABELS = {
   'pregnancy-tracking': 'Pregnancy Tracking', transactions: 'Transactions', consultations: 'Consultation',
   admissions: 'Admission and Discharge', monitoring: 'Monitoring', patients: 'Patients',
-  reports: 'Reports', 'clinic-settings': 'Clinic Settings'
+  reports: 'Reports', 'clinic-settings': 'Clinic Settings', 'philhealth-claims': 'PhilHealth Claims'
 };
 
 // Default module access per role, used when an account has no allowed_modules
@@ -45,7 +46,7 @@ const ROLE_MODULES = {
   clinical_consultant: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
     admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'off',
-    'clinic-settings': 'view'
+    'clinic-settings': 'view', 'philhealth-claims': 'view'
   },
   admission_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'view', transactions: 'view',
@@ -55,16 +56,20 @@ const ROLE_MODULES = {
   midwife_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
     admissions: 'edit', reports: 'edit', 'pregnancy-tracking': 'edit', monitoring: 'edit',
-    'clinic-settings': 'view'
+    'clinic-settings': 'view', 'philhealth-claims': 'edit'
   },
   it_staff: {
     'clinic-settings': 'edit'
+  },
+  // The reimbursement tracker gets exactly one module: the claims worklist.
+  philhealth_it: {
+    'philhealth-claims': 'edit'
   }
 };
 
 // Modules that expose patient data — IT staff must never reach them, not even
 // the shared read paths used by pickers elsewhere in the app.
-const IT_BLOCKED = new Set(['patients', 'consultations', 'transactions', 'admissions', 'monitoring', 'reports', 'pregnancy-tracking']);
+const IT_BLOCKED = new Set(['patients', 'consultations', 'transactions', 'admissions', 'monitoring', 'reports', 'pregnancy-tracking', 'philhealth-claims']);
 
 const TTL_MS = 10 * 1000;
 const cache = new Map();

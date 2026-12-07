@@ -48,17 +48,81 @@ const TABLE_LABEL = {
   patient_images: 'photo', postpartum_followups: 'postpartum follow-up'
 };
 
-// One readable line per audit row: "Rovin John Mantes discharged Maria Cruz".
+// One warm, plain-language line per audit row, in the clinic's own voice:
+// "Rovin recorded vitals for Maria Cruz" — never raw table names.
+const FEED_PHRASE = {
+  admissions: {
+    CREATE: 'admitted {p}', UPDATE: 'updated {p}’s admission', DELETE: 'removed {p}’s admission'
+  },
+  deliveries: {
+    CREATE: 'recorded {p}’s delivery', UPDATE: 'updated {p}’s delivery', DELETE: 'removed {p}’s delivery record'
+  },
+  referrals: {
+    CREATE: 'referred {p} to another facility', UPDATE: 'updated {p}’s referral', DELETE: 'removed {p}’s referral'
+  },
+  newborns: {
+    CREATE: 'added a baby record for {p}', UPDATE: 'updated baby care for {p}', DELETE: 'removed a baby record for {p}'
+  },
+  midwife_notes: {
+    CREATE: 'added a midwife note for {p}', UPDATE: 'updated a midwife note for {p}', DELETE: 'removed a midwife note for {p}'
+  },
+  medications_given: {
+    CREATE: 'gave {p} medication', UPDATE: 'updated {p}’s medication', DELETE: 'removed {p}’s medication'
+  },
+  labor_entries: {
+    CREATE: 'recorded a labor entry for {p}', UPDATE: 'updated {p}’s labor chart', DELETE: 'removed {p}’s labor entry'
+  },
+  admission_vitals: {
+    CREATE: 'recorded vitals for {p}', UPDATE: 'updated {p}’s vitals', DELETE: 'removed {p}’s vitals'
+  },
+  admission_items: {
+    CREATE: 'added an item to {p}’s bill', UPDATE: 'updated {p}’s bill', DELETE: 'took an item off {p}’s bill'
+  },
+  discharge_checklists: {
+    CREATE: 'started {p}’s discharge checklist', UPDATE: 'updated {p}’s discharge checklist', DELETE: 'removed {p}’s discharge checklist'
+  },
+  consultations: {
+    CREATE: 'added a consultation for {p}', UPDATE: 'updated {p}’s consultation', DELETE: 'removed {p}’s consultation'
+  },
+  consultation_transactions: {
+    CREATE: 'recorded a transaction for {p}', UPDATE: 'updated {p}’s transaction', DELETE: 'removed {p}’s transaction'
+  },
+  patients: {
+    CREATE: 'registered {p}', UPDATE: 'updated {p}’s profile', DELETE: 'removed {p}’s profile'
+  },
+  pregnancies: {
+    CREATE: 'opened a pregnancy record for {p}', UPDATE: 'updated {p}’s pregnancy record', DELETE: 'removed {p}’s pregnancy record'
+  },
+  philhealth_claims: {
+    CREATE: 'opened a PhilHealth claim for {p}', UPDATE: 'updated {p}’s PhilHealth claim', DELETE: 'removed {p}’s PhilHealth claim'
+  },
+  patient_images: {
+    CREATE: 'attached a photo for {p}', UPDATE: 'updated a photo for {p}', DELETE: 'removed a photo for {p}'
+  },
+  postpartum_followups: {
+    CREATE: 'scheduled a postpartum visit for {p}', UPDATE: 'updated {p}’s postpartum visit', DELETE: 'removed {p}’s postpartum visit'
+  }
+};
+
+const FALLBACK_VERB = { CREATE: 'added', UPDATE: 'updated', DELETE: 'removed' };
+
 function activityMessage(r) {
   const who = r.user_name || 'Someone';
-  const what = TABLE_LABEL[r.table_name] || r.table_name || 'record';
-  const subject = r.subject ? ` — ${r.subject}` : '';
-  // Admissions UPDATE rows carry the new status (admitted/in_labor/delivered/discharged/referred).
-  if (r.table_name === 'admissions' && r.status && r.action === 'UPDATE') {
-    return `${who} ${r.status === 'discharged' ? 'discharged' : r.status === 'referred' ? 'referred' : `moved to ${String(r.status).replace(/_/g, ' ')}`} ${r.subject || 'a patient'}`;
+  const p = String(r.subject || 'a patient').replace(/\s+/g, ' ').trim();
+  // Admissions status changes get their own lifecycle wording.
+  if (r.table_name === 'admissions' && r.action === 'UPDATE' && r.status) {
+    const phrase = {
+      admitted: 'admitted {p}', in_labor: 'marked {p} as in labor',
+      delivered: 'recorded {p}’s delivery', discharged: 'sent {p} home',
+      referred: 'referred {p} to another facility'
+    }[r.status] || `updated {p}’s admission (${String(r.status).replace(/_/g, ' ')})`;
+    return `${who} ${phrase.replace('{p}', p)}`;
   }
-  const verb = r.action === 'CREATE' ? 'added' : r.action === 'DELETE' ? 'removed' : 'updated';
-  return `${who} ${verb} ${what}${subject}`;
+  const table = FEED_PHRASE[r.table_name];
+  if (table?.[r.action]) return `${who} ${table[r.action].replace('{p}', p)}`;
+  const verb = FALLBACK_VERB[r.action] || 'updated';
+  const what = TABLE_LABEL[r.table_name] || 'record';
+  return `${who} ${verb} ${what} for ${p}`;
 }
 
 function visitTypeLabel(row) {

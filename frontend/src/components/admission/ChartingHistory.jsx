@@ -385,3 +385,145 @@ export function ChartingHistoryCard({ admissionId, isAdmin, refreshKey }) {
     </Card>
   );
 }
+
+// ── Merged maternal chart ─────────────────────────────────────────────────
+// ONE table for the whole stay: every labor entry and every vitals reading in
+// a single chronological record — the digital version of the paper partograph
+// where each check row holds both the mother's observations and the labor
+// findings. Replaces the two separate vitals/labor tables.
+
+const VITAL_PHASES = { admission: 'Admission', labor: 'Labor', postpartum: 'Postpartum' };
+const MEMBRANE_LABELS = {
+  intact: 'Intact', ruptured_clear: 'Ruptured, clear', ruptured_meconium: 'Ruptured, meconium',
+  ruptured_bloody: 'Ruptured, bloody', ruptured: 'Ruptured', unknown: 'Not known'
+};
+const IE_EFF = { '0': '0%', '20': '20%', '40': '40%', '60': '60%', '80': '80%', '100': '100%' };
+const IE_PRES = { cephalic: 'Cephalic', breech: 'Breech', transverse: 'Transverse', unknown: 'Undetermined' };
+const IE_BLD = { none: 'No bleeding', light: 'Light bleeding', moderate: 'Moderate bleeding', heavy: 'Heavy bleeding' };
+const POSTPARTUM_LABELS = {
+  bleeding: { none: 'No bleeding', light: 'Light bleeding', moderate: 'Moderate bleeding', heavy: 'Heavy bleeding' },
+  bladder: { voided: 'Passed urine', not_yet: 'Urine not yet', catheter: 'Catheter' }
+};
+
+const motherVitals = (r) => [
+  r.bp_systolic != null || r.bp_diastolic != null ? `BP ${r.bp_systolic ?? '—'}/${r.bp_diastolic ?? '—'}` : null,
+  r.pulse != null ? `P ${r.pulse}` : null,
+  r.resp_rate != null ? `RR ${r.resp_rate}` : null,
+  r.temperature != null ? `T ${r.temperature}°` : null,
+  r.spo2 != null ? `SpO2 ${r.spo2}%` : null
+].filter(Boolean).join(' · ');
+
+function normalizeChartRow(r) {
+  if (r.kind === 'vitals') {
+    const pp = [
+      r.bleeding ? POSTPARTUM_LABELS.bleeding[r.bleeding] : null,
+      r.uterus ? `Uterus ${r.uterus}` : null,
+      r.perineum ? `Perineum ${r.perineum}` : null,
+      r.bladder ? POSTPARTUM_LABELS.bladder[r.bladder] : null
+    ].filter(Boolean).join(', ');
+    return {
+      key: `v${r.id}`, at: r.recorded_at,
+      type: VITAL_PHASES[r.phase] || 'Vitals',
+      labor: '', baby: r.fetal_heart_rate != null ? `${r.fetal_heart_rate}` : '',
+      mother: motherVitals(r), water: '', ie: '', postpartum: pp,
+      notes: '', by: r.recorded_by_name || '—'
+    };
+  }
+  // labor entry — carries its own maternal vitals + internal exam
+  const labor = [
+    r.contraction_freq != null ? `${r.contraction_freq}/10min` : null,
+    r.contraction_secs != null ? `${r.contraction_secs}s` : null,
+    r.cervix_cm != null ? `${r.cervix_cm}cm` : null,
+    r.station ? `Stn ${r.station}` : null
+  ].filter(Boolean).join(' · ');
+  const water = [
+    r.membranes && r.membranes !== 'not_checked' ? (MEMBRANE_LABELS[r.membranes] || r.membranes) : null
+  ].filter(Boolean).join(' ');
+  const ie = [
+    r.ie_effacement ? `Eff ${IE_EFF[r.ie_effacement] || r.ie_effacement}` : null,
+    r.ie_presentation ? IE_PRES[r.ie_presentation] || r.ie_presentation : null,
+    r.ie_bleeding && r.ie_bleeding !== 'none' ? (IE_BLD[r.ie_bleeding] || r.ie_bleeding) : null
+  ].filter(Boolean).join(' · ');
+  return {
+    key: `l${r.id}`, at: r.occurred_at || r.recorded_at,
+    type: 'Labor',
+    labor: labor || (r.contractions || ''),
+    baby: r.fetal_heart_rate != null ? `${r.fetal_heart_rate}` : '',
+    mother: motherVitals(r), water, ie,
+    postpartum: '', notes: r.notes || '', by: r.recorded_by_name || '—',
+    enteredAt: r.recorded_at, fhr: r.fetal_heart_rate
+  };
+}
+
+export function MaternalChart({ admissionId, refreshKey }) {
+  const [rows, setRows] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [vitals, labor] = await Promise.all([
+        admissionService.vitals(admissionId).catch(() => []),
+        admissionService.labor(admissionId).catch(() => [])
+      ]);
+      setRows([...vitals.map((r) => ({ ...r, kind: 'vitals' })), ...labor.map((r) => ({ ...r, kind: 'labor' }))]);
+    } catch {
+      setRows([]);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admissionId]);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [admissionId, refreshKey]);
+
+  if (!rows) return null;
+  const chart = rows.map(normalizeChartRow).sort((a, b) => new Date(b.at) - new Date(a.at));
+
+  return (
+    <Card>
+      <h3 className="text-base sm:text-lg font-semibold text-ink-900">Maternal chart</h3>
+      <p className="text-xs text-ink-500 mt-0.5 mb-3">Every check on this stay — labor progress and the mother's vitals in one record, newest first.</p>
+      {chart.length === 0 ? (
+        <p className="text-sm text-ink-500 py-4 text-center">No entries yet — record the first check from the logbook below.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border border-ink-200">
+          <table className="w-full text-sm">
+            <thead className="bg-ink-50 text-ink-600 text-xs uppercase tracking-wider">
+              <tr>
+                <th className="text-left px-3 py-2.5 font-semibold">When</th>
+                <th className="text-left px-3 py-2.5 font-semibold">Check</th>
+                <th className="text-left px-3 py-2.5 font-semibold">Labor</th>
+                <th className="px-3 py-2.5 font-semibold">Baby</th>
+                <th className="text-left px-3 py-2.5 font-semibold">Mother</th>
+                <th className="text-left px-3 py-2.5 font-semibold">Water bag · Exam</th>
+                <th className="text-left px-3 py-2.5 font-semibold">Postpartum</th>
+                <th className="text-left px-3 py-2.5 font-semibold">Notes</th>
+                <th className="text-left px-3 py-2.5 font-semibold">By</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ink-100">
+              {chart.map((r) => (
+                <tr key={r.key}>
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    {formatDay(r.at)} · {timeOf(r.at)}
+                    {r.enteredAt && Math.abs(new Date(r.enteredAt) - new Date(r.at)) > 5 * 60000 && (
+                      <span className="block text-xs text-ink-400">Entered {timeOf(r.enteredAt)}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${r.type === 'Labor' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{r.type}</span>
+                  </td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">{r.labor || '—'}</td>
+                  <td className={`px-3 py-2.5 text-center whitespace-nowrap ${r.fhr != null && (r.fhr < 110 || r.fhr > 160) ? 'bg-red-100 text-red-800 font-semibold' : ''}`}>{r.baby || '—'}</td>
+                  <td className="px-3 py-2.5 text-xs text-ink-700">{r.mother || '—'}</td>
+                  <td className="px-3 py-2.5 text-xs text-ink-700">{[r.water, r.ie].filter(Boolean).join(' · ') || '—'}</td>
+                  <td className="px-3 py-2.5 text-xs text-ink-700">{r.postpartum || '—'}</td>
+                  <td className="px-3 py-2.5 text-xs whitespace-pre-line break-words max-w-[220px]">{r.notes || '—'}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap text-ink-600 text-xs">{r.by}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}

@@ -22,7 +22,7 @@ import { PatientRecordCard } from '../components/admission/PatientRecordCard';
 import { PatientForm } from '../components/PatientForm';
 import { PrintSummary } from '../components/admission/PrintSummary';
 import { HistoryCard } from '../components/admission/HistoryCard';
-import { ChartingHistoryCard, LatestReadingsStrip } from '../components/admission/ChartingHistory';
+import { ChartingHistoryCard, LatestReadingsStrip, MaternalChart } from '../components/admission/ChartingHistory';
 import { RiskHeader } from '../components/admission/RiskHeader';
 import { RiskAlert } from '../components/admission/RiskAlert';
 import { ReferralModal } from '../components/admission/ReferralModal';
@@ -169,7 +169,7 @@ export function AdmissionDetail() {
     const laborSection = (
       <section>
         <h3 className="text-sm font-semibold text-ink-700 mb-2">Labor chart &amp; midwife notes</h3>
-        <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer}>
+        <StepLabor admission={admission} canEdit={canEdit} onMarkInLabor={markInLabor} markingLabor={saving === 'labor'} onRefer={openRefer} hideHistory>
           <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog bare />
         </StepLabor>
         <div className="mt-4">
@@ -180,7 +180,7 @@ export function AdmissionDetail() {
     const vitalsSection = (
       <section>
         <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
-        <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} />
+        <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} hideHistory />
       </section>
     );
     return (
@@ -197,6 +197,7 @@ export function AdmissionDetail() {
           </div>
         )}
         <LatestReadingsStrip admissionId={admission.id} refreshKey={detail} />
+        {canRecord && <MaternalChart admissionId={admission.id} refreshKey={detail} />}
         {canRecord ? (
           <>
             <details className="group rounded-lg border border-ink-200 bg-white">

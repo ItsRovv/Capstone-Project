@@ -46,7 +46,7 @@ function Cell({ value, points = 0, children }) {
   return <td className={`px-3 py-2.5 text-center whitespace-nowrap ${CELL[points] || ''}`}>{children ?? show(value)}</td>;
 }
 
-export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
+export function StepVitals({ admission, canEdit, onRefer, deliveredAt, hideHistory = false }) {
   const toast = useToast();
   const [rows, setRows] = useState(null);
   const [form, setForm] = useDraftState(`adm:${admission.id}:vitals`, EMPTY);
@@ -207,7 +207,7 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
         </div>
       )}
 
-      {!rows ? (
+      {!hideHistory && (!rows ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : rows.length === 0 ? (
         <p className="text-sm text-ink-500 py-4 text-center">No vital signs recorded yet.</p>
@@ -251,7 +251,7 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt }) {
             </tbody>
           </table>
         </div>
-      )}
-    </Card>
+      ))}
+      </Card>
   );
 }

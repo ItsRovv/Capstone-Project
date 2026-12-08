@@ -40,7 +40,7 @@ const timeOf = (d) => new Date(d).toLocaleTimeString('en-US', { hour: 'numeric',
 const FHR_MIN = 110;
 const FHR_MAX = 160;
 
-export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onRefer, children }) {
+export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onRefer, children, hideHistory = false }) {
   const toast = useToast();
   const [rows, setRows] = useState(null);
   const [form, setForm] = useDraftState(`adm:${admission.id}:labor`, EMPTY);
@@ -237,7 +237,7 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
         </div>
       )}
 
-      {!rows ? (
+      {!hideHistory && (!rows ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : rows.length === 0 ? (
         <p className="text-sm text-ink-500 py-4 text-center">No labor entries yet.</p>
@@ -295,7 +295,7 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
             </tbody>
           </table>
         </div>
-      )}
+      ))}
 
       {children && <div className="mt-5 pt-4 border-t border-ink-100">{children}</div>}
     </Card>

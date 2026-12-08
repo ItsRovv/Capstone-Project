@@ -194,18 +194,23 @@ export function LatestReadingsStrip({ admissionId, refreshKey }) {
     );
   }
 
-  const latest = (kind) => rows.find((r) => r.kind === kind) || null; // feed is newest-first
-  const vitals = latest('vitals');
-  const labor = latest('labor');
   const itemRows = rows.filter((r) => r.kind === 'item');
   const meds = itemRows.filter((r) => r.med_dose || r.med_route || r.category === 'medicine' || r.category === 'antibiotic');
 
+  // The newest check of ANY kind — vitals or labor — shown as one merged line,
+  // same format as a row in the Maternal chart below.
+  const latestCheck = rows.find((r) => r.kind === 'vitals' || r.kind === 'labor') || null;
+  const checkRow = latestCheck ? normalizeChartRow(latestCheck) : null;
+
   const chips = [];
-  if (vitals) {
-    chips.push({ label: 'Vitals', value: feedSummary(vitals), at: vitals.at });
-  }
-  if (labor) {
-    chips.push({ label: 'Labor', value: feedSummary(labor), at: labor.at });
+  if (checkRow) {
+    const parts = [checkRow.labor, checkRow.baby ? `Baby ${checkRow.baby}` : null, checkRow.mother, checkRow.water, checkRow.ie, checkRow.postpartum]
+      .filter(Boolean);
+    chips.push({
+      label: `Latest check (${checkRow.type})`,
+      value: parts.join(' · ') || '—',
+      at: checkRow.at
+    });
   }
   if (itemRows.length) {
     const medText = meds.length
@@ -414,6 +419,8 @@ const motherVitals = (r) => [
 ].filter(Boolean).join(' · ');
 
 function normalizeChartRow(r) {
+  const at = r.at || r.occurred_at || r.recorded_at;
+  const by = r.recorded_by_name || r.author_name || '—';
   if (r.kind === 'vitals') {
     const pp = [
       r.bleeding ? POSTPARTUM_LABELS.bleeding[r.bleeding] : null,
@@ -422,11 +429,11 @@ function normalizeChartRow(r) {
       r.bladder ? POSTPARTUM_LABELS.bladder[r.bladder] : null
     ].filter(Boolean).join(', ');
     return {
-      key: `v${r.id}`, at: r.recorded_at,
+      key: `v${r.id}`, at,
       type: VITAL_PHASES[r.phase] || 'Vitals',
       labor: '', baby: r.fetal_heart_rate != null ? `${r.fetal_heart_rate}` : '',
       mother: motherVitals(r), water: '', ie: '', postpartum: pp,
-      notes: '', by: r.recorded_by_name || '—'
+      notes: '', by
     };
   }
   // labor entry — carries its own maternal vitals + internal exam
@@ -445,13 +452,13 @@ function normalizeChartRow(r) {
     r.ie_bleeding && r.ie_bleeding !== 'none' ? (IE_BLD[r.ie_bleeding] || r.ie_bleeding) : null
   ].filter(Boolean).join(' · ');
   return {
-    key: `l${r.id}`, at: r.occurred_at || r.recorded_at,
+    key: `l${r.id}`, at,
     type: 'Labor',
     labor: labor || (r.contractions || ''),
     baby: r.fetal_heart_rate != null ? `${r.fetal_heart_rate}` : '',
     mother: motherVitals(r), water, ie,
-    postpartum: '', notes: r.notes || '', by: r.recorded_by_name || '—',
-    enteredAt: r.recorded_at, fhr: r.fetal_heart_rate
+    postpartum: '', notes: r.notes || '', by,
+    enteredAt: r.recorded_at || r.at, fhr: r.fetal_heart_rate
   };
 }
 

@@ -12,7 +12,7 @@ import { patientService } from '../services/patientService';
 import { consultationService } from '../services/consultationService';
 import { consultationTransactionService } from '../services/consultationTransactionService';
 import { admissionService } from '../services/admissionService';
-import { Select } from '../components/UI/Input';
+import { Input, Select } from '../components/UI/Input';
 import { TransactionForm } from '../components/TransactionForm';
 import { apiError } from '../services/api';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
@@ -63,6 +63,7 @@ export function ConsultationTransactions() {
   const [loading, setLoading] = useState(true);
   const [allPatients, setAllPatients] = useState([]);
   const [patientSearch, setPatientSearch] = useDraftState('transactions:patient-search', '');
+  const [txQuery, setTxQuery] = useDraftState('transactions:query', '');
   const [ctype, setCtype] = useDraftState('transactions:ctype', 'all');
   const emptyModal = { open: false, patientId: null, patientName: '', consultations: [], admissions: [], mode: null };
   const [addModal, setAddModal] = useState(emptyModal);
@@ -117,6 +118,11 @@ export function ConsultationTransactions() {
   // receivable side — disjoint fields on every transaction, so the overall
   // total is their sum.
   const txCount = grouped.reduce((s, g) => s + g.transactions.length, 0);
+  const query = txQuery.trim().toLowerCase();
+  const visibleGrouped = query
+    ? grouped.filter((g) => `${g.patient.first_name} ${g.patient.last_name}`.toLowerCase().includes(query))
+    : grouped;
+  const visibleTxCount = visibleGrouped.reduce((s, g) => s + g.transactions.length, 0);
   const oopTotal = grouped.reduce((s, g) => s + g.transactions.reduce((a, t) => a + Number(t.total_amount || 0), 0), 0);
   const phTotal = grouped.reduce((s, g) => s + g.transactions.reduce((a, t) => a + Number(t.philhealth_total || 0), 0), 0);
   const breakdownMeta = {
@@ -259,12 +265,26 @@ export function ConsultationTransactions() {
                 />
               </div>
               <p className="text-sm sm:text-base font-semibold text-ink-800 -mt-2">
-                {txCount} transaction{txCount === 1 ? '' : 's'}
+                {query ? `${visibleTxCount} of ${txCount}` : txCount} transaction{txCount === 1 ? '' : 's'}
               </p>
 
+              {/* Search */}
+              <Card className="p-3">
+                <Input
+                  value={txQuery}
+                  onChange={(e) => setTxQuery(e.target.value)}
+                  placeholder="Search patient name…"
+                />
+              </Card>
+
               {/* Patient transaction groups */}
+              {visibleGrouped.length === 0 ? (
+                <Card>
+                  <p className="p-6 text-center text-sm text-ink-500">No patients match "{txQuery.trim()}".</p>
+                </Card>
+              ) : (
               <div className="space-y-4">
-                {grouped.map((g) => {
+                {visibleGrouped.map((g) => {
                   const patientTotal = g.transactions.reduce((s, t) => s + Number(t.total_amount || 0), 0);
                   const isExpanded = expandedPatients.has(g.patient.id);
                   const visibleTransactions = isExpanded ? g.transactions : g.transactions.slice(0, 1);
@@ -496,6 +516,7 @@ export function ConsultationTransactions() {
                   );
                 })}
               </div>
+              )}
             </>
           )}
         </div>

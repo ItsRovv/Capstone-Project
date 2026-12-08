@@ -221,7 +221,7 @@ describe('items used -> transactions', () => {
     Admission.listItems.mockResolvedValue([{ id: 1, option_id: 3, label: 'Room', unit_price: '500.00', quantity: '2.00' }]);
     ClinicOption.list.mockResolvedValue([
       { code: 'mcp', label: 'PhilHealth Maternity Care Package', price: '8000.00', option_group: 'package', active: true },
-      { code: '99460', label: 'Newborn Care Package', price: '2950.00', option_group: 'package', active: true }
+      { code: '99460', label: 'Newborn Care Package', price: '5752.50', option_group: 'package', active: true }
     ]);
     ConsultationTransaction.findByAdmissionId.mockResolvedValue([]);
     ConsultationTransaction.create.mockResolvedValue(55);
@@ -468,7 +468,7 @@ describe('ward with 3 beds', () => {
 describe('PhilHealth packages in the payment step', () => {
   const available = [
     { code: 'nsdbf', label: 'Normal Spontaneous Delivery (Birthing Facility)', price: '14000.00', option_group: 'package', active: true },
-    { code: '99460', label: 'Newborn Care Package', price: '2950.00', option_group: 'package', active: true }
+    { code: '99460', label: 'Newborn Care Package', price: '5752.50', option_group: 'package', active: true }
   ];
 
   test('a stay can carry delivery and newborn packages together', async () => {
@@ -528,9 +528,9 @@ describe('PhilHealth packages in the payment step', () => {
     const res = await as('clinical_consultant', 'get', '/admissions/10');
     expect(res.body.packages).toEqual([
       { code: 'nsdbf', label: 'Normal Spontaneous Delivery (Birthing Facility)', amount: 14000 },
-      { code: '99460', label: 'Newborn Care Package', amount: 2950 }
+      { code: '99460', label: 'Newborn Care Package', amount: 5752.5 }
     ]);
-    expect(res.body.philhealthTotal).toBe(16950);
+    expect(res.body.philhealthTotal).toBe(19752.5);
   });
 
   test('both packages go into Transactions as PhilHealth reference, not as money to collect', async () => {
@@ -545,7 +545,7 @@ describe('PhilHealth packages in the payment step', () => {
     expect(res.status).toBe(201);
     const sent = ConsultationTransaction.create.mock.calls[0][0];
     expect(sent.packages.map((p) => p.code)).toEqual(['NSDBF', '99460']);
-    expect(sent.philhealth_total).toBe(16950);
+    expect(sent.philhealth_total).toBe(19752.5);
     expect(sent.total_amount).toBe(0);
   });
 });

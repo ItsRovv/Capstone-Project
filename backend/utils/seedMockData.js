@@ -321,7 +321,7 @@ async function run() {
     { code: 'ANV02', label: 'Antenatal Care — 2nd Trimester', amount: 1500 },
     { code: 'ANV03', label: 'Antenatal Care — 3rd Trimester', amount: 3750 },
     { code: 'NSDBF', label: 'Normal Spontaneous Delivery (Birthing Facility)', amount: 14000 },
-    { code: '99460', label: 'Newborn Care Package', amount: 2950 },
+    { code: '99460', label: 'Newborn Care Package', amount: 5752.5 },
     { code: 'PPC01', label: 'Postpartum Care (3 visits)', amount: 1350 },
     { code: 'TDAP1', label: 'Tetanus-Diphtheria-Pertussis Vaccine — 1st Dose', amount: 150 },
     { code: 'TDAP2', label: 'Tetanus-Diphtheria-Pertussis Vaccine — 2nd Dose', amount: 150 }

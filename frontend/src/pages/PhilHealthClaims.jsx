@@ -66,12 +66,13 @@ export function PhilHealthClaims() {
   const { user } = useAuth();
   const canEdit = canEditModule(user, 'philhealth-claims');
 
-  const [tab, setTab] = useState('claims'); // claims | consult-packages
+  const [tab, setTab] = useState('claims'); // claims | consult-packages | history
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
   const [qApplied, setQApplied] = useState('');
   const [claims, setClaims] = useState(null);
   const [packages, setPackages] = useState(null);
+  const [events, setEvents] = useState(null);
   const [editing, setEditing] = useState(null); // { kind: 'claim'|'package', ...record }
   const [form, setForm] = useState(blankForm);
   const [saving, setSaving] = useState(false);
@@ -81,12 +82,14 @@ export function PhilHealthClaims() {
     try {
       // Fetch unfiltered — filtering and grouping happen client-side so the
       // summary cards always reflect every claim, not just the filtered view.
-      const [c, p] = await Promise.all([
+      const [c, p, e] = await Promise.all([
         claimsService.list(),
-        claimsService.consultPackages()
+        claimsService.consultPackages(),
+        claimsService.events()
       ]);
       setClaims(c);
       setPackages(p);
+      setEvents(e);
     } catch (err) {
       if (!silent) {
         toast.error(apiError(err, 'Could not load PhilHealth claims'));
@@ -219,7 +222,8 @@ export function PhilHealthClaims() {
         <div className="flex flex-wrap items-center gap-2">
           {[
             { key: 'claims', label: 'Claims' },
-            { key: 'consult-packages', label: 'Consultation packages' }
+            { key: 'consult-packages', label: 'Consultation packages' },
+            { key: 'history', label: 'History' }
           ].map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
               className={`px-3 py-1.5 rounded-lg text-sm font-medium border transition ${
@@ -382,6 +386,61 @@ export function PhilHealthClaims() {
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        )}
+
+        {tab === 'history' && (
+          <Card className="p-4">
+            <p className="text-xs text-ink-500 mb-3">
+              Every reimbursement event across stay claims and consultation packages — filings, status changes and payments, newest first.
+            </p>
+            {!events ? <PageLoader /> : events.length === 0 ? (
+              <EmptyState title="No history yet" description="Events appear here when a claim is filed, its status changes, or a payment is recorded." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left text-[11px] uppercase tracking-wider text-ink-500 border-b border-ink-100">
+                      <th className="py-2 pr-4">When</th>
+                      <th className="py-2 pr-4">Patient</th>
+                      <th className="py-2 pr-4">Claim</th>
+                      <th className="py-2 pr-4">Event</th>
+                      <th className="py-2 pr-4">Details</th>
+                      <th className="py-2 text-right">By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {events.map((e) => (
+                      <tr key={e.id} className="border-b border-ink-50 last:border-0 align-top">
+                        <td className="py-2 pr-4 whitespace-nowrap text-ink-600">
+                          {new Date(e.created_at).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                        </td>
+                        <td className="py-2 pr-4 font-medium text-ink-800">{e.patient_name || '—'}</td>
+                        <td className="py-2 pr-4 whitespace-nowrap text-ink-500">
+                          {e.kind === 'stay' ? 'Stay claim' : 'Consult package'}
+                        </td>
+                        <td className="py-2 pr-4 whitespace-nowrap">
+                          {e.event === 'status' && e.status_to && (
+                            <span className="inline-flex items-center gap-1">
+                              {e.status_from && <Badge tone={STATUS_META[e.status_from]?.tone || 'default'}>{STATUS_META[e.status_from]?.label || e.status_from}</Badge>}
+                              <span className="text-ink-400">→</span>
+                              <Badge tone={STATUS_META[e.status_to]?.tone || 'default'}>{STATUS_META[e.status_to]?.label || e.status_to}</Badge>
+                            </span>
+                          )}
+                          {e.event === 'payment' && <Badge tone="success">Payment</Badge>}
+                          {e.event === 'created' && <Badge tone="info">Tracking started</Badge>}
+                        </td>
+                        <td className="py-2 pr-4 text-ink-600">
+                          {e.event === 'payment' && e.amount != null && <span className="font-semibold text-emerald-700">{peso(e.amount)} received · </span>}
+                          {e.detail || ''}
+                        </td>
+                        <td className="py-2 text-right whitespace-nowrap text-ink-500">{e.user_name || '—'}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

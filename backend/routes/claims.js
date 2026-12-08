@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const PhilhealthClaim = require('../models/PhilhealthClaim');
 const ConsultPackageClaim = require('../models/ConsultPackageClaim');
+const ReimbursementEvent = require('../models/ReimbursementEvent');
 const db = require('../config/db');
 const AuditLog = require('../models/AuditLog');
 const auth = require('../middleware/auth');
@@ -41,6 +42,47 @@ function claimLabel(c) {
 }
 
 const withLabel = (c) => (c ? { ...c, label: claimLabel(c), expected: expectedOf(c) } : null);
+
+const pesoFmt = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
+
+// Write ledger entries for what actually changed: status moves and money.
+// Best-effort — a ledger failure must never fail the claim update itself.
+async function logReimbursementEvents(kind, refId, before, after, userId) {
+  try {
+    if (!after) return;
+    const patientName = after.patient_name;
+    if (!before) {
+      await ReimbursementEvent.record({ kind, refId, patientName, event: 'created', statusTo: after.status, userId });
+      return;
+    }
+    if (before.status !== after.status) {
+      await ReimbursementEvent.record({
+        kind, refId, patientName, event: 'status',
+        statusFrom: before.status, statusTo: after.status, userId
+      });
+    }
+    const prevAmt = before.amount_received === null || before.amount_received === undefined ? null : Number(before.amount_received);
+    const newAmt = after.amount_received === null || after.amount_received === undefined ? null : Number(after.amount_received);
+    if (prevAmt !== newAmt) {
+      const delta = newAmt === null ? null : (prevAmt === null ? newAmt : newAmt - prevAmt);
+      const detail = newAmt === null
+        ? 'Received amount cleared'
+        : delta > 0
+          ? `Payment of ${pesoFmt(delta)} recorded — total received ${pesoFmt(newAmt)}`
+          : delta < 0
+            ? `Received amount corrected to ${pesoFmt(newAmt)}`
+            : null;
+      if (detail) {
+        await ReimbursementEvent.record({
+          kind, refId, patientName, event: 'payment',
+          amount: newAmt, detail, userId
+        });
+      }
+    }
+  } catch (e) {
+    console.warn('[claims] reimbursement event log failed:', e.message);
+  }
+}
 
 router.get('/', async (req, res) => {
   try {
@@ -93,6 +135,7 @@ router.patch('/consult-packages/:consultationId', async (req, res) => {
   try {
     const body = req.body || {};
     let claim = await ConsultPackageClaim.findByConsultationId(req.params.consultationId);
+    const before = claim; // null when this PATCH lazily creates the claim row
     if (!claim) {
       if (!body.package_code) {
         return res.status(400).json({ message: 'package_code is required to start tracking this package.' });
@@ -128,8 +171,18 @@ router.patch('/consult-packages/:consultationId', async (req, res) => {
       await ConsultPackageClaim.update(claim.id, data, req.user.id);
       result = { ok: true };
     }
-    await audit(req, 'UPDATE', claim.id, { status: claim.status }, { status: body.status ?? claim.status, ...data }, 'consult_package_claims');
-    res.json(result.claim || await ConsultPackageClaim.findById(claim.id));
+    const after = await ConsultPackageClaim.findById(claim.id);
+    await logReimbursementEvents('consult', claim.id, before, after, req.user.id);
+    await audit(req, 'UPDATE', claim.id, { status: before?.status }, { status: body.status ?? before?.status, ...data }, 'consult_package_claims');
+    res.json(after);
+  } catch (err) { routeError(res, err); }
+});
+
+// Reimbursement ledger — every status move and payment across both claim
+// kinds, newest first. Powers the History tab. Must sit before /:id.
+router.get('/events', async (req, res) => {
+  try {
+    res.json(await ReimbursementEvent.list({ limit: req.query.limit }));
   } catch (err) { routeError(res, err); }
 });
 
@@ -155,6 +208,7 @@ router.patch('/:id', async (req, res) => {
     const data = {};
     for (const key of EDITABLE) if (body[key] !== undefined) data[key] = body[key];
 
+    const before = claim;
     let result;
     if (body.status !== undefined) {
       result = await PhilhealthClaim.setStatus(claim.id, { ...data, status: body.status }, req.user.id);
@@ -163,8 +217,10 @@ router.patch('/:id', async (req, res) => {
       await PhilhealthClaim.update(claim.id, data, req.user.id);
       result = { ok: true };
     }
-    await audit(req, 'UPDATE', claim.id, { status: claim.status }, { status: body.status ?? claim.status, ...data });
-    res.json(withLabel(await PhilhealthClaim.findById(claim.id)));
+    const after = await PhilhealthClaim.findById(claim.id);
+    await logReimbursementEvents('stay', claim.id, before, after, req.user.id);
+    await audit(req, 'UPDATE', claim.id, { status: before.status }, { status: body.status ?? before.status, ...data });
+    res.json(withLabel(after));
   } catch (err) { routeError(res, err); }
 });
 

@@ -1019,6 +1019,25 @@ CREATE TABLE IF NOT EXISTS consult_package_claims (
 );
 CREATE INDEX IF NOT EXISTS idx_consult_package_claims_status ON consult_package_claims (status);
 
+-- Ledger of reimbursement events for both claim kinds (stay claims and
+-- consult package claims): status moves, payments received, filings.
+-- Written by the claims routes on every update; read by the History tab.
+CREATE TABLE IF NOT EXISTS reimbursement_events (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kind VARCHAR(10) NOT NULL CHECK (kind IN ('stay', 'consult')),
+  ref_id BIGINT NOT NULL,
+  patient_name VARCHAR(150),
+  event VARCHAR(30) NOT NULL,
+  status_from VARCHAR(20),
+  status_to VARCHAR(20),
+  amount NUMERIC(12,2),
+  detail TEXT,
+  user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_reimbursement_events_created ON reimbursement_events (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reimbursement_events_ref ON reimbursement_events (kind, ref_id);
+
 -- Internal-exam fields on labor entries (cervical effacement, presentation,
 -- vaginal bleeding) — completes the admission internal-exam baseline.
 ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS ie_effacement VARCHAR(20);

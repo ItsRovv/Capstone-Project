@@ -79,7 +79,7 @@ export function StepItems({
   const [category, setCategory] = useDraftState(`adm:${admission.id}:items-category`, 'all');
   // Medicines still need dose + route — they open a small prompt instead of staging.
   const [medFor, setMedFor] = useState(null);
-  const [medForm, setMedForm] = useState({ dose: '', route: '', used_for: 'mother' });
+  const [medForm, setMedForm] = useState({ dose: '', route: '', used_for: 'mother', quantity: '1' });
   const [amountsOpen, setAmountsOpen] = useState(false);
   const [reasonFor, setReasonFor] = useState(null);
   const [correcting, setCorrecting] = useState(null);
@@ -164,7 +164,7 @@ export function StepItems({
   function quickAdd(o) {
     if (busy) return;
     if (MED_CATEGORIES.has(o.category)) {
-      setMedForm({ dose: '', route: '', used_for: 'mother' });
+      setMedForm({ dose: '', route: '', used_for: 'mother', quantity: '1' });
       setAmountsOpen(false);
       setMedFor(o);
       return;
@@ -190,7 +190,7 @@ export function StepItems({
     if (!o) return;
     setBusy(true);
     const res = await postLine({
-      option_id: o.id, quantity: 1, used_for: medForm.used_for || 'mother',
+      option_id: o.id, quantity: Number(medForm.quantity) || 1, used_for: medForm.used_for || 'mother',
       ...(medForm.dose ? { dose: medForm.dose } : {}),
       ...(medForm.route ? { route: medForm.route } : {})
     });
@@ -578,32 +578,14 @@ export function StepItems({
           </div>
         )}
       >
-        <p className="text-sm text-ink-500 mb-3">How much and how it was given are the medication record — fill them in before recording.</p>
-        <div className="grid sm:grid-cols-3 gap-3">
+        <p className="text-sm text-ink-500 mb-3">How many, how much, and how it was given are the medication record — fill them in before recording.</p>
+        <div className="grid sm:grid-cols-4 gap-3">
+          <div>
+            <p className="text-sm font-medium text-ink-700 mb-1">How many</p>
+            <Stepper value={medForm.quantity} label={medFor?.label || 'item'} onChange={(q) => setMedForm((f) => ({ ...f, quantity: q }))} />
+          </div>
           <div className="sm:col-span-1">
             <Input label="Amount" placeholder="e.g. 500 ml, 1 ampule" value={medForm.dose} onChange={(e) => setMedForm((f) => ({ ...f, dose: e.target.value }))} />
-            <button
-              type="button"
-              onClick={() => setAmountsOpen((o) => !o)}
-              className="mt-2 w-full flex items-center justify-between rounded-lg border border-ink-200 bg-ink-50/60 px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-100/60 transition-colors"
-            >
-              <span>Common amounts{medForm.dose ? ` — ${medForm.dose}` : ''}</span>
-              <span className={`text-ink-400 transition-transform ${amountsOpen ? 'rotate-180' : ''}`}>▾</span>
-            </button>
-            {amountsOpen && (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {MED_AMOUNTS.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    onClick={() => { setMedForm((f) => ({ ...f, dose: a })); setAmountsOpen(false); }}
-                    className={`rounded-xl border px-4 py-2.5 text-sm font-bold whitespace-nowrap transition-colors ${medForm.dose === a ? 'border-primary-500 bg-primary-50 text-primary-800 ring-1 ring-primary-400' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300 hover:bg-primary-50/50'}`}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
           <Select label="Route" value={medForm.route} onChange={(e) => setMedForm((f) => ({ ...f, route: e.target.value }))}>
             <option value="">Choose…</option>
@@ -615,6 +597,28 @@ export function StepItems({
             </Select>
           )}
         </div>
+        <button
+          type="button"
+          onClick={() => setAmountsOpen((o) => !o)}
+          className="mt-3 w-full flex items-center justify-between rounded-lg border border-ink-200 bg-ink-50/60 px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-100/60 transition-colors"
+        >
+          <span>Common amounts{medForm.dose ? ` — ${medForm.dose}` : ''}</span>
+          <span className={`text-ink-400 transition-transform ${amountsOpen ? 'rotate-180' : ''}`}>▾</span>
+        </button>
+        {amountsOpen && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {MED_AMOUNTS.map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => { setMedForm((f) => ({ ...f, dose: a })); setAmountsOpen(false); }}
+                className={`rounded-xl border px-4 py-2.5 text-sm font-bold whitespace-nowrap transition-colors ${medForm.dose === a ? 'border-primary-500 bg-primary-50 text-primary-800 ring-1 ring-primary-400' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300 hover:bg-primary-50/50'}`}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+        )}
       </Modal>
 
       <ReasonModal

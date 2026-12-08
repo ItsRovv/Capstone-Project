@@ -221,6 +221,12 @@ export function AdmissionDetail() {
           />
         </section>
         <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />
+        {isClinical && (
+          <section>
+            <h3 className="text-sm font-semibold text-ink-700 mb-2">History of changes</h3>
+            <HistoryCard admissionId={admission.id} />
+          </section>
+        )}
       </div>
     );
   }
@@ -289,6 +295,16 @@ export function AdmissionDetail() {
     setStep(key);
   };
 
+  // Gestational age at delivery: prefer the server-computed value, else estimate
+  // from the pregnancy EDD (LMP + 280 fallback) and the birth time on the draft.
+  const gaDays = delivery?.gestational_age_days ?? (() => {
+    const p = detail.pregnancy;
+    const due = p?.edd ? new Date(p.edd) : p?.lmp ? new Date(new Date(p.lmp).getTime() + 280 * 864e5) : null;
+    const del = draft?.delivered_at ? new Date(draft.delivered_at) : delivery?.delivered_at ? new Date(delivery.delivered_at) : null;
+    if (!due || !del || Number.isNaN(+due) || Number.isNaN(+del)) return null;
+    return Math.round(280 - (+due - +del) / 864e5);
+  })();
+
   // A check mark means the required data for that step is in. An amber "!" means it has a warning.
   const progress = detail.progress || {};
   const babies = delivery?.newborns?.length || 0;
@@ -349,7 +365,7 @@ export function AdmissionDetail() {
   const markInLabor = () => run('labor', () => admissionService.markInLabor(id), 'Marked as in labor');
   const saveDelivery = async () => {
     if (!draft.delivered_at) return toast.error('Please enter the date and time of birth.');
-    const missingSex = draft.newborns.findIndex((b) => b.birth_status !== 'stillbirth' && !b.sex && (b.name || b.weight_grams !== '' || b.apgar_5 !== ''));
+    const missingSex = draft.newborns.findIndex((b) => b.birth_status !== 'stillbirth' && !b.sex && (b.name || b.weight_kg !== '' || b.apgar_5 !== ''));
     const sexNote = missingSex >= 0
       ? ` Note: ${draft.newborns.length > 1 ? `baby ${missingSex + 1}` : 'the baby'}'s sex is still blank — needed for the birth report.`
       : '';
@@ -357,7 +373,7 @@ export function AdmissionDetail() {
       const labor = await admissionService.labor(id).catch(() => []);
       if (!labor.length && !window.confirm('No labor entries recorded yet. Continue anyway?')) return null;
     }
-    const res = await run('delivery', () => admissionService.saveDelivery(id, draftToPayload(draft)), `Delivery saved. The pregnancy was marked as completed.${sexNote}`, deliveryDraftKey);
+    const res = await run('delivery', () => admissionService.saveDelivery(id, draftToPayload(draft, gaDays)), `Delivery saved. The pregnancy was marked as completed.${sexNote}`, deliveryDraftKey);
     if (res?.screeningDeferred) {
       toast.warning('Saved — but newborn screening was left unticked: it can only be recorded 24 hours after birth.');
     }
@@ -496,7 +512,7 @@ export function AdmissionDetail() {
             />
           )}
           {step === 'baby' && (
-            <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} multiplePregnancy={(admission.risk_flags || []).includes('multiple_pregnancy')} />
+            <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} multiplePregnancy={(admission.risk_flags || []).includes('multiple_pregnancy')} gestationalAgeDays={gaDays} />
           )}
           {step === 'discharge' && (
             <div className="space-y-6">
@@ -507,8 +523,6 @@ export function AdmissionDetail() {
               <PhilHealthClaimCard admissionId={admission.id} canEdit={isClinical} />
             </div>
           )}
-
-          {isClinical && <HistoryCard admissionId={admission.id} />}
 
           <div className="flex justify-between pt-2">
             <Button variant="ghost" disabled={step === STEPS[0].key} onClick={() => goToStep(STEPS[Math.max(0, STEPS.findIndex((s) => s.key === step) - 1)].key)}>Back</Button>

@@ -249,6 +249,7 @@ const newbornSchema = Joi.object({
   apgar_1: Joi.number().integer().min(0).max(10).allow(null, ''),
   apgar_5: Joi.number().integer().min(0).max(10).allow(null, ''),
   essential_care: Joi.array().items(optionCode).max(30).default([]),
+  size_class: Joi.string().valid('SGA', 'AGA', 'LGA').allow(null, ''),
   notes: shortText(2000)
 }).unknown(false);
 
@@ -416,6 +417,10 @@ const laborEntrySchema = Joi.object({
   station: Joi.string().valid('-3', '-2', '-1', '0', '+1', '+2', '+3').allow(null, ''),
   fetal_heart_rate: Joi.number().integer().min(VALID_RANGES.fetal_heart_rate[0]).max(VALID_RANGES.fetal_heart_rate[1]).allow(null, ''),
   membranes: Joi.string().valid(...MEMBRANES).allow(null, ''),
+  // Internal exam findings recorded with the labor check.
+  ie_effacement: Joi.string().valid('0', '20', '40', '60', '80', '100').allow(null, ''),
+  ie_presentation: Joi.string().valid('cephalic', 'breech', 'transverse', 'unknown').allow(null, ''),
+  ie_bleeding: Joi.string().valid('none', 'light', 'moderate', 'heavy').allow(null, ''),
   occurred_at: Joi.date().allow(null, ''),
   notes: shortText(2000),
   // Maternal vitals on the same labor check (partograph entry).

@@ -10,7 +10,7 @@ import { admissionService } from '../../services/admissionService';
 import { apiError } from '../../services/api';
 import { formatDay, toLocalInput } from '../../lib/admission';
 
-const EMPTY = { contractions: '', contraction_freq: '', contraction_secs: '', cervix_cm: '', station: '', fetal_heart_rate: '', membranes: '', occurred_at: '', notes: '', bp_systolic: '', bp_diastolic: '', pulse: '', resp_rate: '', temperature: '', spo2: '' };
+const EMPTY = { contractions: '', contraction_freq: '', contraction_secs: '', cervix_cm: '', station: '', fetal_heart_rate: '', membranes: '', occurred_at: '', notes: '', bp_systolic: '', bp_diastolic: '', pulse: '', resp_rate: '', temperature: '', spo2: '', ie_effacement: '', ie_presentation: '', ie_bleeding: '' };
 const NUMERIC_KEYS = ['cervix_cm', 'fetal_heart_rate', 'contraction_freq', 'contraction_secs', 'bp_systolic', 'bp_diastolic', 'pulse', 'resp_rate', 'temperature', 'spo2'];
 const MEMBRANES = {
   not_checked: 'Not checked',
@@ -22,6 +22,9 @@ const MEMBRANES = {
   unknown: 'Not known'
 };
 const STATIONS = ['-3', '-2', '-1', '0', '+1', '+2', '+3'];
+const EFFACEMENT = { '0': '0% (thick)', '20': '20%', '40': '40%', '60': '60%', '80': '80%', '100': '100% (paper-thin)' };
+const PRESENTATION = { cephalic: 'Cephalic (head down)', breech: 'Breech (bottom first)', transverse: 'Transverse', unknown: 'Not determined' };
+const BLEEDING = { none: 'No bleeding', light: 'Light spotting', moderate: 'Moderate bleeding', heavy: 'Heavy bleeding' };
 // Default, to be confirmed by the clinic midwife/doctor (backend/config/clinicalThresholds.js).
 const PROLONGED_HOURS = 4;
 const whenOf = (r) => r.occurred_at || r.recorded_at;
@@ -200,6 +203,23 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
             />
           </div>
           <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-2">Internal exam (same check)</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <Select label="Effacement" labelLg="Cervix thinning (effacement)" value={form.ie_effacement} onChange={set('ie_effacement')}>
+                <option value="">Not checked</option>
+                {Object.entries(EFFACEMENT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </Select>
+              <Select label="Presentation" labelLg="Baby's position" value={form.ie_presentation} onChange={set('ie_presentation')}>
+                <option value="">Not checked</option>
+                {Object.entries(PRESENTATION).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </Select>
+              <Select label="Bleeding" labelLg="Vaginal bleeding" value={form.ie_bleeding} onChange={set('ie_bleeding')}>
+                <option value="">Not checked</option>
+                {Object.entries(BLEEDING).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </Select>
+            </div>
+          </div>
+          <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-2">Mother's vitals (same check)</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <Input label="BP top" labelLg="BP top (systolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_systolic} onChange={set('bp_systolic')} />
@@ -249,7 +269,14 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
                   <td className="px-3 py-2.5">
                     {[r.contraction_freq != null ? `${r.contraction_freq} per 10 min` : null, r.contraction_secs != null ? `${r.contraction_secs} sec` : null, r.contractions].filter(Boolean).join(', ') || '—'}
                   </td>
-                  <td className="px-3 py-2.5 text-center whitespace-nowrap">{r.cervix_cm === null || r.cervix_cm === undefined ? '—' : `${r.cervix_cm} cm`}</td>
+                  <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                    {r.cervix_cm === null || r.cervix_cm === undefined ? '—' : `${r.cervix_cm} cm`}
+                    {(r.ie_effacement || r.ie_presentation || r.ie_bleeding) && (
+                      <span className="block text-xs text-ink-500 font-normal">
+                        {[EFFACEMENT[r.ie_effacement], PRESENTATION[r.ie_presentation], BLEEDING[r.ie_bleeding]].filter(Boolean).join(' · ')}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2.5 text-center whitespace-nowrap">{r.station || '—'}</td>
                   <td className={`px-3 py-2.5 text-center whitespace-nowrap ${r.fetal_heart_rate && (r.fetal_heart_rate < 110 || r.fetal_heart_rate > 160) ? 'bg-red-100 text-red-800 font-semibold' : ''}`}>{r.fetal_heart_rate ?? '—'}</td>
                   <td className="px-3 py-2.5 text-center whitespace-nowrap">

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../Icon';
 import { admissionService } from '../../services/admissionService';
 import { formatDateTime, fromLocalInput, toLocalInput } from '../../lib/admission';
+import { classifyNewborn, TERM_MEASUREMENT_HINTS } from '../../constants/newbornStandards';
 
 const PROBLEMS = [
   { code: 'prolonged_labor', label: 'Prolonged labor' },
@@ -17,7 +18,7 @@ const PROBLEMS = [
 ];
 
 const blankBaby = () => ({
-  birth_status: 'live', born_at: '', death_at: '', death_cause: '', name: '', sex: '', weight_grams: '', length_cm: '', head_circumference_cm: '', chest_circumference_cm: '',
+  birth_status: 'live', born_at: '', death_at: '', death_cause: '', name: '', sex: '', weight_kg: '', length_cm: '', head_circumference_cm: '', chest_circumference_cm: '',
   abdominal_circumference_cm: '', apgar_1: '', apgar_5: '', essential_care: [], notes: ''
 });
 
@@ -47,6 +48,8 @@ export function deliveryToDraft(delivery) {
     perineum: delivery.perineum || '',
     oxytocin_given: delivery.oxytocin_given === null || delivery.oxytocin_given === undefined ? '' : delivery.oxytocin_given ? 'yes' : 'no',
     oxytocin_at: delivery.oxytocin_at ? toLocalInput(delivery.oxytocin_at) : '',
+    gestational_age_days: delivery.gestational_age_days ?? null,
+    ga_class: delivery.ga_class || '',
     newborns: delivery.newborns?.length
       ? delivery.newborns.map((b) => ({
           birth_status: b.birth_status || 'live',
@@ -55,7 +58,7 @@ export function deliveryToDraft(delivery) {
           death_cause: b.death_cause || '',
           name: b.name || '',
           sex: b.sex || '',
-          weight_grams: b.weight_grams ?? '',
+          weight_kg: b.weight_grams != null && b.weight_grams !== '' ? String(Number(b.weight_grams) / 1000) : '',
           length_cm: b.length_cm ?? '',
           head_circumference_cm: b.head_circumference_cm ?? '',
           chest_circumference_cm: b.chest_circumference_cm ?? '',
@@ -70,7 +73,7 @@ export function deliveryToDraft(delivery) {
   };
 }
 
-export function draftToPayload(draft) {
+export function draftToPayload(draft, gaDays) {
   const text = (v) => (String(v ?? '').trim() === '' ? null : String(v).trim());
   const num = (v) => (String(v ?? '').trim() === '' ? null : Number(v));
   return {
@@ -88,12 +91,13 @@ export function draftToPayload(draft) {
     oxytocin_at: draft.oxytocin_given === 'yes' && draft.oxytocin_at ? fromLocalInput(draft.oxytocin_at) : null,
     // A baby row the staff never touched is not sent.
     newborns: draft.newborns
-      .filter((b) => b.name || b.sex || (b.birth_status && b.birth_status !== 'live') || ['weight_grams', 'length_cm', 'head_circumference_cm', 'chest_circumference_cm', 'abdominal_circumference_cm', 'apgar_1', 'apgar_5'].some((k) => b[k] !== '') || b.essential_care.length || b.notes || b.death_at || b.death_cause)
+      .filter((b) => b.name || b.sex || (b.birth_status && b.birth_status !== 'live') || ['weight_kg', 'length_cm', 'head_circumference_cm', 'chest_circumference_cm', 'abdominal_circumference_cm', 'apgar_1', 'apgar_5'].some((k) => b[k] !== '') || b.essential_care.length || b.notes || b.death_at || b.death_cause)
       .map((b) => ({
         birth_status: b.birth_status || 'live', born_at: b.born_at ? fromLocalInput(b.born_at) : null,
         death_at: isDeath(b) && b.death_at ? fromLocalInput(b.death_at) : null,
         death_cause: isDeath(b) ? text(b.death_cause) : null,
-        name: text(b.name), sex: text(b.sex), weight_grams: num(b.weight_grams), length_cm: num(b.length_cm),
+        name: text(b.name), sex: text(b.sex), weight_grams: b.weight_kg === '' || b.weight_kg == null ? null : Math.round(Number(b.weight_kg) * 1000), length_cm: num(b.length_cm),
+        size_class: classifyNewborn({ weightGrams: b.weight_kg === '' || b.weight_kg == null ? null : Math.round(Number(b.weight_kg) * 1000), gaDays: gaDays ?? draft.gestational_age_days, sex: b.sex }).sizeClass,
         head_circumference_cm: num(b.head_circumference_cm), chest_circumference_cm: num(b.chest_circumference_cm),
         abdominal_circumference_cm: num(b.abdominal_circumference_cm), apgar_1: num(b.apgar_1), apgar_5: num(b.apgar_5),
         essential_care: b.essential_care, notes: text(b.notes)
@@ -136,6 +140,19 @@ export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave
           </Select>
         </div>
 
+        {draft.ga_class && (
+          <div className={`rounded-lg border px-3 py-2 text-sm ${
+            draft.ga_class === 'post_term' ? 'border-amber-300 bg-amber-50 text-amber-900'
+            : draft.ga_class === 'preterm' ? 'border-sky-300 bg-sky-50 text-sky-900'
+            : 'border-emerald-300 bg-emerald-50 text-emerald-900'}`}>
+            <span className="font-semibold">
+              {draft.ga_class === 'post_term' ? 'Post-term (overdue)' : draft.ga_class === 'preterm' ? 'Preterm birth' : 'Term birth'}
+            </span>
+            {draft.gestational_age_days != null && <span className="ml-2">{draft.gestational_age_days} days at delivery</span>}
+            {draft.ga_class === 'post_term' && <p className="mt-1 text-xs">Born at ≥42 weeks — document fetal well-being assessment before discharge planning.</p>}
+          </div>
+        )}
+
         <div>
           <p className="text-sm font-medium text-ink-700">Who attended the birth?</p>
           <p className="text-xs text-ink-500 mb-2">Choose from the midwives and doctors. You can pick more than one.</p>
@@ -150,21 +167,26 @@ export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave
           </div>
         </div>
 
-        <div>
-          <p className="text-sm font-medium text-ink-700 mb-2">Any problems during delivery?</p>
-          <div className="grid sm:grid-cols-2 gap-2">
-            {PROBLEMS.map((pr) => (
-              <label key={pr.code} className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${draft.problems.includes(pr.code) ? 'border-red-300 bg-red-50 text-red-900' : 'border-ink-200 bg-white text-ink-700'}`}>
-                <input type="checkbox" className="h-4 w-4 rounded border-ink-300 text-red-600" checked={draft.problems.includes(pr.code)} onChange={() => toggle('problems', pr.code)} />
-                <span>{pr.label}</span>
-              </label>
-            ))}
+        <details className="rounded-lg border border-ink-200 p-3" open={draft.problems.length > 0}>
+          <summary className="cursor-pointer text-sm font-medium text-ink-700 flex items-center justify-between">
+            Any problems during delivery?
+            <span className="text-xs text-ink-400">{draft.problems.length ? `${draft.problems.length} ticked` : 'None ticked'}</span>
+          </summary>
+          <div className="mt-3">
+            <div className="grid sm:grid-cols-2 gap-2">
+              {PROBLEMS.map((pr) => (
+                <label key={pr.code} className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${draft.problems.includes(pr.code) ? 'border-red-300 bg-red-50 text-red-900' : 'border-ink-200 bg-white text-ink-700'}`}>
+                  <input type="checkbox" className="h-4 w-4 rounded border-ink-300 text-red-600" checked={draft.problems.includes(pr.code)} onChange={() => toggle('problems', pr.code)} />
+                  <span>{pr.label}</span>
+                </label>
+              ))}
+            </div>
+            {draft.problems.length > 0 && <p className="mt-2 text-sm font-semibold text-red-800">A problem is ticked. After saving you will be asked about a referral.</p>}
+            <div className="mt-2">
+              <Textarea label="Notes about the delivery (optional)" rows={2} value={draft.complications} onChange={set('complications')} />
+            </div>
           </div>
-          {draft.problems.length > 0 && <p className="mt-2 text-sm font-semibold text-red-800">A problem is ticked. After saving you will be asked about a referral.</p>}
-          <div className="mt-2">
-            <Textarea label="Notes about the delivery (optional)" rows={2} value={draft.complications} onChange={set('complications')} />
-          </div>
-        </div>
+        </details>
 
         <div className="rounded-lg border border-ink-200 p-3 space-y-3">
           <p className="text-sm font-medium text-ink-700">Mother</p>
@@ -181,7 +203,6 @@ export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave
               <option value="intact">Intact</option>
               <option value="tear_1">1st degree tear</option>
               <option value="tear_2">2nd degree tear</option>
-              <option value="episiotomy">Episiotomy</option>
             </Select>
             <Select label="Oxytocin given" value={draft.oxytocin_given} onChange={set('oxytocin_given')}>
               <option value="">Not recorded</option>
@@ -224,25 +245,32 @@ function BabyCardInfo({ record, deliveredAt }) {
 }
 
 // Same limits as THRESHOLDS.newborn in backend/config/clinicalThresholds.js.
-const LOW_BIRTH_WEIGHT_G = 2500;
 const LOW_APGAR_5 = 7;
+const babyGrams = (b) => (b.weight_kg === '' || b.weight_kg == null ? null : Math.round(Number(b.weight_kg) * 1000));
 function newbornAlerts(b) {
+  const grams = babyGrams(b);
   const out = [];
-  if (b.weight_grams !== '' && Number(b.weight_grams) < LOW_BIRTH_WEIGHT_G) out.push('Low birth weight');
+  if (grams !== null && Number.isFinite(grams) && grams < 2500) out.push('Low birth weight');
+  if (grams !== null && Number.isFinite(grams) && grams >= 4000) out.push('Macrosomia (large baby)');
   if (b.apgar_5 !== '' && Number(b.apgar_5) < LOW_APGAR_5) out.push('Low 5-minute APGAR');
   return out;
 }
+const SIZE_BADGE = {
+  SGA: { label: 'SGA — small for gestational age', cls: 'bg-sky-100 text-sky-800 border-sky-200' },
+  AGA: { label: 'AGA — appropriate for gestational age', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  LGA: { label: 'LGA — large for gestational age', cls: 'bg-amber-100 text-amber-800 border-amber-200' }
+};
 
 const PLURALITY = {
   1: 'Single baby', 2: 'Twins', 3: 'Triplets', 4: 'Quadruplets', 5: 'Quintuplets',
   6: 'Sextuplets', 7: 'Septuplets', 8: 'Octuplets', 9: 'Nonuplets', 10: 'Decuplets'
 };
 const MAX_BABIES = 10;
-const babyTouched = (b) => b.name || b.sex || b.weight_grams !== '' || b.length_cm !== '' ||
+const babyTouched = (b) => b.name || b.sex || b.weight_kg !== '' || b.length_cm !== '' ||
   b.head_circumference_cm !== '' || b.chest_circumference_cm !== '' || b.abdominal_circumference_cm !== '' ||
   b.apgar_1 !== '' || b.apgar_5 !== '' || b.essential_care.length || b.notes || b.birth_status !== 'live' || b.born_at || b.death_at || b.death_cause;
 
-export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, record, onRefer, multiplePregnancy }) {
+export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, record, onRefer, multiplePregnancy, gestationalAgeDays }) {
   const care = byGroup.newborn_care || [];
   const alerts = [...new Set(draft.newborns.flatMap(newbornAlerts))];
   const babyCount = draft.newborns.length;
@@ -303,6 +331,17 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
             )}
           </div>
           <BabyCardInfo record={record} deliveredAt={draft.delivered_at} />
+          {(() => {
+            const cls = classifyNewborn({ weightGrams: babyGrams(b), gaDays: gestationalAgeDays ?? draft.gestational_age_days, sex: b.sex });
+            if (!cls.sizeClass) return null;
+            const badge = SIZE_BADGE[cls.sizeClass];
+            return (
+              <p className={`mt-3 inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${badge.cls}`}>
+                {badge.label}
+                {cls.p10 != null && cls.p90 != null && ` (expected ${cls.p10}–${cls.p90} g for ${Math.floor((gestationalAgeDays ?? draft.gestational_age_days) / 7)}w)`}
+              </p>
+            );
+          })()}
           <fieldset disabled={!canEdit} className="space-y-4 mt-4">
             <Input label="Baby's name" value={b.name} onChange={(e) => setBaby(i, { name: e.target.value })} />
             <div className="grid sm:grid-cols-2 gap-4">
@@ -328,7 +367,7 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
               <Select
                 label="Sex" value={b.sex} onChange={(e) => setBaby(i, { sex: e.target.value })}
                 hint={b.birth_status !== 'stillbirth' && !b.sex
-                  ? (b.name || b.weight_grams !== '' || b.apgar_5 !== ''
+                  ? (b.name || b.weight_kg !== '' || b.apgar_5 !== ''
                       ? 'Needed for the birth report — you can save without it and pick it later.'
                       : 'Needed for the birth report.')
                   : undefined}
@@ -338,11 +377,21 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
                 <option value="Male">Boy</option>
                 <option value="Other">Undetermined (needs a doctor check)</option>
               </Select>
-              <Input label="Birth weight (grams)" inputMode="numeric" hint="Example: 3100 for 3.1 kg" value={b.weight_grams} onChange={(e) => setBaby(i, { weight_grams: e.target.value })} />
-              <Input label="Birth length (cm)" inputMode="decimal" value={b.length_cm} onChange={(e) => setBaby(i, { length_cm: e.target.value })} />
-              <Input label="Head circumference, HC (cm)" inputMode="decimal" value={b.head_circumference_cm} onChange={(e) => setBaby(i, { head_circumference_cm: e.target.value })} />
-              <Input label="Chest circumference, CC (cm)" inputMode="decimal" value={b.chest_circumference_cm} onChange={(e) => setBaby(i, { chest_circumference_cm: e.target.value })} />
-              <Input label="Abdominal circumference, AC (cm)" inputMode="decimal" value={b.abdominal_circumference_cm} onChange={(e) => setBaby(i, { abdominal_circumference_cm: e.target.value })} />
+              <Input
+                label="Birth weight (kg)"
+                inputMode="decimal"
+                placeholder="e.g. 3.2"
+                hint={[
+                  b.weight_kg !== '' && b.weight_kg != null && Number.isFinite(Number(b.weight_kg)) ? `${Math.round(Number(b.weight_kg) * 1000)} g` : 'Example: 3.1 for 3100 g',
+                  (() => { const c = classifyNewborn({ weightGrams: babyGrams(b), gaDays: gestationalAgeDays ?? draft.gestational_age_days, sex: b.sex }); return c.sizeClass ? `Size: ${c.sizeClass}` : null; })()
+                ].filter(Boolean).join(' · ')}
+                value={b.weight_kg}
+                onChange={(e) => setBaby(i, { weight_kg: e.target.value })}
+              />
+              <Input label="Birth length (cm)" inputMode="decimal" hint={TERM_MEASUREMENT_HINTS.length_cm} value={b.length_cm} onChange={(e) => setBaby(i, { length_cm: e.target.value })} />
+              <Input label="Head circumference, HC (cm)" inputMode="decimal" hint={TERM_MEASUREMENT_HINTS.head_circumference_cm} value={b.head_circumference_cm} onChange={(e) => setBaby(i, { head_circumference_cm: e.target.value })} />
+              <Input label="Chest circumference, CC (cm)" inputMode="decimal" hint={TERM_MEASUREMENT_HINTS.chest_circumference_cm} value={b.chest_circumference_cm} onChange={(e) => setBaby(i, { chest_circumference_cm: e.target.value })} />
+              <Input label="Abdominal circumference, AC (cm)" inputMode="decimal" hint={TERM_MEASUREMENT_HINTS.abdominal_circumference_cm} value={b.abdominal_circumference_cm} onChange={(e) => setBaby(i, { abdominal_circumference_cm: e.target.value })} />
               <Input label="Baby's score at 1 minute (0 to 10)" inputMode="numeric" hint="Also called APGAR." value={b.apgar_1} onChange={(e) => setBaby(i, { apgar_1: e.target.value })} />
               <Input label="Baby's score at 5 minutes (0 to 10)" inputMode="numeric" value={b.apgar_5} onChange={(e) => setBaby(i, { apgar_5: e.target.value })} />
             </div>

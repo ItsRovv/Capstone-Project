@@ -983,3 +983,41 @@ ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS served_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pregnancies_one_active
   ON pregnancies (patient_id)
   WHERE LOWER(COALESCE(status, '')) NOT IN ('delivered', 'discharged', 'completed');
+
+-- Gestational age at delivery (WHO: preterm <259d, term 259-293d, post-term >=294d)
+-- and newborn size classification fields.
+ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS gestational_age_days INT;
+ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS ga_class VARCHAR(20);
+ALTER TABLE newborns ADD COLUMN IF NOT EXISTS size_class VARCHAR(10);
+
+-- ANC/postpartum package reimbursement tracking (separate from admission claims —
+-- packages are claimed per package/trimester, not per stay).
+CREATE TABLE IF NOT EXISTS consult_package_claims (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  consultation_id BIGINT NOT NULL UNIQUE REFERENCES consultations(id) ON DELETE CASCADE,
+  patient_id BIGINT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  patient_name VARCHAR(150),
+  package_code VARCHAR(20) NOT NULL,
+  package_rate NUMERIC(12,2) NOT NULL DEFAULT 0,
+  status VARCHAR(20) NOT NULL DEFAULT 'not_submitted',
+  claim_number VARCHAR(60),
+  transmittal_no VARCHAR(60),
+  transmission_control_no VARCHAR(60),
+  filed_at TIMESTAMPTZ,
+  paid_at TIMESTAMPTZ,
+  amount_received NUMERIC(12,2),
+  deficiency_note TEXT,
+  denial_reason TEXT,
+  notes TEXT,
+  created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  updated_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_consult_package_claims_status ON consult_package_claims (status);
+
+-- Internal-exam fields on labor entries (cervical effacement, presentation,
+-- vaginal bleeding) — completes the admission internal-exam baseline.
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS ie_effacement VARCHAR(20);
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS ie_presentation VARCHAR(30);
+ALTER TABLE labor_entries ADD COLUMN IF NOT EXISTS ie_bleeding VARCHAR(30);

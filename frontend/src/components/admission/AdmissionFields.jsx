@@ -16,6 +16,18 @@ export const COVERAGE_OPTIONS = [
   { value: 'philhealth_dependent', label: 'PhilHealth (dependent)' }
 ];
 
+// Common reasons mothers come to the clinic for admission (ICD-10 O-codes for reporting).
+export const CHIEF_COMPLAINT_OPTIONS = [
+  'Labor pain / contractions',
+  'Water broke (ROM)',
+  'Bleeding',
+  'Reduced fetal movement',
+  'Routine check-up',
+  'Referred from another facility',
+  'Postpartum concern',
+  'Other'
+];
+
 // Short obstetric list. To be verified by the clinic doctor. The field stays optional.
 export const ICD_OBSTETRIC = [
   { code: 'O80', label: 'Single spontaneous delivery' },
@@ -237,13 +249,31 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
 
       {!hideClinical && (
         <>
-          <Textarea
-            label="Why did the patient come in?"
-            rows={2}
-            value={form.chief_complaint}
-            onChange={set('chief_complaint')}
-            placeholder="Example: contractions every 5 minutes since morning"
-          />
+          <div>
+            <p className="text-sm font-medium text-ink-700 mb-1.5">Why did the patient come in?</p>
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {CHIEF_COMPLAINT_OPTIONS.map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, chief_complaint: f.chief_complaint === reason ? '' : reason }))}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    form.chief_complaint === reason
+                      ? 'border-teal-600 bg-teal-600 text-white'
+                      : 'border-ink-200 bg-white text-ink-600 hover:border-teal-400 hover:text-teal-700'
+                  }`}
+                >
+                  {reason}
+                </button>
+              ))}
+            </div>
+            <Textarea
+              rows={2}
+              value={form.chief_complaint}
+              onChange={set('chief_complaint')}
+              placeholder="Pick a reason above or describe it — e.g. contractions every 5 minutes since morning"
+            />
+          </div>
 
           <details className="rounded-lg border border-ink-200 p-3" open>
             <summary className="cursor-pointer text-sm font-medium text-ink-700">Check-up on arrival</summary>

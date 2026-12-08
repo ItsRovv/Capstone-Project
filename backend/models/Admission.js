@@ -164,18 +164,21 @@ class Admission {
     return db.transaction(async (tx) => {
       const [result] = await tx.execute(
         `INSERT INTO deliveries (admission_id, delivered_at, delivery_type, attendant, complications, problems, attendant_ids,
-                                 placenta, placenta_at, blood_loss_ml, perineum, oxytocin_given, oxytocin_at)
-         VALUES (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?)
+                                 placenta, placenta_at, blood_loss_ml, perineum, oxytocin_given, oxytocin_at,
+                                 gestational_age_days, ga_class)
+         VALUES (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (admission_id) DO UPDATE SET
            delivered_at = EXCLUDED.delivered_at, delivery_type = EXCLUDED.delivery_type,
            attendant = EXCLUDED.attendant, complications = EXCLUDED.complications, problems = EXCLUDED.problems,
            attendant_ids = EXCLUDED.attendant_ids, placenta = EXCLUDED.placenta, placenta_at = EXCLUDED.placenta_at,
            blood_loss_ml = EXCLUDED.blood_loss_ml, perineum = EXCLUDED.perineum,
-           oxytocin_given = EXCLUDED.oxytocin_given, oxytocin_at = EXCLUDED.oxytocin_at
+           oxytocin_given = EXCLUDED.oxytocin_given, oxytocin_at = EXCLUDED.oxytocin_at,
+           gestational_age_days = EXCLUDED.gestational_age_days, ga_class = EXCLUDED.ga_class
          RETURNING id`,
         [admissionId, d.delivered_at ?? new Date(), clean(d.delivery_type), clean(d.attendant), clean(d.complications),
          JSON.stringify(d.problems ?? []), JSON.stringify(d.attendant_ids ?? []), clean(d.placenta), clean(d.placenta_at),
-         clean(d.blood_loss_ml), clean(d.perineum), d.oxytocin_given ?? null, clean(d.oxytocin_at)]
+         clean(d.blood_loss_ml), clean(d.perineum), d.oxytocin_given ?? null, clean(d.oxytocin_at),
+         clean(d.gestational_age_days), clean(d.ga_class)]
       );
       const deliveryId = result.insertId;
       await tx.execute('DELETE FROM newborns WHERE delivery_id = ?', [deliveryId]);
@@ -184,13 +187,13 @@ class Admission {
         await tx.execute(
           `INSERT INTO newborns (delivery_id, name, sex, weight_grams, length_cm, head_circumference_cm,
                                  chest_circumference_cm, abdominal_circumference_cm, apgar_1, apgar_5, essential_care, notes,
-                                 birth_status, born_at, death_at, death_cause)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)`,
+                                 birth_status, born_at, death_at, death_cause, size_class)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)`,
           [deliveryId, clean(b.name), clean(b.sex), clean(b.weight_grams), clean(b.length_cm),
            clean(b.head_circumference_cm), clean(b.chest_circumference_cm), clean(b.abdominal_circumference_cm),
            clean(b.apgar_1), clean(b.apgar_5), JSON.stringify(b.essential_care ?? []), clean(b.notes),
            b.birth_status || 'live', clean(b.born_at) ?? d.delivered_at ?? null,
-           clean(b.death_at), clean(b.death_cause)]
+           clean(b.death_at), clean(b.death_cause), clean(b.size_class)]
         );
       }
       await tx.execute(
@@ -648,11 +651,13 @@ class Admission {
     const [result] = await db.execute(
       `INSERT INTO labor_entries (admission_id, contractions, cervix_cm, fetal_heart_rate, membranes, notes, recorded_by,
                                   contraction_freq, contraction_secs, station, occurred_at,
-                                  bp_systolic, bp_diastolic, pulse, resp_rate, temperature, spo2)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                  bp_systolic, bp_diastolic, pulse, resp_rate, temperature, spo2,
+                                  ie_effacement, ie_presentation, ie_bleeding)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [admissionId, clean(d.contractions), clean(d.cervix_cm), clean(d.fetal_heart_rate), clean(d.membranes), clean(d.notes), userId ?? null,
        clean(d.contraction_freq), clean(d.contraction_secs), clean(d.station), clean(d.occurred_at),
-       clean(d.bp_systolic), clean(d.bp_diastolic), clean(d.pulse), clean(d.resp_rate), clean(d.temperature), clean(d.spo2)]
+       clean(d.bp_systolic), clean(d.bp_diastolic), clean(d.pulse), clean(d.resp_rate), clean(d.temperature), clean(d.spo2),
+       clean(d.ie_effacement), clean(d.ie_presentation), clean(d.ie_bleeding)]
     );
     return result.insertId;
   }

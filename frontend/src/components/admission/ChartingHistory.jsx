@@ -44,6 +44,12 @@ export const feedSummary = (r) => {
     if (r.station) parts.push(`Station ${r.station}`);
     if (r.fetal_heart_rate) parts.push(`FHR ${r.fetal_heart_rate}`);
     if (r.membranes) parts.push(`Membranes: ${r.membranes}`);
+    const ie = [
+      r.ie_effacement ? `Effaced ${r.ie_effacement}%` : null,
+      r.ie_presentation ? `Presentation: ${r.ie_presentation}` : null,
+      r.ie_bleeding && r.ie_bleeding !== 'none' ? `Bleeding: ${r.ie_bleeding}` : null
+    ].filter(Boolean);
+    if (ie.length) parts.push(`IE: ${ie.join(', ')}`);
     return parts.join(' · ') || '—';
   }
   const qty = r.quantity != null ? ` ×${r.quantity}${r.unit ? ` ${r.unit}` : ''}` : '';
@@ -122,6 +128,9 @@ export function EntryDetails({ row }) {
           <Field label="Station" value={row.station} />
           <Field label="Fetal heart rate" value={row.fetal_heart_rate} />
           <Field label="Membranes" value={row.membranes} />
+          <Field label="Effacement" value={row.ie_effacement != null && row.ie_effacement !== '' ? `${row.ie_effacement}%` : null} />
+          <Field label="Presentation" value={row.ie_presentation} />
+          <Field label="Bleeding (IE)" value={row.ie_bleeding} />
         </div>
         {row.notes && (
           <div>

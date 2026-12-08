@@ -340,6 +340,7 @@ router.get('/prefill/:patientId', requireAdmissionOps, async (req, res) => {
         tracking: tracking && pick(tracking, ['month_year', 'edd', 'obIndex', 'docSubmitted', 'deliveryDate'])
       },
       activeAdmissionId: active?.id || null,
+      suggestedRiskFlags: svc.suggestRiskFlags(patient, pregnancies),
       requireConsent: settings.require_consent !== 'false'
     });
   } catch (err) { routeError(res, err); }
@@ -587,6 +588,24 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
       value.attendant_ids = validIds;
       value.attendant = [...names, ...extra].join(', ') || null;
     }
+    // Gestational age at delivery (WHO): preterm <259d, term 259–293d,
+    // post-term ≥294d. Derived from the pregnancy's EDD (LMP + 280 as fallback).
+    // Best-effort — a missing pregnancy record must never block the save.
+    try {
+      const pregnancies = await Pregnancy.findByPatientId(a.patient_id);
+      const ongoing = (pregnancies || []).find((p) => String(p.status || '').toLowerCase() === 'ongoing') || (pregnancies || [])[0];
+      const due = ongoing?.edd ? new Date(ongoing.edd)
+        : ongoing?.lmp ? new Date(new Date(ongoing.lmp).getTime() + 280 * 864e5) : null;
+      if (due && !Number.isNaN(due.getTime())) {
+        const delivered = new Date(value.delivered_at || Date.now());
+        const gaDays = Math.round(280 - (due.getTime() - delivered.getTime()) / 864e5);
+        value.gestational_age_days = gaDays;
+        value.ga_class = gaDays < 259 ? 'preterm' : gaDays <= 293 ? 'term' : 'post_term';
+      }
+    } catch (e) {
+      console.warn('[admission] could not compute gestational age:', e.message);
+    }
+
     const conflict = svc.deliveryRiskConflict({
       riskFlags: a.risk_flags, ackReason: a.risk_ack_reason, deliveryType: value.delivery_type
     });

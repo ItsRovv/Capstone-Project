@@ -109,7 +109,9 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
           chief_complaint: f.chief_complaint || info.latestConsultation?.chief_complaint || '',
           admission_type: f.admission_type || info.suggestedAdmissionType || '',
           // Member PIN saved on the patient profile carries into the admission.
-          philhealth_pin: f.philhealth_pin || info.record?.philhealth_pin || ''
+          philhealth_pin: f.philhealth_pin || info.record?.philhealth_pin || '',
+          // Warning signs auto-checked from her records — staff can still untick.
+          risk_flags: [...new Set([...(f.risk_flags || []), ...(info.suggestedRiskFlags || [])])]
         }));
       })
       .catch((err) => !cancelled && toast.error(apiError(err, 'Could not load the patient details')))
@@ -175,6 +177,20 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
             </div>
           )}
           {prefill?.record && <PatientRecordCard record={prefill.record} pregnancy={prefill.pregnancy} />}
+          {prefill?.record && (prefill.record.allergies || prefill.record.medications || prefill.record.illnesses) && (
+            <div className="rounded-lg border border-red-200 bg-red-50/60 px-3 py-2.5 text-sm space-y-1">
+              <p className="font-semibold text-red-800 text-xs uppercase tracking-wider">Safety alerts — from her profile</p>
+              {prefill.record.allergies && <p className="text-red-800"><span className="font-medium">Allergies:</span> {prefill.record.allergies}</p>}
+              {prefill.record.medications && <p className="text-ink-700"><span className="font-medium">Current medications:</span> {prefill.record.medications}</p>}
+              {prefill.record.illnesses && <p className="text-ink-700"><span className="font-medium">Past/present illness:</span> {prefill.record.illnesses}</p>}
+              <p className="text-xs text-ink-500">Check before giving any medication or item. <Link to={`/patients/${patient.id}`} onClick={onClose} className="text-primary-700 underline">Edit profile</Link></p>
+            </div>
+          )}
+          {prefill?.suggestedRiskFlags?.length > 0 && (
+            <p className="text-xs text-ink-500 -mt-2">
+              {prefill.suggestedRiskFlags.length} warning sign{prefill.suggestedRiskFlags.length > 1 ? 's' : ''} auto-checked below from her records — review and untick if not applicable.
+            </p>
+          )}
           {prefill && (prefill.pregnancy || prefill.latestConsultation) && (
             <div className="rounded-lg border border-primary-100 bg-primary-50/50 px-3 py-2.5 text-sm text-ink-700">
               <p className="font-medium text-primary-800 mb-1">Already on file</p>

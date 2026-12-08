@@ -223,13 +223,52 @@ function buildPatientRecord(patient, now = new Date()) {
     mother_tel: mother.contact_number || null,
     father_address: father.address || null,
     father_tel: father.contact_number || null,
-    allergies: allergyList.join(', ') || null
+    allergies: allergyList.join(', ') || null,
+    medications: (Array.isArray(medInfo.medications_supplements) ? medInfo.medications_supplements : [])
+      .map((m) => (typeof m === 'string' ? m : m?.name || m?.medication || '')).map((s) => String(s).trim()).filter(Boolean).join(', ') || null,
+    illnesses: (Array.isArray(medInfo.illness_history) ? medInfo.illness_history : [])
+      .filter((r) => r && r.personal)
+      .map((r) => String(r.condition || '').trim()).filter(Boolean).join(', ') || null
   };
 }
 
 // New = nothing on file yet. Old = she has been here before (an earlier stay or a check-up).
 function suggestAdmissionType({ priorAdmissions = 0, consultations = 0 } = {}) {
   return priorAdmissions > 0 || consultations > 0 ? 'old' : 'new';
+}
+
+// Auto-check the admission "warning signs — from her history" group from what
+// is already on file: illness_history on the profile and pregnancy_history rows
+// on past pregnancies. Returns flag codes; staff can still untick any of them.
+function suggestRiskFlags(patient, pregnancies = []) {
+  const flags = new Set();
+  const medInfo = patient?.medical_info && typeof patient.medical_info === 'object' ? patient.medical_info : {};
+  const illnesses = Array.isArray(medInfo.illness_history) ? medInfo.illness_history : [];
+  for (const row of illnesses) {
+    if (!row?.personal) continue;
+    const c = String(row.condition || '').toLowerCase();
+    const remarks = String(row.remarks || '').toLowerCase();
+    if (c.includes('diabetes')) flags.add('diabetes');
+    if (c.includes('heart')) flags.add('heart_disease');
+    if (c.includes('anemia') || (c.includes('blood disorder') && /anemia|low blood/.test(remarks))) flags.add('severe_anemia');
+  }
+  let miscarriages = 0;
+  let stillbirths = 0;
+  const histRows = (p) => {
+    let h = p?.pregnancy_history;
+    if (typeof h === 'string') { try { h = JSON.parse(h); } catch { h = []; } }
+    return Array.isArray(h) ? h : [];
+  };
+  for (const p of pregnancies || []) {
+    for (const r of histRows(p)) {
+      if (String(r.delivery_type || '').toUpperCase() === 'CS') flags.add('previous_cs');
+      if (['PE', 'E'].includes(String(r.preeclampsia || '').toUpperCase())) flags.add('preeclampsia_history');
+      if (String(r.birth_outcome || '').toUpperCase() === 'S') stillbirths += 1;
+      if (String(r.birth_outcome || '').toUpperCase() === 'M') miscarriages += 1;
+    }
+  }
+  if (stillbirths > 0 || miscarriages >= 3) flags.add('stillbirth_history');
+  return [...flags];
 }
 
 // ── Midwives' Notes ──────────────────────────────────────────────────────────
@@ -617,6 +656,7 @@ module.exports = {
   ageFromBirthDate,
   buildPatientRecord,
   suggestAdmissionType,
+  suggestRiskFlags,
   CLINICAL_ADMISSION_FIELDS,
   redactAdmission,
   redactBundle

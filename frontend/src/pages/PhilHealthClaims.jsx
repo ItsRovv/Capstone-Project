@@ -40,7 +40,7 @@ const pkgText = (codes) => (Array.isArray(codes) ? codes : []).map((c) => PACKAG
 const blankForm = {
   status: 'not_submitted', claim_number: '', transmittal_no: '', transmission_control_no: '',
   filed_at: '', paid_at: '', amount_received: '', deficiency_note: '', denial_reason: '',
-  notes: '', member_pin: '', package_amount: ''
+  notes: '', member_pin: '', package_amount: '', package_rate: '', package_code: ''
 };
 
 export function PhilHealthClaims() {
@@ -55,7 +55,7 @@ export function PhilHealthClaims() {
   const [qApplied, setQApplied] = useState('');
   const [claims, setClaims] = useState(null);
   const [packages, setPackages] = useState(null);
-  const [editing, setEditing] = useState(null); // claim being edited
+  const [editing, setEditing] = useState(null); // { kind: 'claim'|'package', ...record }
   const [form, setForm] = useState(blankForm);
   const [saving, setSaving] = useState(false);
 
@@ -95,7 +95,7 @@ export function PhilHealthClaims() {
   }, [claims]);
 
   function openEdit(claim) {
-    setEditing(claim);
+    setEditing({ kind: 'claim', record: claim });
     setForm({
       status: claim.status || 'not_submitted',
       claim_number: claim.claim_number || '',
@@ -108,7 +108,27 @@ export function PhilHealthClaims() {
       denial_reason: claim.denial_reason || '',
       notes: claim.notes || '',
       member_pin: claim.member_pin || '',
-      package_amount: claim.package_amount === null || claim.package_amount === undefined ? '' : String(claim.package_amount)
+      package_amount: claim.package_amount === null || claim.package_amount === undefined ? '' : String(claim.package_amount),
+      package_rate: '', package_code: ''
+    });
+  }
+
+  function openPackageEdit(row) {
+    setEditing({ kind: 'package', record: row });
+    setForm({
+      status: row.claim_status || 'not_submitted',
+      claim_number: row.claim_number || '',
+      transmittal_no: row.transmittal_no || '',
+      transmission_control_no: row.transmission_control_no || '',
+      filed_at: row.filed_at ? String(row.filed_at).slice(0, 10) : '',
+      paid_at: row.paid_at ? String(row.paid_at).slice(0, 10) : '',
+      amount_received: row.amount_received === null || row.amount_received === undefined ? '' : String(row.amount_received),
+      deficiency_note: row.deficiency_note || '',
+      denial_reason: row.denial_reason || '',
+      notes: row.claim_notes || '',
+      member_pin: '', package_amount: '',
+      package_rate: row.package_rate === null || row.package_rate === undefined ? '' : String(row.package_rate),
+      package_code: row.claim_package_code || row.philhealth_package || ''
     });
   }
 
@@ -125,11 +145,17 @@ export function PhilHealthClaims() {
         amount_received: form.amount_received === '' ? null : Number(form.amount_received),
         deficiency_note: form.deficiency_note.trim() || null,
         denial_reason: form.denial_reason.trim() || null,
-        notes: form.notes.trim() || null,
-        member_pin: form.member_pin.trim() || null,
-        package_amount: form.package_amount === '' ? null : Number(form.package_amount)
+        notes: form.notes.trim() || null
       };
-      await claimsService.update(editing.id, payload);
+      if (editing.kind === 'package') {
+        payload.package_code = form.package_code || null;
+        payload.package_rate = form.package_rate === '' ? null : Number(form.package_rate);
+        await claimsService.updatePackage(editing.record.consultation_id, payload);
+      } else {
+        payload.member_pin = form.member_pin.trim() || null;
+        payload.package_amount = form.package_amount === '' ? null : Number(form.package_amount);
+        await claimsService.update(editing.record.id, payload);
+      }
       toast.success('Claim updated');
       setEditing(null);
       await load(true);
@@ -244,8 +270,8 @@ export function PhilHealthClaims() {
         {tab === 'consult-packages' && (
           <Card className="p-4">
             <p className="text-xs text-ink-500 mb-3">
-              PhilHealth packages availed during consultations. These are recorded for reference —
-              ANC/postpartum package reimbursement is filed separately from admission claims.
+              ANC/postpartum packages availed during consultations — track each one's reimbursement
+              (claimed → paid → deficient → denied) the same way as admission claims.
             </p>
             {!packages ? <PageLoader /> : packages.length === 0 ? (
               <EmptyState title="No packages availed yet" description="Packages picked in a prenatal or postnatal consult appear here." />
@@ -258,19 +284,44 @@ export function PhilHealthClaims() {
                       <th className="py-2 pr-4">Patient</th>
                       <th className="py-2 pr-4">Visit</th>
                       <th className="py-2 pr-4">Package</th>
-                      <th className="py-2 text-right">Covered value</th>
+                      <th className="py-2 pr-4">Status</th>
+                      <th className="py-2 text-right">Received / expected</th>
+                      {canEdit && <th className="py-2 pl-4"></th>}
                     </tr>
                   </thead>
                   <tbody>
-                    {packages.map((p) => (
-                      <tr key={p.id} className="border-b border-ink-50 last:border-0">
-                        <td className="py-2 pr-4 whitespace-nowrap">{day(p.visit_date)}</td>
-                        <td className="py-2 pr-4 font-medium text-ink-800">{[p.first_name, p.last_name].filter(Boolean).join(' ') || '—'}</td>
-                        <td className="py-2 pr-4 capitalize">{(p.consultation_type || '').replace('_', ' ') || '—'}</td>
-                        <td className="py-2 pr-4">{PACKAGE_LABELS[p.philhealth_package] || p.philhealth_package}</td>
-                        <td className="py-2 text-right">{peso(p.philhealth_total)}</td>
-                      </tr>
-                    ))}
+                    {packages.map((p) => {
+                      const sm = STATUS_META[p.claim_status] || STATUS_META.not_submitted;
+                      const lm = LABEL_META[p.claim_label] || LABEL_META.awaiting_filing;
+                      const expected = Number(p.package_rate || 0);
+                      return (
+                        <tr key={p.consultation_id} className="border-b border-ink-50 last:border-0">
+                          <td className="py-2 pr-4 whitespace-nowrap">{day(p.visit_date)}</td>
+                          <td className="py-2 pr-4 font-medium text-ink-800">{[p.first_name, p.last_name].filter(Boolean).join(' ') || '—'}</td>
+                          <td className="py-2 pr-4 capitalize">{(p.consultation_type || '').replace('_', ' ') || '—'}</td>
+                          <td className="py-2 pr-4">{PACKAGE_LABELS[p.claim_package_code || p.philhealth_package] || p.philhealth_package}</td>
+                          <td className="py-2 pr-4">
+                            <div className="flex gap-1">
+                              <Badge tone={sm.tone}>{sm.label}</Badge>
+                              <Badge tone={lm.tone}>{lm.label}</Badge>
+                            </div>
+                            {(p.deficiency_note || p.denial_reason) && (
+                              <p className={`text-[11px] mt-1 ${p.denial_reason ? 'text-red-600' : 'text-amber-700'}`}>
+                                {p.denial_reason ? `Denied: ${p.denial_reason}` : `Deficiency: ${p.deficiency_note}`}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-2 text-right whitespace-nowrap">
+                            {peso(p.amount_received ?? 0)} <span className="text-ink-400">/ {peso(expected || p.philhealth_total)}</span>
+                          </td>
+                          {canEdit && (
+                            <td className="py-2 pl-4 text-right">
+                              <Button variant="secondary" onClick={() => openPackageEdit(p)}>Update</Button>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -279,7 +330,7 @@ export function PhilHealthClaims() {
         )}
       </div>
 
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={`Update claim — ${editing?.patient_name || ''}`} size="lg"
+      <Modal open={!!editing} onClose={() => setEditing(null)} title={`Update claim — ${editing?.kind === 'package' ? [editing?.record?.first_name, editing?.record?.last_name].filter(Boolean).join(' ') : editing?.record?.patient_name || ''}`} size="lg"
         footer={<>
           <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
           <Button onClick={save} loading={saving} disabled={saving}>Save claim</Button>
@@ -291,10 +342,12 @@ export function PhilHealthClaims() {
               {STATUSES.map((s) => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
             </Select>
           </label>
-          <label className="block">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">PhilHealth PIN</span>
-            <Input className="mt-1" value={form.member_pin} onChange={(e) => setForm((f) => ({ ...f, member_pin: e.target.value }))} />
-          </label>
+          {editing?.kind === 'claim' && (
+            <label className="block">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">PhilHealth PIN</span>
+              <Input className="mt-1" value={form.member_pin} onChange={(e) => setForm((f) => ({ ...f, member_pin: e.target.value }))} />
+            </label>
+          )}
           <label className="block">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Claim no.</span>
             <Input className="mt-1" value={form.claim_number} onChange={(e) => setForm((f) => ({ ...f, claim_number: e.target.value }))} />
@@ -307,10 +360,23 @@ export function PhilHealthClaims() {
             <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Transmission control no.</span>
             <Input className="mt-1" value={form.transmission_control_no} onChange={(e) => setForm((f) => ({ ...f, transmission_control_no: e.target.value }))} />
           </label>
-          <label className="block">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Expected amount</span>
-            <Input type="number" min="0" step="0.01" className="mt-1" value={form.package_amount} onChange={(e) => setForm((f) => ({ ...f, package_amount: e.target.value }))} />
-          </label>
+          {editing?.kind === 'package' ? (
+            <>
+              <label className="block">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Package code</span>
+                <Input className="mt-1" value={form.package_code} onChange={(e) => setForm((f) => ({ ...f, package_code: e.target.value }))} placeholder="e.g. ANV01" />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Package rate (expected)</span>
+                <Input type="number" min="0" step="0.01" className="mt-1" value={form.package_rate} onChange={(e) => setForm((f) => ({ ...f, package_rate: e.target.value }))} />
+              </label>
+            </>
+          ) : (
+            <label className="block">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Expected amount</span>
+              <Input type="number" min="0" step="0.01" className="mt-1" value={form.package_amount} onChange={(e) => setForm((f) => ({ ...f, package_amount: e.target.value }))} />
+            </label>
+          )}
           <label className="block">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Filed on</span>
             <Input type="date" className="mt-1" value={form.filed_at} onChange={(e) => setForm((f) => ({ ...f, filed_at: e.target.value }))} />

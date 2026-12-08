@@ -5,6 +5,7 @@ import { RX_PRESETS } from '../constants/rxPresets';
 import { ancPackagesForConsultation, packageByCode } from '../constants/philhealthPackages';
 import { clinicService } from '../services/admissionService';
 import { patientService } from '../services/patientService';
+import { allergyWarningsForItems } from '../lib/allergyCheck';
 
 function formatCurrency(n) {
   return `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -24,6 +25,7 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange, phil
   const [pkgCode, setPkgCode] = useState(initialPackage || '');
   const [pinInput, setPinInput] = useState('');
   const [savedPin, setSavedPin] = useState(null);
+  const [patientRecord, setPatientRecord] = useState(null);
 
   const pkg = packageByCode(pkgCode);
   const pkgOptions = useMemo(() => {
@@ -46,6 +48,7 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange, phil
         if (cancelled) return;
         const pin = p?.personal_info?.mother?.philhealth_pin || null;
         setSavedPin(pin || null);
+        setPatientRecord(p || null);
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -160,11 +163,28 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange, phil
   const lineTotal = (v) => Number(v.price || 0) * Number(v.quantity || 1);
   const oopTotal = value.filter((v) => !v.covered).reduce((s, v) => s + lineTotal(v), 0);
   const coveredTotal = value.filter((v) => v.covered).reduce((s, v) => s + lineTotal(v), 0);
+  const allergyWarnings = allergyWarningsForItems(value, patientRecord);
+  const hasPin = Boolean(savedPin || pinInput.trim());
 
   return (
     <div className="rounded-lg border border-teal-200 bg-teal-50/40 p-4 space-y-3">
       {philhealth && pkgOptions.length > 0 && (
         <div className="rounded-lg border border-violet-200 bg-violet-50/50 p-3 space-y-2">
+          {!savedPin && (
+            <div>
+              <label className="block text-xs font-semibold text-violet-800 mb-1">
+                PhilHealth member PIN <span className="text-red-600">*</span>
+                <span className="font-normal text-violet-600"> — required to claim a package; saved to the patient profile</span>
+              </label>
+              <input
+                type="text"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+                placeholder="e.g. 12-345678901-2"
+                className="w-full px-3 py-2 rounded-lg border border-violet-200 bg-white text-sm outline-none focus:border-violet-400"
+              />
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <p className="text-xs font-bold text-violet-800 uppercase tracking-wider">
               PhilHealth coverage <span className="font-normal normal-case text-violet-600">— covered items are ₱0 for the patient</span>
@@ -172,7 +192,9 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange, phil
             <select
               value={pkgCode}
               onChange={(e) => setPkgCode(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-violet-200 bg-white text-sm outline-none focus:border-violet-400"
+              disabled={!hasPin}
+              title={hasPin ? undefined : 'Enter the PhilHealth member PIN first'}
+              className="px-3 py-1.5 rounded-lg border border-violet-200 bg-white text-sm outline-none focus:border-violet-400 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <option value="">Pay out-of-pocket (OOP)</option>
               {pkgOptions.map((p) => (
@@ -199,13 +221,9 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange, phil
                   Member PIN on file: <span className="font-mono font-semibold">{savedPin}</span>
                 </p>
               ) : (
-                <input
-                  type="text"
-                  value={pinInput}
-                  onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="PhilHealth member PIN (e.g. 12-345678901-2) — saved to patient profile"
-                  className="w-full px-3 py-2 rounded-lg border border-violet-200 bg-white text-sm outline-none focus:border-violet-400"
-                />
+                <p className="text-xs text-violet-700">
+                  PIN entered for this visit — will be saved to the patient profile.
+                </p>
               )}
             </div>
           )}
@@ -221,6 +239,16 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange, phil
           </Button>
         )}
       </div>
+
+      {allergyWarnings.length > 0 && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 space-y-1">
+          {allergyWarnings.map((w) => (
+            <p key={w.allergy} className="text-xs font-semibold text-red-800">
+              {w.message} — review before giving.
+            </p>
+          ))}
+        </div>
+      )}
 
       {value.length > 0 && (
         <div className="rounded-lg border border-teal-200 bg-white divide-y divide-ink-100 overflow-hidden">

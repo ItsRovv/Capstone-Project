@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const PhilhealthClaim = require('../models/PhilhealthClaim');
+const ConsultPackageClaim = require('../models/ConsultPackageClaim');
 const db = require('../config/db');
 const AuditLog = require('../models/AuditLog');
 const auth = require('../middleware/auth');
@@ -42,11 +43,16 @@ router.get('/', async (req, res) => {
 router.get('/consult-packages', async (req, res) => {
   try {
     const [rows] = await db.execute(
-      `SELECT c.id, c.visit_date, c.consultation_type, c.philhealth_package,
+      `SELECT c.id AS consultation_id, c.visit_date, c.consultation_type, c.philhealth_package,
               t.philhealth_total,
-              p.first_name, p.last_name, p.id AS patient_id
+              p.first_name, p.last_name, p.id AS patient_id,
+              cl.id AS claim_id, cl.package_code AS claim_package_code, cl.package_rate,
+              cl.status AS claim_status, cl.claim_number, cl.transmittal_no,
+              cl.transmission_control_no, cl.filed_at, cl.paid_at, cl.amount_received,
+              cl.deficiency_note, cl.denial_reason, cl.notes AS claim_notes
        FROM consultations c
        JOIN patients p ON p.id = c.patient_id
+       LEFT JOIN consult_package_claims cl ON cl.consultation_id = c.id
        LEFT JOIN LATERAL (
          SELECT SUM(philhealth_total) AS philhealth_total
          FROM consultation_transactions ct
@@ -56,7 +62,65 @@ router.get('/consult-packages', async (req, res) => {
        ORDER BY c.visit_date DESC
        LIMIT 200`
     );
-    res.json(rows);
+    res.json(rows.map((r) => ({
+      ...r,
+      claim_status: r.claim_status || 'not_submitted',
+      claim_label: (() => {
+        const expected = Number(r.package_rate || 0);
+        const received = r.amount_received === null || r.amount_received === undefined ? null : Number(r.amount_received);
+        if (received !== null && (expected <= 0 ? received > 0 : received >= expected)) return 'reimbursed';
+        if (received !== null) return 'partially_paid';
+        if (r.filed_at || ['submitted', 'returned'].includes(r.claim_status)) return 'awaiting_payment';
+        return 'awaiting_filing';
+      })()
+    })));
+  } catch (err) { routeError(res, err); }
+});
+
+// Update (or lazily create) the reimbursement claim for one package availed
+// during a consult. The consultation id is the key — packages are claimed per
+// visit, so a patient can have several over her pregnancy.
+router.patch('/consult-packages/:consultationId', async (req, res) => {
+  try {
+    const body = req.body || {};
+    let claim = await ConsultPackageClaim.findByConsultationId(req.params.consultationId);
+    if (!claim) {
+      if (!body.package_code) {
+        return res.status(400).json({ message: 'package_code is required to start tracking this package.' });
+      }
+      const [crows] = await db.execute(
+        `SELECT c.patient_id, p.first_name, p.last_name, c.philhealth_package
+         FROM consultations c JOIN patients p ON p.id = c.patient_id WHERE c.id = ?`,
+        [req.params.consultationId]
+      );
+      const consult = crows[0];
+      if (!consult) return res.status(404).json({ message: 'Consultation not found.' });
+      claim = await ConsultPackageClaim.ensure({
+        consultationId: req.params.consultationId,
+        patientId: consult.patient_id,
+        patientName: [consult.first_name, consult.last_name].filter(Boolean).join(' '),
+        packageCode: body.package_code || consult.philhealth_package,
+        packageRate: body.package_rate || 0,
+        userId: req.user.id
+      });
+    }
+
+    const data = {};
+    for (const key of ['patient_name', 'package_code', 'claim_number', 'transmittal_no', 'transmission_control_no',
+      'deficiency_note', 'denial_reason', 'notes', 'filed_at', 'paid_at', 'amount_received', 'package_rate']) {
+      if (body[key] !== undefined) data[key] = body[key];
+    }
+
+    let result;
+    if (body.status !== undefined) {
+      result = await ConsultPackageClaim.setStatus(claim.id, { ...data, status: body.status }, req.user.id);
+      if (!result.ok) return res.status(400).json({ message: result.message });
+    } else {
+      await ConsultPackageClaim.update(claim.id, data, req.user.id);
+      result = { ok: true };
+    }
+    await audit(req, 'UPDATE', claim.id, { status: claim.status }, { status: body.status ?? claim.status, ...data }, 'consult_package_claims');
+    res.json(result.claim || await ConsultPackageClaim.findById(claim.id));
   } catch (err) { routeError(res, err); }
 });
 

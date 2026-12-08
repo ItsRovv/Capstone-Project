@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDraftState, clearFormDraft } from '../../hooks/useFormDraft';
 import { Card } from '../UI/Card';
@@ -320,6 +320,15 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
   const isReferred = admission.status === 'referred';
   const isBabyStay = admission.stay_kind === 'newborn';
   const babies = delivery?.newborns?.length || 0;
+
+  // Drafts saved before the newborn template existed still hold the mother's
+  // instructions — swap only the untouched default, keep real staff edits.
+  useEffect(() => {
+    if (isBabyStay && form.instructions === INSTRUCTIONS_TEMPLATE) {
+      setForm((f) => ({ ...f, instructions: NEWBORN_INSTRUCTIONS_TEMPLATE }));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admission.id, isBabyStay]);
 
   async function saveChecklist(next) {
     const before = checklist;

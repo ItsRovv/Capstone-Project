@@ -31,6 +31,24 @@ function lastMonths(count = 12) {
   });
 }
 
+// Same tile design as an occupied bed card — used for baby-bed stays and
+// mothers still missing a bed so the whole ward reads as one board.
+function StayTile({ admission: a, label, labelCls, hint }) {
+  return (
+    <Link to={`/admissions/${a.id}`} className="block">
+      <Card hover padding="p-4" className="h-full">
+        <div className="flex items-start justify-between gap-2">
+          <p className={`text-xs font-bold uppercase tracking-wider ${labelCls}`}>{label}</p>
+          <StatusChip status={a.status} />
+        </div>
+        <p className="font-semibold text-ink-900 mt-1 break-words">{a.first_name} {a.last_name}</p>
+        <p className="text-xs text-ink-500 mt-0.5">{hint || `admitted ${timeAgo(a.admitted_at)}`}</p>
+        {a.chief_complaint && <p className="text-sm text-ink-600 mt-2 line-clamp-2">{a.chief_complaint}</p>}
+      </Card>
+    </Link>
+  );
+}
+
 function WardTab({ ward, loading, onAdmit, canRecord }) {
   const { user } = useAuth();
   if (loading) return <PageLoader />;
@@ -84,36 +102,28 @@ function WardTab({ ward, loading, onAdmit, canRecord }) {
         })}
       </div>
       {(ward.newborns || []).length > 0 && (
-        <Card>
-          <h3 className="text-sm font-semibold text-violet-800">Baby bed — newborn stays</h3>
-          <p className="text-xs text-ink-500 mb-2">These babies room in with their mothers (crib beside the bed) — no ward bed needed.</p>
-          <ul className="divide-y divide-ink-100">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-violet-500 mb-2">
+            Baby bed — newborn stays room in with their mothers, no ward bed needed
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {ward.newborns.map((a) => (
-              <li key={a.id}>
-                <Link to={`/admissions/${a.id}`} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="text-sm font-medium text-ink-900 break-words">{a.first_name} {a.last_name}</span>
-                  <StatusChip status={a.status} />
-                </Link>
-              </li>
+              <StayTile key={a.id} admission={a} label="Baby bed" labelCls="text-violet-500" hint={`rooming in · admitted ${timeAgo(a.admitted_at)}`} />
             ))}
-          </ul>
-        </Card>
+          </div>
+        </div>
       )}
       {ward.unassigned.length > 0 && (
-        <Card>
-          <h3 className="text-sm font-semibold text-ink-800">Admitted without a bed</h3>
-          <p className="text-xs text-ink-500 mb-2">Open the stay and pick a bed in the first step.</p>
-          <ul className="divide-y divide-ink-100">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-amber-600 mb-2">
+            Admitted without a bed — open the stay and pick one in the Admit step
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {ward.unassigned.map((a) => (
-              <li key={a.id}>
-                <Link to={`/admissions/${a.id}`} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="text-sm font-medium text-ink-900 break-words">{a.first_name} {a.last_name}</span>
-                  <StatusChip status={a.status} />
-                </Link>
-              </li>
+              <StayTile key={a.id} admission={a} label="No bed" labelCls="text-amber-600" />
             ))}
-          </ul>
-        </Card>
+          </div>
+        </div>
       )}
     </div>
   );

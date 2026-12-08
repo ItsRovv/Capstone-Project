@@ -298,7 +298,7 @@ export function StepItems({
         <Card>
           <div className="mb-4">
             <h3 className="text-base sm:text-lg font-semibold text-ink-900">What was used?</h3>
-            <p className="text-sm text-ink-500">Tap an item to record it — it appears under "Items and medications used" straight away. Tap Undo on the confirmation if it was a mistake. Medicines ask for the dose and route first.</p>
+            <p className="text-sm text-ink-500">Tap an item to record it — it appears under "Items and medications used" straight away. Tap Undo on the confirmation if it was a mistake. Medicines ask for the amount and route first.</p>
           </div>
 
           {catalog.length === 0 ? (
@@ -571,9 +571,9 @@ export function StepItems({
           </div>
         )}
       >
-        <p className="text-sm text-ink-500 mb-3">Dose and route are the medication record — fill them in before recording.</p>
+        <p className="text-sm text-ink-500 mb-3">How much and how it was given are the medication record — fill them in before recording.</p>
         <div className="grid sm:grid-cols-3 gap-3">
-          <Input label="Dose" placeholder="e.g. 10 units" value={medForm.dose} onChange={(e) => setMedForm((f) => ({ ...f, dose: e.target.value }))} />
+          <Input label="Amount" placeholder="e.g. 500 ml, 1 ampule, 10 units" value={medForm.dose} onChange={(e) => setMedForm((f) => ({ ...f, dose: e.target.value }))} />
           <Select label="Route" value={medForm.route} onChange={(e) => setMedForm((f) => ({ ...f, route: e.target.value }))}>
             <option value="">Choose…</option>
             {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}

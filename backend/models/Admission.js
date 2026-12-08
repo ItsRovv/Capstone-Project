@@ -907,6 +907,9 @@ class Admission {
       throw Object.assign(new Error('A clinic stay already exists for this baby'), { status: 409 });
     }
 
+    const motherName = `${mother.first_name || ''} ${mother.last_name || ''}`.trim();
+    const motherOutcome = mother.status === 'referred' ? 'referred to another facility'
+      : mother.status === 'discharged' ? 'discharged home' : 'still recovering on her own stay';
     const babyName = (baby.name || '').trim();
     const patientId = await Patient.create({
       first_name: babyName || 'Baby',
@@ -915,7 +918,7 @@ class Admission {
       sex: baby.sex || null,
       personal_info: {
         kind: 'newborn',
-        mother_name: `${mother.first_name || ''} ${mother.last_name || ''}`.trim(),
+        mother_name: motherName,
         mother_patient_id: mother.patient_id,
         birth_admission_id: motherAdmissionId
       }
@@ -928,8 +931,8 @@ class Admission {
            VALUES (?, 'admitted', ?, ?, ?, 'newborn', ?)`,
           [
             patientId, userId ?? null,
-            'Newborn stay — mother referred to another facility',
-            `Born ${delivery.delivered_at ? new Date(delivery.delivered_at).toLocaleString('en-US') : 'during this stay'}; mother ${mother.first_name || ''} ${mother.last_name || ''} referred for continued care.`,
+            'Newborn stay',
+            `Born ${delivery.delivered_at ? new Date(delivery.delivered_at).toLocaleString('en-US') : 'during this stay'}; mother ${motherName} ${motherOutcome}.`,
             motherAdmissionId
           ]
         );

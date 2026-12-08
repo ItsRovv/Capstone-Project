@@ -219,6 +219,67 @@ function NewbornScreeningCard({ admission, delivery, canEdit, onChanged }) {
   );
 }
 
+// Every combination of outcomes is covered per baby: the baby can stay at the
+// clinic on his own admission (vitals, medicines, billing) or be referred to a
+// hospital — whether the mother goes home, is still recovering, or is referred.
+// A baby who goes to the hospital gets a stay first so the birth and any care
+// are on record, then is referred from his own admission.
+function BabyStayCard({ admission, delivery, canEdit, onChanged }) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(null);
+  const liveBabies = (delivery?.newborns || []).filter((b) => !b.birth_status || b.birth_status === 'live');
+  if (!delivery || liveBabies.length === 0) return null;
+
+  async function createStay(newbornId, openStay = false) {
+    setCreating(newbornId);
+    try {
+      const res = await admissionService.createNewbornStay(admission.id, newbornId);
+      toast.success('Newborn stay created — the baby has his own chart and bill now');
+      await onChanged?.();
+      if (openStay && res?.admissionId) navigate(`/admissions/${res.admissionId}`);
+    } catch (err) {
+      toast.error(apiError(err, 'Could not create the newborn stay'));
+    } finally {
+      setCreating(null);
+    }
+  }
+
+  return (
+    <Card>
+      <h3 className="text-base sm:text-lg font-semibold text-ink-900">Baby's plan</h3>
+      <p className="text-sm text-ink-500 mb-4">
+        Each baby can stay at the clinic on his own admission, or be referred to a hospital — this works whether {admission.first_name} goes home or is referred.
+      </p>
+      <ul className="divide-y divide-ink-100">
+        {liveBabies.map((b) => (
+          <li key={b.id} className="py-3 flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-[10rem]">
+              <p className="text-sm font-medium text-ink-900">{b.name || 'Baby'}</p>
+              <p className="text-xs text-ink-500">
+                {b.sex ? `${b.sex} · ` : ''}{b.weight_grams ? `${b.weight_grams}g · ` : ''}born {formatDateTime(delivery.delivered_at)}
+              </p>
+            </div>
+            {b.stay_admission_id ? (
+              <Button size="sm" variant="secondary" onClick={() => navigate(`/admissions/${b.stay_admission_id}`)}>Open newborn stay</Button>
+            ) : canEdit ? (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => createStay(b.id)} loading={creating === b.id}>Stays at clinic</Button>
+                <Button size="sm" variant="secondary" onClick={() => createStay(b.id, true)} disabled={creating === b.id}
+                  title="Creates the baby's stay, then opens it so you can complete the referral there">
+                  Going to hospital
+                </Button>
+              </div>
+            ) : (
+              <span className="text-xs text-ink-400">No stay yet</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onChanged, onPrint }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -238,7 +299,6 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
   const [saving, setSaving] = useState(false);
   const [referForm, setReferForm] = useDraftState(`adm:${admission.id}:refer`, { open: false, facility: '', reason: '', transport: '', notes: '', step_up_stage: '' });
   const [referConfirm, setReferConfirm] = useState(false);
-  const [creatingStay, setCreatingStay] = useState(null);
   const [doneFor, setDoneFor] = useState(null);
   const [checklist, setChecklist] = useState({
     items: detail.checklist?.items || {},
@@ -325,6 +385,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
             )}
           </div>
         </Card>
+        <BabyStayCard admission={admission} delivery={delivery} canEdit={canEdit} onChanged={onChanged} />
         <Card>
           <h3 className="text-base sm:text-lg font-semibold text-ink-900">Follow-up visits</h3>
           <p className="text-sm text-ink-500 mb-3">Check-ups after going home.</p>
@@ -359,19 +420,6 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
   }
 
   if (isReferred) {
-    const liveBabies = (delivery?.newborns || []).filter((b) => !b.birth_status || b.birth_status === 'live');
-    async function createStay(newbornId) {
-      setCreatingStay(newbornId);
-      try {
-        await admissionService.createNewbornStay(admission.id, newbornId);
-        toast.success('Newborn stay created — chart and bill the baby on his own admission');
-        await onChanged();
-      } catch (err) {
-        toast.error(apiError(err, 'Could not create the newborn stay'));
-      } finally {
-        setCreatingStay(null);
-      }
-    }
     return (
       <div className="space-y-4">
         <Card>
@@ -386,33 +434,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
             <Row label="Notes" value={referral?.notes} />
           </div>
         </Card>
-        {delivery && liveBabies.length > 0 && (
-          <Card>
-            <h3 className="text-base sm:text-lg font-semibold text-ink-900">Baby stayed at the clinic?</h3>
-            <p className="text-sm text-ink-500 mb-4">
-              {admission.first_name} was referred, but the baby/ren can remain under clinic care — vitals, medications and billing work on the baby's own admission until he or she goes home.
-            </p>
-            <ul className="divide-y divide-ink-100">
-              {liveBabies.map((b) => (
-                <li key={b.id} className="py-3 flex flex-wrap items-center gap-3">
-                  <div className="flex-1 min-w-[10rem]">
-                    <p className="text-sm font-medium text-ink-900">{b.name || 'Baby'}</p>
-                    <p className="text-xs text-ink-500">
-                      {b.sex ? `${b.sex} · ` : ''}{b.weight_grams ? `${b.weight_grams}g · ` : ''}born {formatDateTime(delivery.delivered_at)}
-                    </p>
-                  </div>
-                  {b.stay_admission_id ? (
-                    <Button size="sm" variant="secondary" onClick={() => navigate(`/admissions/${b.stay_admission_id}`)}>Open newborn stay</Button>
-                  ) : canEdit ? (
-                    <Button size="sm" onClick={() => createStay(b.id)} loading={creatingStay === b.id}>Create newborn stay</Button>
-                  ) : (
-                    <span className="text-xs text-ink-400">No stay yet</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
+        <BabyStayCard admission={admission} delivery={delivery} canEdit={canEdit} onChanged={onChanged} />
       </div>
     );
   }
@@ -433,6 +455,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         hasDelivery={Boolean(delivery)} canEdit={canEdit} onSave={saveChecklist}
       />
       <NewbornScreeningCard admission={admission} delivery={delivery} canEdit={canEdit} onChanged={onChanged} />
+      <BabyStayCard admission={admission} delivery={delivery} canEdit={canEdit} onChanged={onChanged} />
       {String(admission.medicare || '').startsWith('philhealth') && (
         <Card>
           <h3 className="text-base sm:text-lg font-semibold text-ink-900">PhilHealth claim</h3>

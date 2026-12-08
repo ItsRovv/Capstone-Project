@@ -20,10 +20,19 @@ function audit(req, action, recordId, oldData, newData, tableName = 'philhealth_
   }).catch((e) => console.warn('[audit] failed:', e.message));
 }
 
+// What PhilHealth owes on this claim. A step-up referral is paid the stage
+// benefit, not the delivery package total — benefit_amount wins when set.
+function expectedOf(c) {
+  if (c.claim_type === 'step_up_referral' && c.benefit_amount !== null && c.benefit_amount !== undefined) {
+    return Number(c.benefit_amount);
+  }
+  return Number(c.package_amount || 0);
+}
+
 // Same derived label the per-stay claim card shows.
 function claimLabel(c) {
   if (!c) return null;
-  const expected = Number(c.package_amount || 0);
+  const expected = expectedOf(c);
   const received = c.amount_received === null || c.amount_received === undefined ? null : Number(c.amount_received);
   if (received !== null && (expected <= 0 ? received > 0 : received >= expected)) return 'reimbursed';
   if (received !== null) return 'partially_paid';
@@ -31,7 +40,7 @@ function claimLabel(c) {
   return 'awaiting_filing';
 }
 
-const withLabel = (c) => (c ? { ...c, label: claimLabel(c), expected: Number(c.package_amount || 0) } : null);
+const withLabel = (c) => (c ? { ...c, label: claimLabel(c), expected: expectedOf(c) } : null);
 
 router.get('/', async (req, res) => {
   try {

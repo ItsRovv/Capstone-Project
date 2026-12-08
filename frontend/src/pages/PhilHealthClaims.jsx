@@ -37,6 +37,23 @@ const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { maximumFracti
 const day = (d) => (d ? new Date(d).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' }) : '—');
 const pkgText = (codes) => (Array.isArray(codes) ? codes : []).map((c) => PACKAGE_LABELS[c] || c).join(', ');
 
+// PhilHealth gives 60 days from discharge to file a claim (CF1/CF2 reminders).
+// Worklist groups mirror the revenue-cycle pattern: actionable buckets first,
+// oldest-at-risk on top inside each, settled claims last and newest first.
+const FILING_DAYS = 60;
+const CLAIM_GROUPS = [
+  { key: 'file', label: 'Needs filing', statuses: ['not_submitted'], oldestFirst: true },
+  { key: 'pay', label: 'Awaiting payment', statuses: ['submitted'], oldestFirst: true },
+  { key: 'attention', label: 'Needs attention', statuses: ['returned', 'denied'], oldestFirst: true },
+  { key: 'paid', label: 'Paid / settled', statuses: ['paid'], oldestFirst: false }
+];
+
+function filingDeadline(c) {
+  if (!c.discharged_at) return null;
+  const left = FILING_DAYS - Math.floor((Date.now() - new Date(c.discharged_at).getTime()) / 86400000);
+  return left;
+}
+
 const blankForm = {
   status: 'not_submitted', claim_number: '', transmittal_no: '', transmission_control_no: '',
   filed_at: '', paid_at: '', amount_received: '', deficiency_note: '', denial_reason: '',
@@ -62,8 +79,10 @@ export function PhilHealthClaims() {
   const load = useCallback(async (silent = false) => {
     if (!silent) { setClaims(null); setPackages(null); }
     try {
+      // Fetch unfiltered — filtering and grouping happen client-side so the
+      // summary cards always reflect every claim, not just the filtered view.
       const [c, p] = await Promise.all([
-        claimsService.list({ status: status || undefined, q: qApplied || undefined }),
+        claimsService.list(),
         claimsService.consultPackages()
       ]);
       setClaims(c);
@@ -76,7 +95,7 @@ export function PhilHealthClaims() {
       }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, qApplied]);
+  }, []);
 
   useEffect(() => { load(); }, [load]);
   useAutoRefresh(() => load(true), 10000);
@@ -93,6 +112,29 @@ export function PhilHealthClaims() {
       balance: expected - received
     };
   }, [claims]);
+
+  // Client-side filter + worklist grouping. Actionable groups sort oldest-first
+  // (the 60-day filing clock), settled claims sort newest-first.
+  const groups = useMemo(() => {
+    let list = claims || [];
+    if (status) list = list.filter((c) => c.status === status);
+    if (qApplied) {
+      const s = qApplied.toLowerCase();
+      list = list.filter((c) =>
+        (c.patient_name || '').toLowerCase().includes(s) ||
+        (c.member_pin || '').toLowerCase().includes(s) ||
+        (c.claim_number || '').toLowerCase().includes(s));
+    }
+    const sortKey = (c) => new Date(c.discharged_at || c.filed_at || c.updated_at || 0).getTime();
+    return CLAIM_GROUPS
+      .map((g) => ({
+        ...g,
+        items: list
+          .filter((c) => g.statuses.includes(c.status))
+          .sort((a, b) => (g.oldestFirst ? sortKey(a) - sortKey(b) : sortKey(b) - sortKey(a)))
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [claims, status, qApplied]);
 
   function openEdit(claim) {
     setEditing({ kind: 'claim', record: claim });
@@ -193,7 +235,7 @@ export function PhilHealthClaims() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
                 { label: 'Claims tracked', value: summary.total },
-                { label: 'Awaiting payment', value: summary.outstanding },
+                { label: 'Open claims', value: summary.outstanding },
                 { label: 'Expected', value: peso(summary.expected) },
                 { label: 'Received / balance', value: `${peso(summary.received)} / ${peso(summary.balance)}` }
               ].map((s) => (
@@ -219,53 +261,68 @@ export function PhilHealthClaims() {
               </div>
             </Card>
 
-            {!claims ? <PageLoader /> : claims.length === 0 ? (
+            {!claims ? <PageLoader /> : groups.length === 0 ? (
               <Card><EmptyState title="No PhilHealth claims" description="Claims appear here once a PhilHealth stay is discharged or referred." /></Card>
             ) : (
-              <div className="space-y-2">
-                {claims.map((c) => {
-                  const sm = STATUS_META[c.status] || STATUS_META.not_submitted;
-                  const lm = LABEL_META[c.label] || LABEL_META.awaiting_filing;
-                  return (
-                    <Card key={c.id} className="p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-ink-900">{c.patient_name || '—'}</p>
-                          <p className="text-xs text-ink-500 mt-0.5">
-                            {pkgText(c.package_codes) || 'PhilHealth stay'}
-                            {c.claim_type === 'step_up_referral' ? ' · step-up referral' : ''}
-                            {c.member_pin ? ` · PIN ${c.member_pin}` : ''}
-                          </p>
-                          <p className="text-[11px] text-ink-400 mt-1">
-                            Discharged {day(c.discharged_at)}
-                            {c.filed_at ? ` · filed ${day(c.filed_at)}` : ''}
-                            {c.paid_at ? ` · paid ${day(c.paid_at)}` : ''}
-                            {c.updated_by_name ? ` · last updated by ${c.updated_by_name}` : ''}
-                          </p>
-                          {(c.deficiency_note || c.denial_reason) && (
-                            <p className={`text-xs mt-1 ${c.denial_reason ? 'text-red-600' : 'text-amber-700'}`}>
-                              {c.denial_reason ? `Denied: ${c.denial_reason}` : `Deficiency: ${c.deficiency_note}`}
+              groups.map((g) => (
+                <div key={g.key} className="space-y-2">
+                  <div className="flex items-center gap-2 px-1">
+                    <h3 className="text-sm font-semibold text-ink-700">{g.label}</h3>
+                    <span className="text-xs text-ink-400">{g.items.length}</span>
+                    {g.key === 'file' && <span className="text-[11px] text-ink-400">oldest first — 60-day filing deadline</span>}
+                  </div>
+                  {g.items.map((c) => {
+                    const sm = STATUS_META[c.status] || STATUS_META.not_submitted;
+                    const lm = LABEL_META[c.label] || LABEL_META.awaiting_filing;
+                    const deadline = c.status === 'not_submitted' ? filingDeadline(c) : null;
+                    return (
+                      <Card key={c.id} className="p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink-900">{c.patient_name || '—'}</p>
+                            <p className="text-xs text-ink-500 mt-0.5">
+                              {pkgText(c.package_codes) || 'PhilHealth stay'}
+                              {c.claim_type === 'step_up_referral' ? ` · step-up referral${c.benefit_amount ? ` (${peso(c.benefit_amount)})` : ''}` : ''}
+                              {c.member_pin ? ` · PIN ${c.member_pin}` : ''}
                             </p>
-                          )}
-                        </div>
-                        <div className="flex flex-col items-end gap-1.5 shrink-0">
-                          <div className="flex gap-1.5">
-                            <Badge tone={sm.tone}>{sm.label}</Badge>
-                            <Badge tone={lm.tone}>{lm.label}</Badge>
+                            <p className="text-[11px] text-ink-400 mt-1">
+                              Discharged {day(c.discharged_at)}
+                              {c.filed_at ? ` · filed ${day(c.filed_at)}` : ''}
+                              {c.paid_at ? ` · paid ${day(c.paid_at)}` : ''}
+                              {c.updated_by_name ? ` · last updated by ${c.updated_by_name}` : ''}
+                            </p>
+                            {deadline !== null && (
+                              <p className={`text-[11px] font-medium mt-1 ${deadline < 0 ? 'text-red-600' : deadline <= 14 ? 'text-amber-700' : 'text-ink-500'}`}>
+                                {deadline < 0
+                                  ? `${-deadline} day${-deadline === 1 ? '' : 's'} past the filing deadline`
+                                  : `${deadline} day${deadline === 1 ? '' : 's'} left to file`}
+                              </p>
+                            )}
+                            {(c.deficiency_note || c.denial_reason) && (
+                              <p className={`text-xs mt-1 ${c.denial_reason ? 'text-red-600' : 'text-amber-700'}`}>
+                                {c.denial_reason ? `Denied: ${c.denial_reason}` : `Deficiency: ${c.deficiency_note}`}
+                              </p>
+                            )}
                           </div>
-                          <p className="text-sm font-semibold text-ink-800">
-                            {peso(c.amount_received ?? 0)} <span className="text-ink-400 font-normal">/ {peso(c.expected)}</span>
-                          </p>
-                          {c.amount_received != null && Number(c.expected) > Number(c.amount_received) && (
-                            <p className="text-xs font-medium text-amber-700">{peso(Number(c.expected) - Number(c.amount_received))} left to claim</p>
-                          )}
-                          {canEdit && <Button variant="secondary" onClick={() => openEdit(c)}>Update</Button>}
+                          <div className="flex flex-col items-end gap-1.5 shrink-0">
+                            <div className="flex gap-1.5">
+                              <Badge tone={sm.tone}>{sm.label}</Badge>
+                              <Badge tone={lm.tone}>{lm.label}</Badge>
+                            </div>
+                            <p className="text-sm font-semibold text-ink-800">
+                              {peso(c.amount_received ?? 0)} <span className="text-ink-400 font-normal">/ {peso(c.expected)}</span>
+                            </p>
+                            {c.amount_received != null && Number(c.expected) > Number(c.amount_received) && (
+                              <p className="text-xs font-medium text-amber-700">{peso(Number(c.expected) - Number(c.amount_received))} left to claim</p>
+                            )}
+                            {canEdit && <Button variant="secondary" onClick={() => openEdit(c)}>Update</Button>}
+                          </div>
                         </div>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              ))
             )}
           </>
         )}

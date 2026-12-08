@@ -52,6 +52,29 @@ function firstStep(detail) {
   return 'admission';
 }
 
+// Canonical form of a delivery/baby payload for change detection. Derived or
+// server-regenerated fields are normalized so they never count as an edit.
+const minuteSig = (v) => (v ? new Date(v).toISOString().slice(0, 16) : v);
+function canonDeliveryPayload(payload, hasDelivery) {
+  const p = hasDelivery ? payload : { ...payload, delivered_at: null };
+  return JSON.stringify({
+    ...p,
+    // Attendant names are regenerated server-side from attendant_ids — the
+    // stored text is never edited directly, so it must not count as a change.
+    attendant: null,
+    // Checkbox fields are sets — click order must not count as an edit.
+    attendant_ids: [...(p.attendant_ids || [])].map(Number).sort((a, b) => a - b),
+    problems: [...(p.problems || [])].sort(),
+    delivered_at: minuteSig(p.delivered_at),
+    placenta_at: minuteSig(p.placenta_at),
+    oxytocin_at: minuteSig(p.oxytocin_at),
+    newborns: (p.newborns || []).map((b) => ({ ...b, born_at: minuteSig(b.born_at), essential_care: [...(b.essential_care || [])].sort(), size_class: null }))
+  });
+}
+// Signature of the server state a draft was built from — stored drafts only
+// win while this still matches, so a stale draft can't look "dirty" forever.
+const draftSignature = (draft, hasDelivery) => canonDeliveryPayload(draftToPayload(draft), hasDelivery);
+
 export function AdmissionDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -89,10 +112,16 @@ export function AdmissionDetail() {
       if (resetForms || first) {
         // A saved draft (unsaved edits) wins over the server snapshot.
         setForm(readFormDraft(formDraftKey) ?? admissionToForm(d.admission));
-        // Same for the delivery/baby draft — except an unsaved draft must not
-        // shadow a delivery that was already saved (here or on another screen).
+        // Same for the delivery/baby draft — but only while it is still based
+        // on the current server state. A stored draft whose signature no
+        // longer matches (delivery re-saved elsewhere, screening ticks) is
+        // stale and would look "dirty" forever, so the fresh snapshot wins.
+        const serverDraft = deliveryToDraft(d.delivery);
         const storedDelivery = readFormDraft(deliveryDraftKey);
-        setDraft(storedDelivery && (storedDelivery.saved || !d.delivery) ? storedDelivery : deliveryToDraft(d.delivery));
+        const hasDelivery = Boolean(d.delivery);
+        serverDraft.base_sig = draftSignature(serverDraft, hasDelivery);
+        const useStored = storedDelivery && (!hasDelivery || storedDelivery.base_sig === serverDraft.base_sig);
+        setDraft(useStored ? storedDelivery : serverDraft);
       }
       if (first) {
         const wanted = LEGACY_STEP[searchParams.get('step')] || searchParams.get('step');
@@ -260,30 +289,8 @@ export function AdmissionDetail() {
 
   // Unsaved changes on the Admit form or the delivery/baby draft: warn before leaving the step or the page.
   const savedForm = JSON.stringify(formToPayload(admissionToForm(admission)));
-  // The default birth time moves every minute, so it is left out until a delivery is saved.
-  const stripTime = (payload) => (delivery ? payload : { ...payload, delivered_at: null });
-  // The form only keeps minute precision while the server stores seconds, so
-  // timestamps are compared at minute precision — otherwise the draft looks
-  // dirty forever and every step switch asks to discard "changes".
-  const minute = (v) => (v ? new Date(v).toISOString().slice(0, 16) : v);
-  const canonDelivery = (payload) => JSON.stringify({
-    ...payload,
-    // Attendant names are regenerated server-side from attendant_ids — the
-    // stored text is never edited directly, so it must not count as a change.
-    attendant: null,
-    // Checkbox fields are sets — click order must not count as an edit.
-    attendant_ids: [...(payload.attendant_ids || [])].map(Number).sort((a, b) => a - b),
-    problems: [...(payload.problems || [])].sort(),
-    delivered_at: minute(payload.delivered_at),
-    placenta_at: minute(payload.placenta_at),
-    oxytocin_at: minute(payload.oxytocin_at),
-    newborns: payload.newborns.map((b) => ({ ...b, born_at: minute(b.born_at), essential_care: [...(b.essential_care || [])].sort(), size_class: null }))
-  });
-  const savedDraft = canonDelivery(stripTime(draftToPayload(deliveryToDraft(delivery))));
-  // Admit paperwork auto-saves on step change; the delivery/baby draft still
-  // asks before leaving because saving it early would create a real record.
   const admitDirty = canAdmitEdit && JSON.stringify(formToPayload(form)) !== savedForm;
-  const deliveryDirty = canEdit && canonDelivery(stripTime(draftToPayload(draft))) !== savedDraft;
+  const deliveryDirty = canEdit && canonDeliveryPayload(draftToPayload(draft), Boolean(delivery)) !== canonDeliveryPayload(draftToPayload(deliveryToDraft(delivery)), Boolean(delivery));
   const dirty = admitDirty || deliveryDirty;
   dirtyRef.current = dirty;
   const goToStep = async (key) => {

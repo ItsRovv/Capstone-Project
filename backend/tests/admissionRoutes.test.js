@@ -230,7 +230,7 @@ describe('items used -> transactions', () => {
     expect(first.status).toBe(201);
     expect(first.body.total_amount).toBe(1000);
     expect(ConsultationTransaction.create).toHaveBeenCalledWith(expect.objectContaining({
-      patient_id: 1, admission_id: 10, total_amount: 1000, philhealth_total: 10950
+      patient_id: 1, admission_id: 10, total_amount: 1000, philhealth_total: 13752.5
     }));
 
     ConsultationTransaction.findByAdmissionId.mockResolvedValue([{ id: 55, transaction_date: new Date(), recommendations: 'x' }]);

@@ -24,7 +24,8 @@ const ADMISSION_UPDATABLE = [
   'admission_type', 'attending_physician',
   'referred_by', 'social_service_class', 'hospitalization_plan', 'health_insurance_name',
   'medicare', 'medicare_other', 'informant_name', 'informant_address', 'informant_relationship', 'icd_code',
-  'philhealth_pin', 'consent_signer_type', 'consent_relationship', 'consent_date', 'consent_witness', 'attending_user_id'
+  'philhealth_pin', 'consent_signer_type', 'consent_relationship', 'consent_date', 'consent_witness', 'attending_user_id',
+  'internal_exam'
 ];
 
 const clean = (v) => (v === '' || v === undefined ? null : v);
@@ -47,8 +48,9 @@ class Admission {
          philhealth_packages, notes, bed_number, bed_price, admission_type, attending_physician,
          referred_by, social_service_class, hospitalization_plan, health_insurance_name,
          medicare, medicare_other, informant_name, informant_address, informant_relationship, icd_code,
-         philhealth_pin, consent_signer_type, consent_relationship, consent_date, consent_witness, attending_user_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         philhealth_pin, consent_signer_type, consent_relationship, consent_date, consent_witness, attending_user_id,
+         internal_exam
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)`,
       [
         d.patient_id, clean(d.pregnancy_id), d.admitted_at ?? new Date(), userId ?? null,
         clean(d.chief_complaint), clean(d.admitting_diagnosis), clean(d.bp), clean(d.pulse),
@@ -59,7 +61,8 @@ class Admission {
         clean(d.referred_by), clean(d.social_service_class), clean(d.hospitalization_plan),
         clean(d.health_insurance_name), clean(d.medicare), clean(d.medicare_other),
         clean(d.informant_name), clean(d.informant_address), clean(d.informant_relationship), clean(d.icd_code),
-        clean(d.philhealth_pin), clean(d.consent_signer_type), clean(d.consent_relationship), clean(d.consent_date), clean(d.consent_witness), clean(d.attending_user_id)
+        clean(d.philhealth_pin), clean(d.consent_signer_type), clean(d.consent_relationship), clean(d.consent_date), clean(d.consent_witness), clean(d.attending_user_id),
+        d.internal_exam ? JSON.stringify(d.internal_exam) : null
       ]
     );
     return result.insertId;
@@ -133,6 +136,9 @@ class Admission {
       if (col === 'risk_flags' || col === 'philhealth_packages') {
         sets.push(`${col} = ?::jsonb`);
         values.push(JSON.stringify(d[col] ?? []));
+      } else if (col === 'internal_exam') {
+        sets.push(`${col} = ?::jsonb`);
+        values.push(d[col] ? JSON.stringify(d[col]) : null);
       } else {
         sets.push(`${col} = ?`);
         values.push(col === 'consent_signed' ? Boolean(d[col]) : clean(d[col]));

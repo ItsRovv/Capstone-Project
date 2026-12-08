@@ -27,6 +27,19 @@ export function PrintSummary({ detail, labelFor }) {
   const resultsText = (discharge?.results || []).map((c) => (detail.dischargeResults || []).find((r) => r.code === c)?.label || c).join(', ');
   const vitals = [a.bp && `BP ${a.bp}`, a.pulse && `Pulse ${a.pulse}`, a.resp_rate && `Resp ${a.resp_rate}`, a.temperature && `Temp ${a.temperature}°C`].filter(Boolean).join('   ');
   const risks = (a.risk_flags || []).map((c) => labelFor('risk_flag', c)).join(', ');
+  const ie = a.internal_exam || {};
+  const ieText = ie.ie_done
+    ? [
+        ie.ie_done === 'Y' ? 'Done' : 'Not done',
+        ie.ie_dilation && `dilation ${ie.ie_dilation} cm`,
+        ie.ie_effacement && `effacement ${ie.ie_effacement}%`,
+        ie.ie_station && `station ${ie.ie_station}`,
+        ie.ie_presentation,
+        ie.ie_membranes && `membranes ${ie.ie_membranes}`,
+        ie.ie_bleeding && `bleeding ${ie.ie_bleeding}`,
+        ie.ie_remarks
+      ].filter(Boolean).join(' · ')
+    : null;
 
   return (
     <div className="hidden print:block text-black bg-white p-2">
@@ -58,7 +71,8 @@ export function PrintSummary({ detail, labelFor }) {
       <Section title="On admission">
         <Line label="Reason for coming in" value={a.chief_complaint} />
         <Line label="Admitting diagnosis" value={a.admitting_diagnosis} />
-        <Line label="Check-up on arrival" value={vitals} />
+        <Line label="Internal examination" value={ieText} />
+        <Line label="Vital signs on admission" value={vitals} />
         <Line label="Labor notes" value={a.labor_notes} />
         <Line label="Warning signs" value={risks} />
         <Line

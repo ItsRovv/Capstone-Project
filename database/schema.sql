@@ -563,6 +563,9 @@ ALTER TABLE admissions ADD COLUMN IF NOT EXISTS consent_date DATE;
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS consent_witness VARCHAR(150);
 ALTER TABLE admissions ADD COLUMN IF NOT EXISTS attending_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
 
+-- Admission internal examination findings (cervical exam on arrival).
+ALTER TABLE admissions ADD COLUMN IF NOT EXISTS internal_exam JSONB;
+
 -- Staff who may sign clinical entries (consultants and the owner midwife by role).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS can_sign_clinical BOOLEAN NOT NULL DEFAULT FALSE;
 UPDATE users SET can_sign_clinical = TRUE WHERE role IN ('clinical_consultant', 'midwife_staff') AND can_sign_clinical = FALSE;

@@ -195,6 +195,18 @@ function validateConsultationTransaction(data) {
 const shortText = (max) => Joi.string().trim().max(max).allow(null, '');
 const optionCode = Joi.string().trim().max(60);
 
+// Admission internal examination — same findings the prenatal form records.
+const internalExamSchema = Joi.object({
+  ie_done: Joi.string().valid('Y', 'N').allow(null, ''),
+  ie_dilation: Joi.alternatives().try(Joi.number().min(0).max(10), Joi.string().trim().max(10).allow(null, '')).allow(null, ''),
+  ie_effacement: Joi.alternatives().try(Joi.number().integer().min(0).max(100), Joi.string().trim().max(10).allow(null, '')).allow(null, ''),
+  ie_station: Joi.string().trim().max(10).allow(null, ''),
+  ie_presentation: Joi.string().trim().max(30).allow(null, ''),
+  ie_membranes: Joi.string().valid('intact', 'ruptured').allow(null, ''),
+  ie_bleeding: Joi.string().valid('none', 'light', 'moderate', 'heavy').allow(null, ''),
+  ie_remarks: shortText(500)
+}).unknown(false).allow(null);
+
 const admissionSchema = Joi.object({
   patient_id: Joi.number().integer().positive().required(),
   pregnancy_id: Joi.number().integer().positive().allow(null, ''),
@@ -229,7 +241,8 @@ const admissionSchema = Joi.object({
   informant_name: shortText(200),
   informant_address: shortText(500),
   informant_relationship: shortText(100),
-  icd_code: shortText(30)
+  icd_code: shortText(30),
+  internal_exam: internalExamSchema
 }).unknown(false);
 
 const admissionUpdateSchema = admissionSchema.fork(['patient_id'], (f) => f.forbidden());

@@ -277,7 +277,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
           </div>
 
           <details className="rounded-lg border border-ink-200 p-3" open>
-            <summary className="cursor-pointer text-sm font-medium text-ink-700">Vital signs &amp; internal examination on admission</summary>
+            <summary className="cursor-pointer text-sm font-medium text-ink-700">First internal examination &amp; vital signs (baseline)</summary>
             <div className="mt-3 space-y-4">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <Input label="Blood pressure" placeholder="e.g. 110/70" value={form.bp} onChange={set('bp')} />

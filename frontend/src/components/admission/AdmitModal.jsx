@@ -155,31 +155,22 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
       size="lg"
       title={patient ? `Admit ${patient.first_name} ${patient.last_name}` : 'Admit a patient'}
       footer={
-        <>
-          {!initialPatient && patient && <Button variant="ghost" onClick={() => { setPatient(null); setPrefill(null); }}>Choose someone else</Button>}
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button onClick={submit} loading={saving} disabled={!patient || loading || Boolean(alreadyAdmitted) || !ward || form.bed_number === ''}>Admit patient</Button>
-        </>
+        patient && (
+          <>
+            {!initialPatient && <Button variant="ghost" onClick={() => setPatient(null)}>Choose someone else</Button>}
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button onClick={submit} loading={saving} disabled={loading || Boolean(alreadyAdmitted) || !ward || form.bed_number === ''}>Admit patient</Button>
+          </>
+        )
       }
     >
-      <div className="space-y-5">
-        {!patient ? (
-          <PatientPicker onPick={setPatient} />
-        ) : (
-          <div className="flex items-center justify-between rounded-lg border border-ink-200 bg-ink-50/60 px-3 py-2.5">
-            <div>
-              <p className="text-sm font-semibold text-ink-900">{patient.first_name} {patient.last_name}</p>
-              <p className="text-xs text-ink-500">{[patient.age && `${patient.age} y/o`, patient.contact_number].filter(Boolean).join(' · ') || 'Patient selected'}</p>
-            </div>
-            {!initialPatient && (
-              <Button variant="ghost" size="sm" onClick={() => { setPatient(null); setPrefill(null); }}>Change</Button>
-            )}
-          </div>
-        )}
-        {patient && loading ? (
-          <div className="flex justify-center py-6"><Spinner /></div>
-        ) : null}
-        {patient && !loading && alreadyAdmitted && (
+      {!patient ? (
+        <PatientPicker onPick={setPatient} />
+      ) : loading ? (
+        <div className="flex justify-center py-10"><Spinner size="lg" /></div>
+      ) : (
+        <div className="space-y-5">
+          {alreadyAdmitted && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
               This patient is already admitted.{' '}
               <Link to={`/admissions/${alreadyAdmitted}`} onClick={onClose} className="font-semibold underline">Open the current stay</Link>
@@ -215,8 +206,9 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
               </ul>
             </div>
           )}
-          <AdmissionFields form={form} setForm={setForm} byGroup={byGroup} ward={ward} disabled={!patient || Boolean(alreadyAdmitted)} />
-      </div>
+          <AdmissionFields form={form} setForm={setForm} byGroup={byGroup} ward={ward} disabled={Boolean(alreadyAdmitted)} />
+        </div>
+      )}
     </Modal>
   );
 }

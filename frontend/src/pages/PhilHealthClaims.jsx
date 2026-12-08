@@ -221,8 +221,8 @@ export function PhilHealthClaims() {
       <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {[
-            { key: 'claims', label: 'Claims' },
-            { key: 'consult-packages', label: 'Consultation packages' },
+            { key: 'claims', label: 'Delivery claims' },
+            { key: 'consult-packages', label: 'ANC & visit packages' },
             { key: 'history', label: 'History' }
           ].map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
@@ -266,7 +266,7 @@ export function PhilHealthClaims() {
             </Card>
 
             {!claims ? <PageLoader /> : groups.length === 0 ? (
-              <Card><EmptyState title="No PhilHealth claims" description="Claims appear here once a PhilHealth stay is discharged or referred." /></Card>
+              <Card><EmptyState title="No delivery claims" description="Claims appear here once a PhilHealth stay is discharged or referred — NSDBF, newborn care package, or step-up referral benefits, filed on Claim Form 4." /></Card>
             ) : (
               groups.map((g) => (
                 <div key={g.key} className="space-y-2">
@@ -334,8 +334,8 @@ export function PhilHealthClaims() {
         {tab === 'consult-packages' && (
           <Card className="p-4">
             <p className="text-xs text-ink-500 mb-3">
-              ANC/postpartum packages availed during consultations — track each one's reimbursement
-              (claimed → paid → deficient → denied) the same way as admission claims.
+              ANC/postpartum packages availed during consultations — ambulatory benefits claimed per visit (no Claim Form 4 needed). Track each one's reimbursement
+              (claimed → paid → deficient → denied) the same way as delivery claims.
             </p>
             {!packages ? <PageLoader /> : packages.length === 0 ? (
               <EmptyState title="No packages availed yet" description="Packages picked in a prenatal or postnatal consult appear here." />

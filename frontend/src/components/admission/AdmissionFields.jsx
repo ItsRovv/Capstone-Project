@@ -279,21 +279,25 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
           <details className="rounded-lg border border-ink-200 p-3" open>
             <summary className="cursor-pointer text-sm font-medium text-ink-700">First internal examination &amp; vital signs (baseline)</summary>
             <div className="mt-3 space-y-4">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <Input label="Blood pressure" placeholder="e.g. 110/70" value={form.bp} onChange={set('bp')} />
-                <Input label="Pulse" labelLg="Pulse (per min)" placeholder="bpm" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
-                <Input label="Breathing" labelLg="Breathing (per min)" placeholder="per min" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
-                <Input label="Temperature" labelLg="Temperature (°C)" placeholder="°C" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-1.5">Vital signs</p>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <Input label="Blood pressure" placeholder="e.g. 110/70" value={form.bp} onChange={set('bp')} />
+                  <Input label="Pulse" labelLg="Pulse (per min)" placeholder="bpm" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
+                  <Input label="Breathing" labelLg="Breathing (per min)" placeholder="per min" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
+                  <Input label="Temperature" labelLg="Temperature (°C)" placeholder="°C" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
+                </div>
               </div>
-              <div className="border-t border-ink-100 pt-3 space-y-3">
-                <Select label="Internal examination — exam done" value={ie.ie_done || ''} onChange={setIe('ie_done')}>
-                  <option value="">Not assessed</option>
-                  <option value="Y">Yes</option>
-                  <option value="N">No</option>
-                </Select>
-                {ie.ie_done === 'Y' && (
-                  <>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="border-t border-ink-100 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-1.5">Internal examination</p>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <Select label="Exam done" value={ie.ie_done || ''} onChange={setIe('ie_done')}>
+                    <option value="">Not assessed</option>
+                    <option value="Y">Yes</option>
+                    <option value="N">No</option>
+                  </Select>
+                  {ie.ie_done === 'Y' && (
+                    <>
                       <Input type="number" label="Cervical dilation (cm)" value={ie.ie_dilation ?? ''} onChange={setIe('ie_dilation')} min="0" max="10" step="0.5" />
                       <Input type="number" label="Effacement (%)" value={ie.ie_effacement ?? ''} onChange={setIe('ie_effacement')} min="0" max="100" />
                       <Select label="Station" value={ie.ie_station || ''} onChange={setIe('ie_station')}>
@@ -313,8 +317,6 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                         <option value="transverse">Transverse</option>
                         <option value="other">Other / not engaged</option>
                       </Select>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <Select label="Membranes" value={ie.ie_membranes || ''} onChange={setIe('ie_membranes')}>
                         <option value="">—</option>
                         <option value="intact">Intact</option>
@@ -327,10 +329,10 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                         <option value="moderate">Moderate</option>
                         <option value="heavy">Heavy</option>
                       </Select>
-                      <Input label="Other findings" value={ie.ie_remarks || ''} onChange={setIe('ie_remarks')} placeholder="e.g. speculum: clear discharge, no lesions" />
-                    </div>
-                  </>
-                )}
+                      <Input label="Other findings" value={ie.ie_remarks || ''} onChange={setIe('ie_remarks')} placeholder="e.g. speculum: clear discharge" />
+                    </>
+                  )}
+                </div>
               </div>
             </div>
           </details>

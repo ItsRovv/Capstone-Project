@@ -567,7 +567,7 @@ export function StepItems({
       <Modal
         open={Boolean(medFor)}
         onClose={() => setMedFor(null)}
-        size="full"
+        size="xl"
         title={medFor ? `Give ${medFor.label}` : ''}
         footer={(
           <div className="flex justify-end gap-2">

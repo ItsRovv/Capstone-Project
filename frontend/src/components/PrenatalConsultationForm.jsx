@@ -606,27 +606,29 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         )}
       </div>
 
-      {/* Danger signs */}
-      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
-        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Danger signs</p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Select label="Swelling of face and hands" value={visit.swelling_face_hands} onChange={updateVisit('swelling_face_hands')}>
-            <option value="">Not assessed</option>
-            <option value="Y">Yes</option>
-            <option value="N">No</option>
-          </Select>
-          <Select label="Vaginal Bleeding" value={visit.vaginal_bleeding} onChange={updateVisit('vaginal_bleeding')}>
-            <option value="">Not assessed</option>
-            <option value="Y">Yes</option>
-            <option value="N">No</option>
-          </Select>
-          <Select label="Vaginal Infection" value={visit.vaginal_infection} onChange={updateVisit('vaginal_infection')}>
-            <option value="">Not assessed</option>
-            <option value="Y">Yes</option>
-            <option value="N">No</option>
-          </Select>
+      {/* Danger signs — only when internal examination was done */}
+      {visit.ie_done === 'Y' && (
+        <div className="rounded-lg border border-ink-200 p-4 space-y-4">
+          <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Danger signs</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Select label="Swelling of face and hands" value={visit.swelling_face_hands} onChange={updateVisit('swelling_face_hands')}>
+              <option value="">Not assessed</option>
+              <option value="Y">Yes</option>
+              <option value="N">No</option>
+            </Select>
+            <Select label="Vaginal Bleeding" value={visit.vaginal_bleeding} onChange={updateVisit('vaginal_bleeding')}>
+              <option value="">Not assessed</option>
+              <option value="Y">Yes</option>
+              <option value="N">No</option>
+            </Select>
+            <Select label="Vaginal Infection" value={visit.vaginal_infection} onChange={updateVisit('vaginal_infection')}>
+              <option value="">Not assessed</option>
+              <option value="Y">Yes</option>
+              <option value="N">No</option>
+            </Select>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Counseling & plan */}
       <div className="rounded-lg border border-ink-200 p-4 space-y-4">

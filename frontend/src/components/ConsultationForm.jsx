@@ -115,6 +115,9 @@ export function ConsultationForm({
     }
   );
   const [rxItems, setRxItems, rxItemsDraft] = useDraftState(draftBase && `${draftBase}:rxItems`, []);
+  const [soapOpen, setSoapOpen] = useState(() =>
+    Boolean(initial?.subjective || initial?.objective || initial?.assessment || initial?.plan)
+  );
 
   const update = (k) => (e) => setStructured((s) => ({ ...s, [k]: e.target.value }));
 
@@ -317,9 +320,20 @@ export function ConsultationForm({
         </div>
       </div>
 
-      {/* S.O.A.P. Notes — 2x2 grid for landscape */}
-      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
-        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">SOAP notes</p>
+      {/* S.O.A.P. Notes — optional, collapsible */}
+      <div className="rounded-lg border border-ink-200 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setSoapOpen((o) => !o)}
+          className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-ink-50 transition-colors"
+        >
+          <span className="text-xs font-bold text-ink-700 uppercase tracking-wider">
+            SOAP notes{!soapOpen && (structured.subjective || structured.objective || structured.assessment || structured.plan) ? ' — filled' : ''}
+          </span>
+          <span className="text-ink-400 text-sm">{soapOpen ? '▾' : '▸'}</span>
+        </button>
+        {soapOpen && (
+        <div className="p-4 pt-0 space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div>
           <label className="block text-xs font-bold text-sky-700 uppercase tracking-wide mb-1.5">S — Subjective</label>
@@ -394,6 +408,8 @@ export function ConsultationForm({
           />
         </div>
       </div>
+        </div>
+        )}
       </div>
 
       {/* Prescription — items are picked below; the Rx text is generated from them */}

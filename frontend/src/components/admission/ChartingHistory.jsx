@@ -166,77 +166,6 @@ export function EntryDetails({ row }) {
   );
 }
 
-// At-a-glance strip at the top of Charting: the latest vital signs, the latest
-// labor entry and the medications/items already given on this stay — so the
-// midwife on duty sees what was recorded (and what was already given) before
-// adding anything new. Read-only; the logbook below holds the full entries.
-export function LatestReadingsStrip({ admissionId, refreshKey }) {
-  const [rows, setRows] = useState(null);
-
-  const load = useCallback(async () => {
-    try {
-      setRows(await admissionService.charting(admissionId));
-    } catch {
-      setRows([]);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [admissionId]);
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [admissionId, refreshKey]);
-
-  if (!rows) return null;
-  if (rows.length === 0) {
-    return (
-      <div className="rounded-lg border border-ink-200 bg-ink-50/60 px-4 py-3 text-sm text-ink-500">
-        No readings recorded yet — chart the first set below.
-      </div>
-    );
-  }
-
-  const itemRows = rows.filter((r) => r.kind === 'item');
-  const meds = itemRows.filter((r) => r.med_dose || r.med_route || r.category === 'medicine' || r.category === 'antibiotic');
-
-  // The newest check of ANY kind — vitals or labor — shown as one merged line,
-  // same format as a row in the Maternal chart below.
-  const latestCheck = rows.find((r) => r.kind === 'vitals' || r.kind === 'labor') || null;
-  const checkRow = latestCheck ? normalizeChartRow(latestCheck) : null;
-
-  const chips = [];
-  if (checkRow) {
-    const parts = [checkRow.labor, checkRow.baby ? `Baby ${checkRow.baby}` : null, checkRow.mother, checkRow.water, checkRow.ie, checkRow.postpartum]
-      .filter(Boolean);
-    chips.push({
-      label: `Latest check (${checkRow.type})`,
-      value: parts.join(' · ') || '—',
-      at: checkRow.at
-    });
-  }
-  if (itemRows.length) {
-    const medText = meds.length
-      ? meds.slice(0, 3).map((m) => `${m.label}${m.quantity ? ` ×${m.quantity}` : ''}${m.med_dose ? ` (${m.med_dose}${m.med_route ? ` ${m.med_route}` : ''})` : ''}`).join(', ') + (meds.length > 3 ? ` +${meds.length - 3} more` : '')
-      : null;
-    chips.push({
-      label: 'Items & meds given',
-      value: `${itemRows.length} item${itemRows.length === 1 ? '' : 's'}${medText ? ` — ${medText}` : ''}`,
-      at: itemRows[0].at
-    });
-  }
-
-  if (!chips.length) return null;
-  return (
-    <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-4 py-3 space-y-1.5">
-      <p className="text-[10px] font-bold text-sky-700 uppercase tracking-wider">Latest recorded — check before giving anything again</p>
-      {chips.map((c) => (
-        <p key={c.label} className="text-sm text-ink-800">
-          <span className="font-semibold text-sky-800">{c.label}:</span> {c.value}
-          <span className="text-xs text-ink-400"> · {formatDay(c.at)} {timeOf(c.at)}</span>
-        </p>
-      ))}
-    </div>
-  );
-}
-
 // The bottom-of-step charting log: every note, vital, labor entry and item used
 // on this stay, newest first, in the paper sheet's Date/Time/Shift/… layout.
 export function ChartingHistoryCard({ admissionId, isAdmin, refreshKey }) {
@@ -467,11 +396,9 @@ export function MaternalChart({ admissionId, refreshKey }) {
 
   const load = useCallback(async () => {
     try {
-      const [vitals, labor] = await Promise.all([
-        admissionService.vitals(admissionId).catch(() => []),
-        admissionService.labor(admissionId).catch(() => [])
-      ]);
-      setRows([...vitals.map((r) => ({ ...r, kind: 'vitals' })), ...labor.map((r) => ({ ...r, kind: 'labor' }))]);
+      // The unified charting feed already merges vitals, labor entries, notes
+      // and items — one call, one chronological stream.
+      setRows(await admissionService.charting(admissionId));
     } catch {
       setRows([]);
     }
@@ -482,14 +409,50 @@ export function MaternalChart({ admissionId, refreshKey }) {
   useEffect(() => { load(); }, [admissionId, refreshKey]);
 
   if (!rows) return null;
-  const chart = rows.map(normalizeChartRow).sort((a, b) => new Date(b.at) - new Date(a.at));
+  const chart = rows
+    .filter((r) => r.kind === 'vitals' || r.kind === 'labor')
+    .map(normalizeChartRow)
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
+
+  // "Latest recorded" glance, folded into this card: the newest check plus
+  // what was already given — the midwife reads it before adding anything.
+  const latestCheck = rows.find((r) => r.kind === 'vitals' || r.kind === 'labor') || null;
+  const checkRow = latestCheck ? normalizeChartRow(latestCheck) : null;
+  const itemRows = rows.filter((r) => r.kind === 'item');
+  const meds = itemRows.filter((r) => r.med_dose || r.med_route || r.category === 'medicine' || r.category === 'antibiotic');
+  const latestLines = [];
+  if (checkRow) {
+    const parts = [checkRow.labor, checkRow.baby ? `Baby ${checkRow.baby}` : null, checkRow.mother, checkRow.water, checkRow.ie, checkRow.postpartum].filter(Boolean);
+    latestLines.push({ label: `Latest check (${checkRow.type})`, value: parts.join(' · ') || '—', at: checkRow.at });
+  }
+  if (itemRows.length) {
+    const medText = meds.length
+      ? meds.slice(0, 3).map((m) => `${m.label}${m.quantity ? ` ×${m.quantity}` : ''}${m.med_dose ? ` (${m.med_dose}${m.med_route ? ` ${m.med_route}` : ''})` : ''}`).join(', ') + (meds.length > 3 ? ` +${meds.length - 3} more` : '')
+      : null;
+    latestLines.push({
+      label: 'Items & meds given',
+      value: `${itemRows.length} item${itemRows.length === 1 ? '' : 's'}${medText ? ` — ${medText}` : ''}`,
+      at: itemRows[0].at
+    });
+  }
 
   return (
     <Card>
       <h3 className="text-base sm:text-lg font-semibold text-ink-900">Maternal chart</h3>
       <p className="text-xs text-ink-500 mt-0.5 mb-3">Every check on this stay — labor progress and the mother's vitals in one record, newest first.</p>
+      {latestLines.length > 0 && (
+        <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-4 py-3 mb-4 space-y-1">
+          <p className="text-[10px] font-bold text-sky-700 uppercase tracking-wider">Latest recorded — check before giving anything again</p>
+          {latestLines.map((c) => (
+            <p key={c.label} className="text-sm text-ink-800">
+              <span className="font-semibold text-sky-800">{c.label}:</span> {c.value}
+              <span className="text-xs text-ink-400"> · {formatDay(c.at)} {timeOf(c.at)}</span>
+            </p>
+          ))}
+        </div>
+      )}
       {chart.length === 0 ? (
-        <p className="text-sm text-ink-500 py-4 text-center">No entries yet — record the first check from the logbook below.</p>
+        rows.length === 0 && <p className="text-sm text-ink-500 py-4 text-center">No entries yet — record the first check from the logbook below.</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-ink-200">
           <table className="w-full text-sm">

@@ -22,7 +22,7 @@ import { PatientRecordCard } from '../components/admission/PatientRecordCard';
 import { PatientForm } from '../components/PatientForm';
 import { PrintSummary } from '../components/admission/PrintSummary';
 import { HistoryCard } from '../components/admission/HistoryCard';
-import { ChartingHistoryCard, LatestReadingsStrip, MaternalChart } from '../components/admission/ChartingHistory';
+import { ChartingHistoryCard, MaternalChart } from '../components/admission/ChartingHistory';
 import { RiskHeader } from '../components/admission/RiskHeader';
 import { RiskAlert } from '../components/admission/RiskAlert';
 import { ReferralModal } from '../components/admission/ReferralModal';
@@ -196,7 +196,6 @@ export function AdmissionDetail() {
             </p>
           </div>
         )}
-        <LatestReadingsStrip admissionId={admission.id} refreshKey={detail} />
         {canRecord && <MaternalChart admissionId={admission.id} refreshKey={detail} />}
         {canRecord ? (
           <>

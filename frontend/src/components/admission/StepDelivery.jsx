@@ -107,7 +107,7 @@ export function draftToPayload(draft, gaDays) {
   };
 }
 
-export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave, onRefer }) {
+export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave, onRefer, unsaved }) {
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
   const [staff, setStaff] = useState([]);
   useEffect(() => {
@@ -214,7 +214,8 @@ export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave
         </div>
       </fieldset>
       {canEdit && (
-        <div className="mt-5 flex justify-end">
+        <div className="mt-5 flex items-center justify-end gap-3">
+          {unsaved && <span className="text-xs font-medium text-amber-700">Unsaved changes</span>}
           <Button onClick={onSave} loading={saving}>{draft.saved ? 'Save changes' : 'Save delivery'}</Button>
         </div>
       )}
@@ -270,7 +271,7 @@ const babyTouched = (b) => b.name || b.sex || b.weight_kg !== '' || b.length_cm 
   b.head_circumference_cm !== '' || b.chest_circumference_cm !== '' || b.abdominal_circumference_cm !== '' ||
   b.apgar_1 !== '' || b.apgar_5 !== '' || b.essential_care.length || b.notes || b.birth_status !== 'live' || b.born_at || b.death_at || b.death_cause;
 
-export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, record, onRefer, multiplePregnancy, gestationalAgeDays }) {
+export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, record, onRefer, multiplePregnancy, gestationalAgeDays, unsaved }) {
   const care = byGroup.newborn_care || [];
   const alerts = [...new Set(draft.newborns.flatMap(newbornAlerts))];
   const babyCount = draft.newborns.length;
@@ -465,6 +466,7 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
               ))}
             </Select>
           </div>
+          {unsaved && <span className="text-xs font-medium text-amber-700 self-center">Unsaved changes</span>}
           <Button onClick={onSave} loading={saving}>Save baby details</Button>
         </div>
       )}

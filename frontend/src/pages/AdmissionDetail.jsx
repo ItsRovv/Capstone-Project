@@ -343,7 +343,7 @@ export function AdmissionDetail() {
   dirtyRef.current = dirty;
   const goToStep = async (key) => {
     if (key === step) return;
-    if (deliveryDirty && !window.confirm('You have unsaved changes on this step. Leave without saving?')) return;
+    if (deliveryDirty && !window.confirm('Delivery and baby details have unsaved changes. They are kept as a draft, but the record is not updated until you save. Leave this step anyway?')) return;
     if (admitDirty) {
       await run('admission', () => admissionService.update(id, formToPayload(form)), null, formDraftKey);
       reloadWard();
@@ -568,11 +568,11 @@ export function AdmissionDetail() {
           {step === 'delivery' && (
             <StepDelivery
               draft={draft} setDraft={setDraft} byGroup={byGroup}
-              canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} onRefer={canRecord ? openRefer : undefined}
+              canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} onRefer={canRecord ? openRefer : undefined} unsaved={deliveryDirty}
             />
           )}
           {step === 'baby' && (
-            <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} multiplePregnancy={(admission.risk_flags || []).includes('multiple_pregnancy')} gestationalAgeDays={gaDays} />
+            <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} multiplePregnancy={(admission.risk_flags || []).includes('multiple_pregnancy')} gestationalAgeDays={gaDays} unsaved={deliveryDirty} />
           )}
           {step === 'discharge' && (
             <div className="space-y-6">

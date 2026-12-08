@@ -44,6 +44,16 @@ const INSTRUCTIONS_TEMPLATE = [
   'Come back for the check-up on the date below.'
 ].join('\n');
 
+// Newborn discharge counseling (DOH newborn care / EINC): warmth, feeding,
+// cord care and neonatal danger signs — not the mother's postpartum advice.
+const NEWBORN_INSTRUCTIONS_TEMPLATE = [
+  'Medicines: ',
+  'Keep the baby warm and dry. Feed on demand — breast milk only for the first 6 months.',
+  'Cord care: keep the cord stump clean and dry. Do not apply anything to it.',
+  'Warning signs: poor feeding, very sleepy or hard to wake, fast or slow breathing, fever or feels cold to touch, convulsions, vomiting everything, yellow on the palms or soles, or fewer wet diapers. Come back or go to a hospital right away.',
+  'Come back for the check-up on the date below.'
+].join('\n');
+
 const CHECKLIST_EXEMPT = ['transferred', 'hama', 'absconded', 'expired'];
 
 // The "RESULTS" box at the bottom of the paper form. Radio groups; clicking a chosen
@@ -290,7 +300,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
     disposition: '',
     // Pre-filled so staff review instead of retyping.
     final_diagnosis: [admission.admitting_diagnosis, delivery ? `${labelFor('delivery_type', delivery.delivery_type) !== '—' ? labelFor('delivery_type', delivery.delivery_type) : 'Delivered'}` : null].filter(Boolean).join('. '),
-    instructions: INSTRUCTIONS_TEMPLATE,
+    instructions: admission.stay_kind === 'newborn' ? NEWBORN_INSTRUCTIONS_TEMPLATE : INSTRUCTIONS_TEMPLATE,
     override_reason: '', results: [],
     mother_condition: '', newborn_condition: '', follow_up_date: '', death_of: '', death_cause: '', death_at: ''
   });

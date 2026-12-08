@@ -21,7 +21,7 @@ const {
 } = require('../middleware/validation');
 const User = require('../models/User');
 const svc = require('../services/admissionService');
-const { onDelivered } = require('../services/admissionSync');
+const { onDelivered, onNewbornDied } = require('../services/admissionSync');
 const claimExtract = require('../services/claimExtractService');
 const { routeError } = require('../utils/routeError');
 
@@ -1204,6 +1204,9 @@ router.post('/:id/discharge', requireClinicalSigner, loadAdmission(), async (req
     await maybeCreatePhilhealthClaim(a, { at: dischargedAt, userId: req.user.id });
     try { await PhilhealthClaim.stampDischarged(a.id, dischargedAt, req.user.id); } catch { /* best-effort */ }
     await ensureNewbornCareClaim(a, { dischargedAt, userId: req.user.id });
+    if (a.stay_kind === 'newborn' && value.disposition === 'expired' && value.death_of === 'newborn') {
+      onNewbornDied(a, { discharged_at: dischargedAt }).catch((e) => console.warn('[admission] newborn death history sync failed:', e.message));
+    }
     await audit(req, 'UPDATE', a.id, { status: a.status }, { status: 'discharged', disposition: value.disposition }, 'admissions');
     res.status(201).json({ id, followups: followups.length, message: 'Patient discharged' });
   } catch (err) { routeError(res, err); }

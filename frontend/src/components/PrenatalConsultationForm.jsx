@@ -6,7 +6,6 @@ import { useToast } from './UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { pregnancyService } from '../services/pregnancyService';
 import { consultationService } from '../services/consultationService';
-import { DeliveryLocationField } from './ConsultationForm';
 import { vitalAlerts } from '../lib/vitals';
 import { ConsultItemsPicker } from './ConsultItemsPicker';
 import { NextVisitField } from './NextVisitField';
@@ -677,11 +676,6 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           <Input label="Name of Health Service Provider" value={visit.provider_name} onChange={updateVisit('provider_name')} />
         </div>
       </div>
-
-      <DeliveryLocationField
-        value={visit.delivery_location}
-        onChange={(value) => setVisit((v) => ({ ...v, delivery_location: value }))}
-      />
 
       <div className="flex justify-end gap-2 pt-2 border-t border-ink-100">
         {onCancel && (

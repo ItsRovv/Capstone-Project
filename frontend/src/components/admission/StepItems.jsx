@@ -112,6 +112,21 @@ export function StepItems({
     const cat = CATEGORY_LABELS[o.category] ? o.category : 'other';
     return (category === 'all' || cat === category) && o.label.toLowerCase().includes(query.trim().toLowerCase());
   });
+  // Items grouped by category — each group collapses so the picker stays short.
+  // Groups auto-open while searching or filtering; otherwise they start closed.
+  const searching = query.trim() !== '' || category !== 'all';
+  const groups = useMemo(() => {
+    const map = new Map();
+    for (const o of shown) {
+      const cat = CATEGORY_LABELS[o.category] ? o.category : 'other';
+      if (!map.has(cat)) map.set(cat, []);
+      map.get(cat).push(o);
+    }
+    const order = ['medicine', 'antibiotic', 'supply', 'service', 'other'];
+    return [...map.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+  }, [shown]);
+  const [openCats, setOpenCats] = useState({});
+  const isCatOpen = (cat) => (cat in openCats ? openCats[cat] : searching);
 
   const stagedHas = (o) => staged.some((s) => s.option.id === o.id);
   const toggleStage = (o) => setStaged((list) => (stagedHas(o) ? list.filter((s) => s.option.id !== o.id) : [...list, { option: o, quantity: '1', used_for: 'mother', dose: '', route: '' }]));
@@ -293,36 +308,50 @@ export function StepItems({
                 </Select>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-96 overflow-y-auto overscroll-contain pr-1">
-                {shown.length === 0 && <p className="text-sm text-ink-500 col-span-full">No items match.</p>}
-                {shown.map((o) => {
-                  const st = staged.find((s) => s.option.id === o.id);
-                  return (
-                    <div
-                      key={o.id}
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={!!st}
-                      onClick={() => !busy && toggleStage(o)}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); !busy && toggleStage(o); } }}
-                      className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors cursor-pointer min-h-[3.5rem] ${st ? 'border-primary-400 bg-primary-50' : 'border-ink-200 bg-white hover:border-primary-300 hover:bg-primary-50/50'} ${busy ? 'opacity-50' : ''}`}
+              {shown.length === 0 && <p className="text-sm text-ink-500">No items match.</p>}
+              {groups.map(([cat, options]) => {
+                const open = isCatOpen(cat);
+                return (
+                  <div key={cat} className="mb-2">
+                    <button
+                      type="button"
+                      onClick={() => setOpenCats((s) => ({ ...s, [cat]: !isCatOpen(cat) }))}
+                      className="w-full flex items-center justify-between rounded-lg border border-ink-200 bg-ink-50/60 px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-ink-100/60 transition-colors"
                     >
-                      <span className="block font-medium text-ink-800">{o.label}</span>
-                      <span className={`block text-xs ${o.charged === false ? 'text-ink-500' : o.price === null ? 'text-amber-700' : 'text-ink-500'}`}>
-                        {o.charged === false ? 'Not charged' : o.price === null ? 'No price set' : `${peso(o.price)}${o.unit ? ` per ${o.unit}` : ''}`}
-                      </span>
-                      {st && o.category !== 'service' && (
-                        <div className="mt-1.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                          <Stepper value={st.quantity} label={o.label} onChange={(q) => patchStage(o.id, { quantity: q })} />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              {shown.length > 8 && (
-                <p className="text-xs text-ink-400 mt-1.5">{shown.length} items — scroll the box for the rest.</p>
-              )}
+                      <span>{CATEGORY_LABELS[cat] || cat} <span className="font-normal text-ink-400">· {options.length}</span></span>
+                      <span className={`text-ink-400 transition-transform ${open ? 'rotate-180' : ''}`}>▾</span>
+                    </button>
+                    {open && (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mt-2">
+                        {options.map((o) => {
+                          const st = staged.find((s) => s.option.id === o.id);
+                          return (
+                            <div
+                              key={o.id}
+                              role="button"
+                              tabIndex={0}
+                              aria-pressed={!!st}
+                              onClick={() => !busy && toggleStage(o)}
+                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); !busy && toggleStage(o); } }}
+                              className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors cursor-pointer min-h-[3.5rem] ${st ? 'border-primary-400 bg-primary-50' : 'border-ink-200 bg-white hover:border-primary-300 hover:bg-primary-50/50'} ${busy ? 'opacity-50' : ''}`}
+                            >
+                              <span className="block font-medium text-ink-800">{o.label}</span>
+                              <span className={`block text-xs ${o.charged === false ? 'text-ink-500' : o.price === null ? 'text-amber-700' : 'text-ink-500'}`}>
+                                {o.charged === false ? 'Not charged' : o.price === null ? 'No price set' : `${peso(o.price)}${o.unit ? ` per ${o.unit}` : ''}`}
+                              </span>
+                              {st && o.category !== 'service' && (
+                                <div className="mt-1.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                                  <Stepper value={st.quantity} label={o.label} onChange={(q) => patchStage(o.id, { quantity: q })} />
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </>
           )}
 

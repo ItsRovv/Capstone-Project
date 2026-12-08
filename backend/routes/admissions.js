@@ -947,6 +947,13 @@ router.put('/:id/packages', requireClinical, loadAdmission({ allowLockedFor: ['*
     const unknown = value.packages.filter((c) => !previous.includes(c) && !available.some((o) => o.code === c));
     if (unknown.length) return res.status(400).json({ message: 'One of those packages is not available. Please choose from the list.' });
     await Admission.update(req.params.id, { philhealth_packages: value.packages });
+    // Keep an already-open (unsubmitted) claim in step — its package list and
+    // expected amount were snapshotted when the row was created.
+    try {
+      const pkgs = await resolvePackages(value.packages);
+      const amount = Math.round(pkgs.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+      await PhilhealthClaim.syncClaimPackages(Number(req.params.id), value.packages, amount, req.user.id);
+    } catch { /* claim sync is best-effort */ }
     await audit(req, 'UPDATE', Number(req.params.id), { philhealth_packages: previous }, { philhealth_packages: value.packages });
     res.json({ message: 'PhilHealth packages saved' });
   } catch (err) { routeError(res, err); }
@@ -956,7 +963,7 @@ router.put('/:id/packages', requireClinical, loadAdmission({ allowLockedFor: ['*
 // referral) — and earlier still when the cashier posts the statement of account
 // (see consultationTransactions). The encoder picks it up under Transactions →
 // PhilHealth Claims afterwards. Never blocks the clinical step.
-const { ensureClaimForAdmission, markStepUpClaim } = require('../services/philhealthClaimService');
+const { ensureClaimForAdmission, markStepUpClaim, resetStepUpClaim, ensureNewbornCareClaim, logReimbursementEvents } = require('../services/philhealthClaimService');
 const maybeCreatePhilhealthClaim = (a, { at, userId } = {}) =>
   ensureClaimForAdmission(a, { dischargedAt: at || new Date(), userId });
 
@@ -1019,14 +1026,23 @@ router.post('/:id/transaction', requireClinical, loadAdmission({ allowLockedFor:
 // One simple record per PhilHealth stay: what was billed, proof photos, when
 // it was filed, and what PhilHealth paid. No workflow — the label is derived.
 
-// awaiting_filing → awaiting_payment → partially_paid → reimbursed
+// awaiting_filing → awaiting_payment → partially_paid → reimbursed.
+// Mirrors the worklist label in claims.js — a step-up referral is paid the
+// stage benefit, not the delivery package total.
+function claimExpected(c) {
+  if (c.claim_type === 'step_up_referral' && c.benefit_amount !== null && c.benefit_amount !== undefined) {
+    return Number(c.benefit_amount);
+  }
+  return Number(c.package_amount || 0);
+}
+
 function claimLabel(c) {
   if (!c) return null;
-  const expected = Number(c.package_amount || 0);
+  const expected = claimExpected(c);
   const received = c.amount_received === null || c.amount_received === undefined ? null : Number(c.amount_received);
   if (received !== null && (expected <= 0 ? received > 0 : received >= expected)) return 'reimbursed';
   if (received !== null) return 'partially_paid';
-  if (c.filed_at) return 'awaiting_payment';
+  if (c.filed_at || c.status === 'submitted' || c.status === 'returned') return 'awaiting_payment';
   return 'awaiting_filing';
 }
 
@@ -1047,7 +1063,7 @@ async function claimBundle(admissionId) {
     PatientImage.listByAdmission(admissionId).catch(() => [])
   ]);
   return {
-    claim: { ...claim, label: claimLabel(claim), expected: Number(claim.package_amount || 0) },
+    claim: { ...claim, label: claimLabel(claim), expected: claimExpected(claim) },
     label: claimLabel(claim),
     packages,
     attachments: (attachments || []).filter((i) => String(i.label || '').startsWith('PhilHealth claim'))
@@ -1067,6 +1083,8 @@ router.patch('/:id/philhealth-claim', requireClinical, loadAdmission({ allowLock
     const claim = await PhilhealthClaim.findByAdmissionId(req.params.id);
     if (!claim) return res.status(404).json({ message: 'No PhilHealth claim for this stay.' });
     await PhilhealthClaim.update(claim.id, value, req.user.id);
+    const after = await PhilhealthClaim.findById(claim.id);
+    await logReimbursementEvents('stay', claim.id, claim, after, req.user.id);
     await audit(req, 'UPDATE', claim.id, undefined, value, 'philhealth_claims');
     res.json(await claimBundle(Number(req.params.id)));
   } catch (err) { routeError(res, err); }
@@ -1167,6 +1185,8 @@ router.post('/:id/discharge', requireClinicalSigner, loadAdmission(), async (req
       ? svc.followupDueDates(dischargedAt, svc.parseOffsets(settings.followup_offsets_hours)) : [];
     const id = await Admission.discharge(a.id, { ...value, discharged_at: dischargedAt }, req.user.id, followups);
     await maybeCreatePhilhealthClaim(a, { at: dischargedAt, userId: req.user.id });
+    try { await PhilhealthClaim.stampDischarged(a.id, dischargedAt, req.user.id); } catch { /* best-effort */ }
+    await ensureNewbornCareClaim(a, { dischargedAt, userId: req.user.id });
     await audit(req, 'UPDATE', a.id, { status: a.status }, { status: 'discharged', disposition: value.disposition }, 'admissions');
     res.status(201).json({ id, followups: followups.length, message: 'Patient discharged' });
   } catch (err) { routeError(res, err); }
@@ -1188,6 +1208,8 @@ router.post('/:id/referral', requireClinicalSigner, loadAdmission(), async (req,
       await markStepUpClaim(req.params.id, value.step_up_stage, req.user.id);
     }
     await maybeCreatePhilhealthClaim(req.admission, { at: new Date(), userId: req.user.id });
+    try { await PhilhealthClaim.stampDischarged(Number(req.params.id), new Date(), req.user.id); } catch { /* best-effort */ }
+    await ensureNewbornCareClaim(req.admission, { dischargedAt: new Date(), userId: req.user.id });
     await audit(req, 'UPDATE', Number(req.params.id), { status: req.admission.status }, { status: 'referred', facility: value.facility });
     res.status(201).json({ id, message: 'Patient referred' });
   } catch (err) { routeError(res, err); }
@@ -1224,6 +1246,7 @@ router.post('/:id/referral/reverse', requireClinical, loadAdmission({ allowLocke
     }
     const ok = await Admission.reverseReferral(req.params.id, value.reason, req.user.id);
     if (!ok) return res.status(404).json({ message: 'No active referral found for this stay.' });
+    await resetStepUpClaim(Number(req.params.id), req.user.id);
     await audit(req, 'UPDATE', Number(req.params.id), { status: 'referred' }, { status: 'admitted', reversed: true }, 'referrals');
     res.json({ message: 'Referral reversed. The stay is open again.' });
   } catch (err) { routeError(res, err); }

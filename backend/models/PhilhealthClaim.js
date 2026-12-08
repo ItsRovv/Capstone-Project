@@ -82,7 +82,7 @@ class PhilhealthClaim {
   }
 
   // Idempotent: one claim per stay. Safe to call on discharge and referral.
-  static async createIfMissing({ admissionId, patientId, patientName, memberPin, packageCodes, packageAmount, dischargedAt, documents, userId }) {
+  static async createIfMissing({ admissionId, patientId, patientName, memberPin, packageCodes, packageAmount, dischargedAt, documents, userId, claimType }) {
     const existing = await PhilhealthClaim.findByAdmissionId(admissionId);
     if (existing) return { claim: existing, created: false };
     const docs = {};
@@ -90,14 +90,15 @@ class PhilhealthClaim {
     const [result] = await db.execute(
       `INSERT INTO philhealth_claims
          (admission_id, patient_id, patient_name, member_pin, package_codes, package_amount,
-          documents, discharged_at, created_by, updated_by)
-       VALUES (?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?)
+          documents, discharged_at, claim_type, created_by, updated_by)
+       VALUES (?, ?, ?, ?, ?::jsonb, ?, ?::jsonb, ?, ?, ?, ?)
        ON CONFLICT (admission_id) DO NOTHING
        RETURNING id`,
       [
         admissionId, patientId, patientName || null, memberPin || null,
         JSON.stringify(Array.isArray(packageCodes) ? packageCodes : []),
-        packageAmount || 0, JSON.stringify(docs), dischargedAt || null, userId || null, userId || null
+        packageAmount || 0, JSON.stringify(docs), dischargedAt || null,
+        claimType || 'delivery', userId || null, userId || null
       ]
     );
     if (!result.insertId) {
@@ -145,6 +146,33 @@ class PhilhealthClaim {
     return result.affectedRows > 0;
   }
 
+  // The 60-day filing clock runs from when the patient actually left care.
+  // Claims opened early (cashier post, first claim-card view) have no
+  // discharged_at yet — stamp the real date at discharge or referral, and
+  // correct it if a reversed referral is later discharged for real.
+  static async stampDischarged(admissionId, at, userId) {
+    if (!at) return false;
+    const [result] = await db.execute(
+      `UPDATE philhealth_claims
+       SET discharged_at = ?, updated_by = ?, updated_at = NOW()
+       WHERE admission_id = ?`,
+      [at, userId || null, admissionId]
+    );
+    return result.affectedRows > 0;
+  }
+
+  // Same freeze rule as syncPackageAmount, but also keeps the package list in
+  // step when staff tick/untick packages after the claim row already exists.
+  static async syncClaimPackages(admissionId, packageCodes, packageAmount, userId) {
+    const [result] = await db.execute(
+      `UPDATE philhealth_claims
+       SET package_codes = ?::jsonb, package_amount = ?, updated_by = ?, updated_at = NOW()
+       WHERE admission_id = ? AND status = 'not_submitted'`,
+      [JSON.stringify(Array.isArray(packageCodes) ? packageCodes : []), packageAmount || 0, userId || null, admissionId]
+    );
+    return result.affectedRows > 0;
+  }
+
   // Status transitions with their required paperwork. Loose on ordering — a claim
   // can go back to not_submitted if it was filed by mistake — but the fields that
   // make a status meaningful are enforced.
@@ -173,14 +201,21 @@ class PhilhealthClaim {
       }
     }
     if (status === 'paid' && amount_received === undefined) {
-      // Paid without an explicit amount still clears at the expected package amount.
-      sets.push('amount_received = package_amount');
+      // Paid without an explicit amount still clears at what PhilHealth owes —
+      // the step-up benefit for referral claims, the package total otherwise.
+      sets.push(`amount_received = CASE WHEN claim_type = 'step_up_referral' AND benefit_amount IS NOT NULL THEN benefit_amount ELSE package_amount END`);
+    }
+    if (status === 'paid' && !sets.some((s) => s.startsWith('paid_at'))) {
+      sets.push('paid_at = NOW()');
     }
     if (status === 'denied' && !denial_reason) {
       return { ok: false, message: 'Record why PhilHealth denied the claim.' };
     }
     if (status === 'not_submitted') {
       sets.push('filed_at = NULL', 'paid_at = NULL');
+    } else if (status !== 'paid' && !sets.some((s) => s.startsWith('paid_at'))) {
+      // Moving off 'paid' without an explicit date clears the stale paid stamp.
+      sets.push('paid_at = NULL');
     }
     values.push(id);
     const [result] = await db.execute(`UPDATE philhealth_claims SET ${sets.join(', ')} WHERE id = ?`, values);

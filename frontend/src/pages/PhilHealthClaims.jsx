@@ -30,7 +30,9 @@ const LABEL_META = {
 };
 const PACKAGE_LABELS = {
   ANV01: 'ANC 1st trimester', ANV02: 'ANC 2nd trimester', ANV03: 'ANC 3rd trimester',
-  PPC01: 'Postpartum care', TDAP1: 'TDAP 1st dose', TDAP2: 'TDAP 2nd dose'
+  PPC01: 'Postpartum care', TDAP1: 'TDAP 1st dose', TDAP2: 'TDAP 2nd dose',
+  NSDBF: 'Normal delivery (lying-in)', '99460': 'Newborn care package',
+  MCP: 'Maternity care package', NSD: 'Normal delivery'
 };
 
 const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
@@ -214,6 +216,13 @@ export function PhilHealthClaims() {
   const needsRef = form.status === 'submitted' || form.status === 'returned';
   const needsDeficiency = form.status === 'returned';
   const needsDenial = form.status === 'denied';
+  // Mirror the backend's transition rules so Save can't be pressed into a
+  // guaranteed 400 — same checks PhilhealthClaim.setStatus / ConsultPackageClaim.setStatus enforce.
+  const saveBlocker = !editing ? null
+    : needsRef && !form.transmittal_no.trim() && !form.claim_number.trim() ? 'Enter the transmittal or claim reference number PhilHealth gave.'
+    : needsDeficiency && !form.deficiency_note.trim() ? 'Tell us what PhilHealth said is missing or wrong.'
+    : needsDenial && !form.denial_reason.trim() ? 'Record why PhilHealth denied the claim.'
+    : null;
 
   return (
     <div className="h-full flex flex-col">
@@ -290,17 +299,19 @@ export function PhilHealthClaims() {
                               {c.member_pin ? ` · PIN ${c.member_pin}` : ''}
                             </p>
                             <p className="text-[11px] text-ink-400 mt-1">
-                              Discharged {day(c.discharged_at)}
+                              {c.discharged_at ? `Discharged ${day(c.discharged_at)}` : 'Awaiting discharge'}
                               {c.filed_at ? ` · filed ${day(c.filed_at)}` : ''}
                               {c.paid_at ? ` · paid ${day(c.paid_at)}` : ''}
                               {c.updated_by_name ? ` · last updated by ${c.updated_by_name}` : ''}
                             </p>
-                            {deadline !== null && (
+                            {deadline !== null ? (
                               <p className={`text-[11px] font-medium mt-1 ${deadline < 0 ? 'text-red-600' : deadline <= 14 ? 'text-amber-700' : 'text-ink-500'}`}>
                                 {deadline < 0
                                   ? `${-deadline} day${-deadline === 1 ? '' : 's'} past the filing deadline`
                                   : `${deadline} day${deadline === 1 ? '' : 's'} left to file`}
                               </p>
+                            ) : c.status === 'not_submitted' && (
+                              <p className="text-[11px] text-ink-400 mt-1">The 60-day filing clock starts at discharge.</p>
                             )}
                             {(c.deficiency_note || c.denial_reason) && (
                               <p className={`text-xs mt-1 ${c.denial_reason ? 'text-red-600' : 'text-amber-700'}`}>
@@ -452,8 +463,9 @@ export function PhilHealthClaims() {
       <Modal open={!!editing} onClose={() => setEditing(null)} title={`Update claim — ${editing?.kind === 'package' ? [editing?.record?.first_name, editing?.record?.last_name].filter(Boolean).join(' ') : editing?.record?.patient_name || ''}`} size="lg"
         footer={<>
           <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
-          <Button onClick={save} loading={saving} disabled={saving}>Save claim</Button>
+          <Button onClick={save} loading={saving} disabled={saving || !!saveBlocker}>Save claim</Button>
         </>}>
+        {saveBlocker && <p className="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mb-3">{saveBlocker}</p>}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <label className="block">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Status</span>

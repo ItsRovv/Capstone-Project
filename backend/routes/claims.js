@@ -43,46 +43,7 @@ function claimLabel(c) {
 
 const withLabel = (c) => (c ? { ...c, label: claimLabel(c), expected: expectedOf(c) } : null);
 
-const pesoFmt = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
-
-// Write ledger entries for what actually changed: status moves and money.
-// Best-effort — a ledger failure must never fail the claim update itself.
-async function logReimbursementEvents(kind, refId, before, after, userId) {
-  try {
-    if (!after) return;
-    const patientName = after.patient_name;
-    if (!before) {
-      await ReimbursementEvent.record({ kind, refId, patientName, event: 'created', statusTo: after.status, userId });
-      return;
-    }
-    if (before.status !== after.status) {
-      await ReimbursementEvent.record({
-        kind, refId, patientName, event: 'status',
-        statusFrom: before.status, statusTo: after.status, userId
-      });
-    }
-    const prevAmt = before.amount_received === null || before.amount_received === undefined ? null : Number(before.amount_received);
-    const newAmt = after.amount_received === null || after.amount_received === undefined ? null : Number(after.amount_received);
-    if (prevAmt !== newAmt) {
-      const delta = newAmt === null ? null : (prevAmt === null ? newAmt : newAmt - prevAmt);
-      const detail = newAmt === null
-        ? 'Received amount cleared'
-        : delta > 0
-          ? `Payment of ${pesoFmt(delta)} recorded — total received ${pesoFmt(newAmt)}`
-          : delta < 0
-            ? `Received amount corrected to ${pesoFmt(newAmt)}`
-            : null;
-      if (detail) {
-        await ReimbursementEvent.record({
-          kind, refId, patientName, event: 'payment',
-          amount: newAmt, detail, userId
-        });
-      }
-    }
-  } catch (e) {
-    console.warn('[claims] reimbursement event log failed:', e.message);
-  }
-}
+const { logReimbursementEvents } = require('../services/philhealthClaimService');
 
 router.get('/', async (req, res) => {
   try {

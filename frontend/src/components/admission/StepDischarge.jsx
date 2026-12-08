@@ -351,6 +351,9 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
     setSaving(true);
     try {
       const payload = Object.fromEntries(Object.entries(referForm).filter(([k]) => k !== 'open').map(([k, v]) => [k, v.trim() === '' ? null : v.trim()]));
+      // Delivered here then referred defaults to Stage 3 — an untouched dropdown
+      // must not silently skip the step-up benefit marking.
+      payload.step_up_stage = delivery ? (referForm.step_up_stage || 'stage_3') : null;
       await admissionService.refer(admission.id, payload);
       clearFormDraft(`adm:${admission.id}:refer`);
       toast.success('Patient referred');
@@ -588,14 +591,14 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
               {delivery && (
                 <Select
                   label="PhilHealth step-up referral stage (if she delivered here)"
-                  hint="Only for PhilHealth members delivered at this clinic then referred — picks the step-up benefit instead of the delivery claim."
-                  value={referForm.step_up_stage}
+                  hint="Delivered here then referred = Stage 3 by default. Pick another stage only if the records say otherwise, or mark not applicable for non-PhilHealth patients."
+                  value={referForm.step_up_stage || 'stage_3'}
                   onChange={(e) => setReferForm((f) => ({ ...f, step_up_stage: e.target.value }))}
                 >
-                  <option value="">Not a step-up referral / not recorded</option>
                   <option value="stage_1">Stage 1 — stabilization before transfer (₱1,600)</option>
                   <option value="stage_2">Stage 2 — care before delivery completed elsewhere (₱8,500)</option>
                   <option value="stage_3">Stage 3 — delivered here, referred after (₱14,700)</option>
+                  <option value="not_applicable">Not a step-up referral / not recorded</option>
                 </Select>
               )}
               <div className="flex justify-end gap-2">

@@ -86,11 +86,16 @@ class ConsultPackageClaim {
     if (status === 'paid' && amount_received === undefined) {
       sets.push('amount_received = package_rate');
     }
+    if (status === 'paid' && !sets.some((s) => s.startsWith('paid_at'))) {
+      sets.push('paid_at = NOW()');
+    }
     if (status === 'denied' && !denial_reason) {
       return { ok: false, message: 'Record why PhilHealth denied the claim.' };
     }
     if (status === 'not_submitted') {
       sets.push('filed_at = NULL', 'paid_at = NULL');
+    } else if (status !== 'paid' && !sets.some((s) => s.startsWith('paid_at'))) {
+      sets.push('paid_at = NULL');
     }
     values.push(id);
     const [result] = await db.execute(`UPDATE consult_package_claims SET ${sets.join(', ')} WHERE id = ?`, values);

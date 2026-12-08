@@ -100,6 +100,9 @@ export function AdmissionDetail() {
   const deliveryDraftKey = `admission:${id}:delivery`;
   const [form, setForm] = useState(() => readFormDraft(formDraftKey) ?? emptyAdmissionForm);
   const [draft, setDraft] = useState(null);
+  // True only when a child actually edits the delivery/baby draft — payload
+  // diffs against the server snapshot false-positive on every silent refresh.
+  const [draftEdited, setDraftEdited] = useState(false);
   const [saving, setSaving] = useState('');
   const [movingBed, setMovingBed] = useState(false);
   const [refer, setRefer] = useState({ open: false, context: '' });
@@ -130,6 +133,8 @@ export function AdmissionDetail() {
         serverDraft.base_sig = draftSignature(serverDraft, hasDelivery);
         const useStored = storedDelivery && (!hasDelivery || storedDelivery.base_sig === serverDraft.base_sig);
         setDraft(useStored ? storedDelivery : serverDraft);
+        // A restored draft means unsaved work exists; a fresh snapshot is clean.
+        setDraftEdited(Boolean(useStored));
       }
       if (first) {
         const wanted = LEGACY_STEP[searchParams.get('step')] || searchParams.get('step');
@@ -338,12 +343,20 @@ export function AdmissionDetail() {
   // Unsaved changes on the Admit form or the delivery/baby draft: warn before leaving the step or the page.
   const savedForm = JSON.stringify(formToPayload(admissionToForm(admission)));
   const admitDirty = canAdmitEdit && JSON.stringify(formToPayload(form)) !== savedForm;
-  // Compare the draft against the signature of the server state it was built
-  // from (base_sig), not a freshly rebuilt snapshot — the silent refresh can
-  // regenerate server fields and make an untouched draft look dirty forever.
-  // Drafts saved before base_sig existed fall back to the live comparison.
-  const draftCanon = canonDeliveryPayload(draftToPayload(draft), Boolean(delivery));
-  const deliveryDirty = canEdit && draftCanon !== (draft?.base_sig ?? canonDeliveryPayload(draftToPayload(deliveryToDraft(delivery)), Boolean(delivery)));
+  // Delivery/baby edits are tracked by an explicit flag set only when a step
+  // component changes the draft — never by diffing against server data, which
+  // regenerates fields on every silent refresh and caused phantom prompts.
+  const deliveryDirty = canEdit && draftEdited;
+  // Wraps setDraft for the step components: flags an edit only when the
+  // canonical payload actually changes (no-op updates stay clean).
+  const canonDraft = (d) => canonDeliveryPayload(draftToPayload(d), Boolean(delivery));
+  const setDraftTracked = (updater) => setDraft((prev) => {
+    const next = typeof updater === 'function' ? updater(prev) : updater;
+    if (prev && next !== prev && canonDraft(next) !== canonDraft(prev)) {
+      queueMicrotask(() => setDraftEdited(true));
+    }
+    return next;
+  });
   const dirty = admitDirty || deliveryDirty;
   dirtyRef.current = dirty;
   const goToStep = async (key) => {
@@ -572,12 +585,12 @@ export function AdmissionDetail() {
           {step === 'midwife-notes' && chartingStep()}
           {step === 'delivery' && (
             <StepDelivery
-              draft={draft} setDraft={setDraft} byGroup={byGroup}
+              draft={draft} setDraft={setDraftTracked} byGroup={byGroup}
               canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} onRefer={canRecord ? openRefer : undefined} unsaved={deliveryDirty}
             />
           )}
           {step === 'baby' && (
-            <StepBaby draft={draft} setDraft={setDraft} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} multiplePregnancy={(admission.risk_flags || []).includes('multiple_pregnancy')} gestationalAgeDays={gaDays} unsaved={deliveryDirty} />
+            <StepBaby draft={draft} setDraft={setDraftTracked} byGroup={byGroup} canEdit={canEdit} saving={saving === 'delivery'} onSave={saveDelivery} record={detail.record} onRefer={canRecord ? openRefer : undefined} multiplePregnancy={(admission.risk_flags || []).includes('multiple_pregnancy')} gestationalAgeDays={gaDays} unsaved={deliveryDirty} />
           )}
           {step === 'discharge' && (
             <div className="space-y-6">

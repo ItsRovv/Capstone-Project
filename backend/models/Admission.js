@@ -178,6 +178,43 @@ class Admission {
     };
   }
 
+  // For a baby patient profile: her birth record. Prefers her own newborn
+  // stay (stay_admission_id link); when she never stayed, falls back to the
+  // mother's stay stored at creation and matches the newborns row by name —
+  // or by being the only baby on that delivery.
+  static async findBirthForPatient(patient) {
+    const [stays] = await db.execute(
+      "SELECT id FROM admissions WHERE patient_id = ? AND stay_kind = 'newborn' ORDER BY id DESC LIMIT 1",
+      [patient.id]
+    );
+    if (stays[0]) {
+      const birth = await Admission.findBirthForStay(stays[0].id);
+      if (birth) return birth;
+    }
+    const motherStayId = patient.personal_info?.birth_admission_id;
+    if (!motherStayId) return null;
+    const delivery = await Admission.getDelivery(motherStayId);
+    const babies = delivery?.newborns || [];
+    if (!babies.length) return null;
+    const fullName = `${patient.first_name || ''} ${patient.last_name || ''}`.trim().toLowerCase();
+    const firstName = (patient.first_name || '').trim().toLowerCase();
+    const live = babies.filter((b) => !b.birth_status || b.birth_status === 'live');
+    const baby = babies.find((b) => (b.name || '').trim().toLowerCase() === fullName)
+      || babies.find((b) => firstName && (b.name || '').trim().toLowerCase() === firstName)
+      || (live.length === 1 ? live[0] : null)
+      || (babies.length === 1 ? babies[0] : null);
+    if (!baby) return null;
+    return {
+      ...baby,
+      delivery: {
+        delivered_at: delivery.delivered_at,
+        delivery_type: delivery.delivery_type,
+        gestational_age_days: delivery.gestational_age_days,
+        ga_class: delivery.ga_class
+      }
+    };
+  }
+
   // ── Delivery + newborns ───────────────────────────────────────────────
   static async getDelivery(admissionId) {
     const [rows] = await db.execute('SELECT * FROM deliveries WHERE admission_id = ?', [admissionId]);
@@ -934,9 +971,13 @@ class Admission {
     const motherOutcome = mother.status === 'referred' ? 'referred to another facility'
       : mother.status === 'discharged' ? 'discharged home' : 'still recovering on her own stay';
     const babyName = (baby.name || '').trim();
+    // Staff often enter the baby's full name ("Andrea Mae Villanueva") — don't
+    // append the family name a second time.
+    const familyName = (mother.last_name || '').trim();
+    const nameHasFamily = familyName && babyName.toLowerCase().endsWith(` ${familyName.toLowerCase()}`);
     const patientId = await Patient.create({
       first_name: babyName || 'Baby',
-      last_name: mother.last_name || '',
+      last_name: nameHasFamily ? '' : familyName,
       date_of_birth: delivery.delivered_at ? new Date(delivery.delivered_at).toISOString().slice(0, 10) : null,
       sex: baby.sex || null,
       personal_info: {

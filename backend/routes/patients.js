@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Patient = require('../models/Patient');
+const Admission = require('../models/Admission');
 const PatientImage = require('../models/PatientImage');
 const Pregnancy = require('../models/Pregnancy');
 const AuditLog = require('../models/AuditLog');
@@ -49,6 +50,11 @@ router.get('/:id', async (req, res) => {
     const patient = await Patient.findById(req.params.id);
     if (!patient) {
       return res.status(404).json({ message: 'Patient not found' });
+    }
+    // Babies born here get their birth record (weight, APGAR, delivery) on the
+    // profile automatically — it lives on the mother's delivery, not re-entered.
+    if (patient.personal_info?.kind === 'newborn') {
+      patient.birth_record = await Admission.findBirthForPatient(patient).catch(() => null);
     }
     res.json(patient);
   } catch (err) {

@@ -54,7 +54,7 @@ export const NEWBORN_DANGER_SIGNS = [
   { code: 'vomiting', label: 'Vomiting everything / unable to keep feeds' }
 ];
 
-const GA_CLASS_LABELS = { preterm: 'Preterm', term: 'Term', post_term: 'Post-term' };
+export const GA_CLASS_LABELS = { preterm: 'Preterm', term: 'Term', post_term: 'Post-term' };
 
 // Short obstetric list. To be verified by the clinic doctor. The field stays optional.
 export const ICD_OBSTETRIC = [

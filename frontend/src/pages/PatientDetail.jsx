@@ -16,6 +16,7 @@ import { timeAgo } from '../lib/admission';
 import { apiError } from '../services/api';
 import { PatientForm } from '../components/PatientForm';
 import { PatientImagesCard } from '../components/PatientImagesCard';
+import { NewbornBirthCard } from '../components/NewbornBirthCard';
 import { useAuth } from '../contexts/AuthContext';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDraftState, readFormDraft } from '../hooks/useFormDraft';
@@ -287,6 +288,9 @@ export function PatientDetail() {
 
         {tab === 'overview' && (
           <div className="space-y-4">
+            {/* Birth record — babies born here carry it automatically */}
+            <NewbornBirthCard patient={patient} />
+
             {/* Emergency Contact — top of page, all patients */}
             <PersonalInfoCard patient={patient} />
 

@@ -28,18 +28,17 @@ export function PrintSummary({ detail, labelFor }) {
   const vitals = [a.bp && `BP ${a.bp}`, a.pulse && `Pulse ${a.pulse}`, a.resp_rate && `Resp ${a.resp_rate}`, a.temperature && `Temp ${a.temperature}°C`].filter(Boolean).join('   ');
   const risks = (a.risk_flags || []).map((c) => labelFor('risk_flag', c)).join(', ');
   const ie = a.internal_exam || {};
-  const ieText = ie.ie_done
-    ? [
-        ie.ie_done === 'Y' ? 'Done' : 'Not done',
-        ie.ie_dilation && `dilation ${ie.ie_dilation} cm`,
-        ie.ie_effacement && `effacement ${ie.ie_effacement}%`,
-        ie.ie_station && `station ${ie.ie_station}`,
-        ie.ie_presentation,
-        ie.ie_membranes && `membranes ${ie.ie_membranes}`,
-        ie.ie_bleeding && `bleeding ${ie.ie_bleeding}`,
-        ie.ie_remarks
-      ].filter(Boolean).join(' · ')
-    : null;
+  const ieParts = [
+    ie.ie_done === 'Y' ? 'Done' : ie.ie_done === 'N' ? 'Not done' : null,
+    ie.ie_dilation && `dilation ${ie.ie_dilation} cm`,
+    ie.ie_effacement && `effacement ${ie.ie_effacement}%`,
+    ie.ie_station && `station ${ie.ie_station}`,
+    ie.ie_presentation,
+    ie.ie_membranes && `membranes ${ie.ie_membranes}`,
+    ie.ie_bleeding && `bleeding ${ie.ie_bleeding}`,
+    ie.ie_remarks
+  ].filter(Boolean);
+  const ieText = ieParts.length ? ieParts.join(' · ') : null;
 
   return (
     <div className="hidden print:block text-black bg-white p-2">

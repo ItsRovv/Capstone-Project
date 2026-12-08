@@ -157,7 +157,7 @@ export function formToPayload(form) {
     notes: text(form.notes),
     internal_exam: (() => {
       const ie = form.internal_exam;
-      if (!ie || !ie.ie_done) return null;
+      if (!ie) return null;
       const cleanIe = {};
       for (const [k, v] of Object.entries(ie)) {
         const t = String(v ?? '').trim();
@@ -291,47 +291,38 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
               <div className="border-t border-ink-100 pt-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-1.5">Internal examination</p>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <Select label="Exam done" value={ie.ie_done || ''} onChange={setIe('ie_done')}>
-                    <option value="">Not assessed</option>
-                    <option value="Y">Yes</option>
-                    <option value="N">No</option>
+                  <Input type="number" label="Cervical dilation (cm)" value={ie.ie_dilation ?? ''} onChange={setIe('ie_dilation')} min="0" max="10" step="0.5" />
+                  <Input type="number" label="Effacement (%)" value={ie.ie_effacement ?? ''} onChange={setIe('ie_effacement')} min="0" max="100" />
+                  <Select label="Station" value={ie.ie_station || ''} onChange={setIe('ie_station')}>
+                    <option value="">—</option>
+                    <option value="-3">−3 (floating)</option>
+                    <option value="-2">−2</option>
+                    <option value="-1">−1</option>
+                    <option value="0">0 (at spines)</option>
+                    <option value="+1">+1</option>
+                    <option value="+2">+2</option>
+                    <option value="+3">+3 (crowning)</option>
                   </Select>
-                  {ie.ie_done === 'Y' && (
-                    <>
-                      <Input type="number" label="Cervical dilation (cm)" value={ie.ie_dilation ?? ''} onChange={setIe('ie_dilation')} min="0" max="10" step="0.5" />
-                      <Input type="number" label="Effacement (%)" value={ie.ie_effacement ?? ''} onChange={setIe('ie_effacement')} min="0" max="100" />
-                      <Select label="Station" value={ie.ie_station || ''} onChange={setIe('ie_station')}>
-                        <option value="">—</option>
-                        <option value="-3">−3 (floating)</option>
-                        <option value="-2">−2</option>
-                        <option value="-1">−1</option>
-                        <option value="0">0 (at spines)</option>
-                        <option value="+1">+1</option>
-                        <option value="+2">+2</option>
-                        <option value="+3">+3 (crowning)</option>
-                      </Select>
-                      <Select label="Presentation" value={ie.ie_presentation || ''} onChange={setIe('ie_presentation')}>
-                        <option value="">—</option>
-                        <option value="cephalic">Cephalic (head down)</option>
-                        <option value="breech">Breech</option>
-                        <option value="transverse">Transverse</option>
-                        <option value="other">Other / not engaged</option>
-                      </Select>
-                      <Select label="Membranes" value={ie.ie_membranes || ''} onChange={setIe('ie_membranes')}>
-                        <option value="">—</option>
-                        <option value="intact">Intact</option>
-                        <option value="ruptured">Ruptured</option>
-                      </Select>
-                      <Select label="Vaginal bleeding" value={ie.ie_bleeding || ''} onChange={setIe('ie_bleeding')}>
-                        <option value="">—</option>
-                        <option value="none">None</option>
-                        <option value="light">Light</option>
-                        <option value="moderate">Moderate</option>
-                        <option value="heavy">Heavy</option>
-                      </Select>
-                      <Input label="Other findings" value={ie.ie_remarks || ''} onChange={setIe('ie_remarks')} placeholder="e.g. speculum: clear discharge" />
-                    </>
-                  )}
+                  <Select label="Presentation" value={ie.ie_presentation || ''} onChange={setIe('ie_presentation')}>
+                    <option value="">—</option>
+                    <option value="cephalic">Cephalic (head down)</option>
+                    <option value="breech">Breech</option>
+                    <option value="transverse">Transverse</option>
+                    <option value="other">Other / not engaged</option>
+                  </Select>
+                  <Select label="Membranes" value={ie.ie_membranes || ''} onChange={setIe('ie_membranes')}>
+                    <option value="">—</option>
+                    <option value="intact">Intact</option>
+                    <option value="ruptured">Ruptured</option>
+                  </Select>
+                  <Select label="Vaginal bleeding" value={ie.ie_bleeding || ''} onChange={setIe('ie_bleeding')}>
+                    <option value="">—</option>
+                    <option value="none">None</option>
+                    <option value="light">Light</option>
+                    <option value="moderate">Moderate</option>
+                    <option value="heavy">Heavy</option>
+                  </Select>
+                  <Input label="Other findings" value={ie.ie_remarks || ''} onChange={setIe('ie_remarks')} placeholder="e.g. speculum: clear discharge" />
                 </div>
               </div>
             </div>

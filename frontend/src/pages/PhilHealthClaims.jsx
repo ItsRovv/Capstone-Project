@@ -256,6 +256,9 @@ export function PhilHealthClaims() {
                           <p className="text-sm font-semibold text-ink-800">
                             {peso(c.amount_received ?? 0)} <span className="text-ink-400 font-normal">/ {peso(c.expected)}</span>
                           </p>
+                          {c.amount_received != null && Number(c.expected) > Number(c.amount_received) && (
+                            <p className="text-xs font-medium text-amber-700">{peso(Number(c.expected) - Number(c.amount_received))} left to claim</p>
+                          )}
                           {canEdit && <Button variant="secondary" onClick={() => openEdit(c)}>Update</Button>}
                         </div>
                       </div>

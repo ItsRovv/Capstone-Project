@@ -222,31 +222,6 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
       <details className="rounded-lg border border-ink-200 p-3">
         <summary className="cursor-pointer text-sm font-medium text-ink-700">More details (optional)</summary>
         <div className="mt-3 space-y-4">
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Input
-              label="Referred by (physician or agency)"
-              value={form.referred_by}
-              onChange={set('referred_by')}
-              placeholder="Leave empty if she came on her own"
-            />
-            <div>
-              <Input label="ICD code (to be verified by the clinic doctor)" list="icd-obstetric" value={form.icd_code} onChange={set('icd_code')} placeholder="Search, e.g. O80" />
-              <datalist id="icd-obstetric">
-                {ICD_OBSTETRIC.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
-              </datalist>
-            </div>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Select label="Social service classification" value={form.social_service_class} onChange={set('social_service_class')}>
-              <option value="">Not classified</option>
-              <option value="A">A</option>
-              <option value="B">B</option>
-              <option value="C">C</option>
-              <option value="D">D</option>
-            </Select>
-            <Input label="Hospitalization plan / company" value={form.hospitalization_plan} onChange={set('hospitalization_plan')} />
-            <Input label="Health insurance name" value={form.health_insurance_name} onChange={set('health_insurance_name')} />
-          </div>
           <div className="rounded-lg border border-ink-200 p-3">
             <p className="text-sm font-medium text-ink-700 mb-2">Data furnished by (informant)</p>
             <div className="grid sm:grid-cols-2 gap-3">

@@ -156,7 +156,7 @@ export function formToPayload(form) {
   };
 }
 
-export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false, onBedChange, bedBusy = false }) {
+export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false, hideBed = false, onBedChange, bedBusy = false }) {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const toggleFlag = (code) =>
     setForm((f) => ({
@@ -182,13 +182,15 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
 
   return (
     <fieldset disabled={disabled} className="space-y-5 disabled:opacity-80">
-      <BedPicker
-        ward={ward}
-        value={form.bed_number}
-        currentAdmissionId={currentAdmissionId}
-        disabled={disabled || bedBusy}
-        onChange={(n) => (onBedChange ? onBedChange(n) : setForm((f) => ({ ...f, bed_number: n })))}
-      />
+      {!hideBed && (
+        <BedPicker
+          ward={ward}
+          value={form.bed_number}
+          currentAdmissionId={currentAdmissionId}
+          disabled={disabled || bedBusy}
+          onChange={(n) => (onBedChange ? onBedChange(n) : setForm((f) => ({ ...f, bed_number: n })))}
+        />
+      )}
 
       <div className="grid sm:grid-cols-2 gap-3">
         <Select

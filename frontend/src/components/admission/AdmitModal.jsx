@@ -6,6 +6,7 @@ import { Input } from '../UI/Input';
 import { Spinner } from '../UI/Spinner';
 import { useToast } from '../UI/Toast';
 import { AdmissionFields, emptyAdmissionForm, formToPayload } from './AdmissionFields';
+import { BedPicker } from './BedPicker';
 import { PatientRecordCard } from './PatientRecordCard';
 import { admissionService } from '../../services/admissionService';
 import { patientService } from '../../services/patientService';
@@ -14,6 +15,7 @@ import { formatDay, useWard } from '../../lib/admission';
 import { readFormDraft, writeFormDraft, clearFormDraft, useDraftState } from '../../hooks/useFormDraft';
 
 const ADMIT_DRAFT_KEY = 'admit:active';
+const ADMIT_STEPS = ['Patient', 'Bed', 'Details'];
 
 function PatientPicker({ onPick }) {
   const [search, setSearch] = useDraftState('admit:patient-search', '');
@@ -67,6 +69,8 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
   const navigate = useNavigate();
   const toast = useToast();
   const [patient, setPatient] = useState(initialPatient || null);
+  const [step, setStep] = useState(initialPatient ? 'bed' : 'patient');
+  const [bedChosen, setBedChosen] = useState(false);
   const [prefill, setPrefill] = useState(null);
   const [form, setForm] = useState(emptyAdmissionForm);
   const [loading, setLoading] = useState(false);
@@ -77,6 +81,8 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
     if (open) {
       const draft = initialPatient ? null : readFormDraft(ADMIT_DRAFT_KEY);
       setPatient(draft?.patient || initialPatient || null);
+      setStep(draft?.patient || initialPatient ? 'bed' : 'patient');
+      setBedChosen(Boolean(draft?.form?.bed_number) || Boolean(initialBed));
       setPrefill(null);
       setForm(draft?.form || emptyAdmissionForm);
       reloadWard();
@@ -90,11 +96,12 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
     writeFormDraft(ADMIT_DRAFT_KEY, { patient, form });
   }, [open, patient, form]);
 
-  // Pre-select the bed that was clicked, or the first free one.
+  // Pre-select the bed that was clicked, or the first free one — until the
+  // user makes an explicit choice (including "no bed").
   useEffect(() => {
-    if (!open || !ward) return;
+    if (!open || !ward || bedChosen) return;
     setForm((f) => (f.bed_number !== '' ? f : { ...f, bed_number: initialBed && ward.freeBeds.includes(initialBed) ? initialBed : ward.freeBeds[0] ?? '' }));
-  }, [open, ward, initialBed]);
+  }, [open, ward, initialBed, bedChosen]);
 
   useEffect(() => {
     if (!open || !patient) return undefined;
@@ -148,25 +155,73 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
 
   const alreadyAdmitted = prefill?.activeAdmissionId;
 
+  const stepIndex = ADMIT_STEPS.indexOf(step === 'bed' && !patient ? 'patient' : step);
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       size="lg"
-      title={patient ? `Admit ${patient.first_name} ${patient.last_name}` : 'Admit a patient'}
+      title={patient && step !== 'patient' ? `Admit ${patient.first_name} ${patient.last_name}` : 'Admit a patient'}
       footer={
-        patient && (
+        step === 'patient' ? (
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        ) : step === 'bed' ? (
           <>
-            {!initialPatient && <Button variant="ghost" onClick={() => setPatient(null)}>Choose someone else</Button>}
+            {!initialPatient && <Button variant="ghost" onClick={() => setStep('patient')}>Back</Button>}
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button onClick={submit} loading={saving} disabled={loading || Boolean(alreadyAdmitted) || !ward || form.bed_number === ''}>Admit patient</Button>
+            <Button onClick={() => setStep('details')} disabled={!ward}>Continue</Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" onClick={() => setStep('bed')}>Back</Button>
+            {!initialPatient && <Button variant="ghost" onClick={() => { setPatient(null); setPrefill(null); setStep('patient'); }}>Choose someone else</Button>}
+            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button onClick={submit} loading={saving} disabled={loading || Boolean(alreadyAdmitted) || !ward || (!bedChosen && form.bed_number === '')}>Admit patient</Button>
           </>
         )
       }
     >
-      {!patient ? (
-        <PatientPicker onPick={setPatient} />
-      ) : loading ? (
+      <div className="flex items-center gap-1.5 mb-4">
+        {ADMIT_STEPS.map((label, i) => (
+          <div key={label} className="flex items-center gap-1.5">
+            <span className={`flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${
+              i < stepIndex ? 'bg-emerald-100 text-emerald-700' : i === stepIndex ? 'bg-primary-600 text-white' : 'bg-ink-100 text-ink-400'
+            }`}>
+              {i < stepIndex ? '✓' : i + 1}
+            </span>
+            <span className={`text-xs font-medium ${i === stepIndex ? 'text-ink-900' : 'text-ink-400'}`}>{label}</span>
+            {i < ADMIT_STEPS.length - 1 && <span className="w-4 h-px bg-ink-200 mx-1" />}
+          </div>
+        ))}
+      </div>
+
+      {step === 'patient' && <PatientPicker onPick={(p) => { setPatient(p); setStep('bed'); }} />}
+
+      {step === 'bed' && (
+        <div className="space-y-3">
+          {ward ? (
+            <>
+              <BedPicker ward={ward} value={form.bed_number} onChange={(n) => { setBedChosen(true); setForm((f) => ({ ...f, bed_number: n })); }} />
+              <button
+                type="button"
+                onClick={() => { setBedChosen(true); setForm((f) => ({ ...f, bed_number: '' })); }}
+                className={`w-full rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                  form.bed_number === '' || form.bed_number == null
+                    ? 'border-primary-600 bg-primary-50 text-primary-900 ring-1 ring-primary-500'
+                    : 'border-ink-200 bg-white text-ink-600 hover:border-primary-300'
+                }`}
+              >
+                No bed — admit without assigning one
+              </button>
+            </>
+          ) : (
+            <div className="flex justify-center py-8"><Spinner /></div>
+          )}
+        </div>
+      )}
+
+      {step === 'details' && (loading ? (
         <div className="flex justify-center py-10"><Spinner size="lg" /></div>
       ) : (
         <div className="space-y-5">
@@ -206,9 +261,9 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
               </ul>
             </div>
           )}
-          <AdmissionFields form={form} setForm={setForm} byGroup={byGroup} ward={ward} disabled={Boolean(alreadyAdmitted)} />
+          <AdmissionFields form={form} setForm={setForm} byGroup={byGroup} ward={ward} disabled={Boolean(alreadyAdmitted)} hideBed />
         </div>
-      )}
+      ))}
     </Modal>
   );
 }

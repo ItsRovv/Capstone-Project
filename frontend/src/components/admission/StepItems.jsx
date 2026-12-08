@@ -98,6 +98,9 @@ export function StepItems({
   const [medFor, setMedFor] = useState(null);
   const [medForm, setMedForm] = useState({ dose: '', route: '', used_for: 'mother', quantity: '1' });
   const [amountsOpen, setAmountsOpen] = useState(false);
+  // Supplies/other items need a count — services stay instant ×1.
+  const [qtyFor, setQtyFor] = useState(null);
+  const [qtyForm, setQtyForm] = useState({ quantity: '1', used_for: 'mother' });
   const [reasonFor, setReasonFor] = useState(null);
   const [correcting, setCorrecting] = useState(null);
   // A half-written quantity correction survives refresh — keyed per item line.
@@ -186,7 +189,16 @@ export function StepItems({
       setMedFor(o);
       return;
     }
-    void recordNow(o, { quantity: 1, used_for: 'mother' });
+    if (o.category === 'service') { void recordNow(o, { quantity: 1, used_for: 'mother' }); return; }
+    setQtyForm({ quantity: '1', used_for: 'mother' });
+    setQtyFor(o);
+  }
+
+  async function recordQty() {
+    const o = qtyFor;
+    if (!o) return;
+    setQtyFor(null);
+    await recordNow(o, { quantity: Number(qtyForm.quantity) || 1, used_for: qtyForm.used_for || 'mother' });
   }
 
   async function recordNow(o, extra = {}) {
@@ -321,7 +333,7 @@ export function StepItems({
         <Card>
           <div className="mb-4">
             <h3 className="text-base sm:text-lg font-semibold text-ink-900">What was used?</h3>
-            <p className="text-sm text-ink-500">Tap an item to record it — it appears under "Items and medications used" straight away. Tap Undo on the confirmation if it was a mistake. Medicines ask for the amount and route first.</p>
+            <p className="text-sm text-ink-500">Tap an item to record it — services add straight away, supplies ask how many, and medicines ask for amount and route first. Undo is on the confirmation if it was a mistake.</p>
           </div>
 
           {catalog.length === 0 ? (
@@ -636,6 +648,31 @@ export function StepItems({
             ))}
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(qtyFor)}
+        onClose={() => setQtyFor(null)}
+        title={qtyFor ? `Add ${qtyFor.label}` : ''}
+        footer={(
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setQtyFor(null)}>Cancel</Button>
+            <Button onClick={recordQty} loading={busy} disabled={!(Number(qtyForm.quantity) > 0)}>Add item</Button>
+          </div>
+        )}
+      >
+        <p className="text-sm text-ink-500 mb-3">How many{qtyFor?.unit ? ` ${qtyFor.unit}` : ''} were used?</p>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-ink-700">How many</label>
+            <Stepper full value={qtyForm.quantity} label={qtyFor?.label || 'item'} onChange={(q) => setQtyForm((f) => ({ ...f, quantity: q }))} />
+          </div>
+          {partyOptions.length > 1 && (
+            <Select label="Used for" value={qtyForm.used_for} onChange={(e) => setQtyForm((f) => ({ ...f, used_for: e.target.value }))}>
+              {partyOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </Select>
+          )}
+        </div>
       </Modal>
 
       <ReasonModal

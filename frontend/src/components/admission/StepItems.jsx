@@ -14,10 +14,27 @@ import { formatDateTime, nightsText, peso } from '../../lib/admission';
 const CATEGORY_LABELS = { medicine: 'Medicines', antibiotic: 'Antibiotics', supply: 'Supplies', service: 'Services and fees', other: 'Other' };
 const MED_CATEGORIES = new Set(['medicine', 'antibiotic']);
 const MED_ROUTES = ['oral', 'IV', 'IM', 'SC', 'topical', 'other'];
-// Quick-pick amounts for the medication prompt — tap instead of typing.
-// Covers the amounts actually used on the lying-in ward (OB meds, IV fluids,
-// oxytocin, magnesium, antibiotics).
-const MED_AMOUNTS = ['500 mg', '1 g', '2 g', '400 mcg', '4 g', '10 units', '20 units', '500 ml', '1 L', '1 ampule', '1 vial', '1 tab'];
+// Amount presets for the medication prompt — researched against WHO
+// essential-care drug doses, the Dakshata labor-tray protocol and UNFPA
+// RH Kit 6B contents (the amounts actually used on a lying-in ward).
+const MED_AMOUNTS = ['500 mg', '1 g', '2 g', '400 mcg', '200 mcg', '80 mg', '4 g', '10 units', '20 units', '500 ml', '1 L', '1 ampule', '1 vial', '1 tab'];
+// Per-drug presets where the usual dose is well known — matched on the item label.
+function amountPresetsFor(o) {
+  const l = (o?.label || '').toLowerCase();
+  if (/oxytocin/.test(l)) return ['10 units', '20 units'];
+  if (/magnesium|mag\.?\s*sulph?ate/.test(l)) return ['4 g', '8 g', '5 g'];
+  if (/ampicillin/.test(l)) return ['2 g', '1 g', '500 mg'];
+  if (/gentamicin/.test(l)) return ['80 mg', '160 mg', '240 mg'];
+  if (/metronidazole/.test(l)) return ['500 mg', '400 mg', '2 g'];
+  if (/misoprostol/.test(l)) return ['400 mcg', '200 mcg', '800 mcg'];
+  if (/paracetamol|acetaminophen|biogesic|calpol/.test(l)) return ['500 mg', '1 g'];
+  if (/ringer|rl\b|saline|d5w|iv fluid|normosol|plasmalyte/.test(l)) return ['500 ml', '1 L', '250 ml'];
+  if (/vitamin\s*k/.test(l)) return ['1 mg', '10 mg'];
+  if (/betamethasone|dexamethasone|celestone/.test(l)) return ['6 mg', '12 mg'];
+  if (/iron|folic/.test(l)) return ['1 tab', '2 tab'];
+  if (/calcium/.test(l)) return ['1 g', '10 ml'];
+  return MED_AMOUNTS;
+}
 const UNITS = ['pc', 'pair', 'ampule', 'vial', 'bottle', 'pack', 'box', 'set'];
 
 const usedForLabel = (code) => (code === 'mother' || !code ? 'Mother' : `Baby ${String(code).replace('baby_', '')}`);
@@ -607,7 +624,7 @@ export function StepItems({
         </button>
         {amountsOpen && (
           <div className="flex flex-wrap gap-2 mt-2">
-            {MED_AMOUNTS.map((a) => (
+            {amountPresetsFor(medFor).map((a) => (
               <button
                 key={a}
                 type="button"

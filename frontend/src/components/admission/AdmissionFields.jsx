@@ -422,30 +422,6 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
             </div>
           </div>
         )}
-
-        {/* Who gave the patient's information — usually the same person who
-            signed, so offer a one-tap copy instead of typing it twice. */}
-        <div className="border-t border-ink-100 pt-3 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium text-ink-700">Information provided by (if not the patient)</p>
-            {form.consent_signed && form.consent_by && (
-              <button
-                type="button"
-                onClick={() => setForm((f) => ({ ...f, informant_name: f.consent_by, informant_relationship: f.consent_relationship }))}
-                className="text-xs font-medium text-primary-600 hover:text-primary-700 whitespace-nowrap"
-              >
-                Same as signer ↑
-              </button>
-            )}
-          </div>
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Input label="Name" placeholder="e.g. Juan Dela Cruz" value={form.informant_name} onChange={set('informant_name')} />
-            <Input label="Relationship to patient" placeholder="e.g. husband, mother" value={form.informant_relationship} onChange={set('informant_relationship')} />
-            <div className="sm:col-span-2">
-              <Input label="Address" value={form.informant_address} onChange={set('informant_address')} />
-            </div>
-          </div>
-        </div>
       </div>
 
       {!hideClinical && <Textarea label="Other notes" rows={2} value={form.notes} onChange={set('notes')} />}

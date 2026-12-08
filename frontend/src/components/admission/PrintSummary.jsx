@@ -1,4 +1,5 @@
 import { JLMCLogo } from '../JLMCLogo';
+import { NEWBORN_DANGER_SIGNS } from './AdmissionFields';
 import { formatDateTime, formatDay, nightsText, peso } from '../../lib/admission';
 
 function Line({ label, value }) {
@@ -39,6 +40,10 @@ export function PrintSummary({ detail, labelFor }) {
     ie.ie_remarks
   ].filter(Boolean);
   const ieText = ieParts.length ? ieParts.join(' · ') : null;
+  const na = a.newborn_assessment || {};
+  const naFeeding = { well: 'Feeding well', difficulty: 'Some difficulty', not_feeding: 'Not feeding well' }[na.feeding];
+  const naJaundice = { none: 'No jaundice', face: 'Jaundice on face only', palms_soless: 'Jaundice on palms & soles' }[na.jaundice];
+  const naDanger = (na.danger_signs || []).map((c) => NEWBORN_DANGER_SIGNS.find((s) => s.code === c)?.label || c).join(', ');
 
   return (
     <div className="hidden print:block text-black bg-white p-2">
@@ -72,6 +77,9 @@ export function PrintSummary({ detail, labelFor }) {
         <Line label="Admitting diagnosis" value={a.admitting_diagnosis} />
         <Line label="Internal examination" value={ieText} />
         <Line label="Vital signs on admission" value={vitals} />
+        <Line label="Feeding" value={naFeeding} />
+        <Line label="Jaundice" value={naJaundice} />
+        <Line label="Danger signs" value={naDanger || null} />
         <Line label="Labor notes" value={a.labor_notes} />
         <Line label="Warning signs" value={risks} />
         <Line

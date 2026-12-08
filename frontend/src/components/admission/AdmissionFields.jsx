@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Input, Select, Textarea } from '../UI/Input';
 import { admissionService } from '../../services/admissionService';
 import { BedPicker } from './BedPicker';
-import { REFERRAL_LEVEL_FLAGS } from '../../lib/admission';
+import { REFERRAL_LEVEL_FLAGS, formatDateTime } from '../../lib/admission';
 
 export const ADMISSION_TYPE_OPTIONS = [
   { value: 'new', label: 'New patient' },
@@ -27,6 +27,34 @@ export const CHIEF_COMPLAINT_OPTIONS = [
   'Postpartum concern',
   'Other'
 ];
+
+// Why a newborn stays at the clinic — replaces the obstetric reasons mothers
+// see, since labour/ROM/postpartum options do not apply to a baby.
+export const NEWBORN_REASON_OPTIONS = [
+  'Routine newborn observation',
+  'Low birth weight / small baby',
+  'Premature baby',
+  'Jaundice monitoring',
+  'Feeding difficulty',
+  'Suspected infection',
+  'Referred from another facility',
+  'Mother referred — baby stayed',
+  'Other'
+];
+
+// DOH Essential Newborn Care danger signs (AO 2009-0025) — observed on the
+// baby's own admission, stored as codes in newborn_assessment.danger_signs.
+export const NEWBORN_DANGER_SIGNS = [
+  { code: 'poor_feeding', label: 'Poor feeding or refusing feeds' },
+  { code: 'lethargy', label: 'Lethargy / hard to wake' },
+  { code: 'breathing', label: 'Breathing too fast or too slow' },
+  { code: 'fever_cold', label: 'Fever or feels cold to touch' },
+  { code: 'convulsions', label: 'Convulsions / seizures' },
+  { code: 'cord', label: 'Cord redness, swelling or bleeding' },
+  { code: 'vomiting', label: 'Vomiting everything / unable to keep feeds' }
+];
+
+const GA_CLASS_LABELS = { preterm: 'Preterm', term: 'Term', post_term: 'Post-term' };
 
 // Short obstetric list. To be verified by the clinic doctor. The field stays optional.
 export const ICD_OBSTETRIC = [
@@ -81,7 +109,8 @@ export const emptyAdmissionForm = {
   consent_signed: false,
   consent_by: '',
   notes: '',
-  internal_exam: null
+  internal_exam: null,
+  newborn_assessment: null
 };
 
 export function admissionToForm(a = {}) {
@@ -116,7 +145,8 @@ export function admissionToForm(a = {}) {
     consent_signed: Boolean(a.consent_signed),
     consent_by: a.consent_by || '',
     notes: a.notes || '',
-    internal_exam: a.internal_exam || null
+    internal_exam: a.internal_exam || null,
+    newborn_assessment: a.newborn_assessment || null
   };
 }
 
@@ -164,13 +194,26 @@ export function formToPayload(form) {
         if (t !== '') cleanIe[k] = k === 'ie_dilation' || k === 'ie_effacement' ? Number(t) : t;
       }
       return Object.keys(cleanIe).length ? cleanIe : null;
+    })(),
+    newborn_assessment: (() => {
+      const na = form.newborn_assessment;
+      if (!na) return null;
+      const clean = {
+        feeding: na.feeding || null,
+        jaundice: na.jaundice || null,
+        danger_signs: Array.isArray(na.danger_signs) ? na.danger_signs : []
+      };
+      return clean.feeding || clean.jaundice || clean.danger_signs.length ? clean : null;
     })()
   };
 }
 
-export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false, hideBed = false, hideInternalExam = false, onBedChange, bedBusy = false }) {
+export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false, hideBed = false, hideInternalExam = false, isNewborn = false, birth = null, onBedChange, bedBusy = false }) {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const ie = form.internal_exam || {};
+  const na = form.newborn_assessment || {};
+  const setNa = (key) => (e) =>
+    setForm((f) => ({ ...f, newborn_assessment: { ...(f.newborn_assessment || {}), [key]: e.target.value } }));
   const setIe = (key) => (e) =>
     setForm((f) => ({ ...f, internal_exam: { ...(f.internal_exam || {}), [key]: e.target.value } }));
   const toggleFlag = (code) =>
@@ -207,16 +250,18 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
         />
       )}
 
-      <div className="grid sm:grid-cols-2 gap-3">
-        <Select
-          label="Type of admission"
-          hint="Filled in from her records. You can change it."
-          value={form.admission_type}
-          onChange={set('admission_type')}
-        >
-          <option value="">Choose…</option>
-          {ADMISSION_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </Select>
+      <div className={`grid gap-3 ${isNewborn ? '' : 'sm:grid-cols-2'}`}>
+        {!isNewborn && (
+          <Select
+            label="Type of admission"
+            hint="Filled in from her records. You can change it."
+            value={form.admission_type}
+            onChange={set('admission_type')}
+          >
+            <option value="">Choose…</option>
+            {ADMISSION_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </Select>
+        )}
         <Select
           label="Attending doctor/midwife"
           value={form.attending_user_id}
@@ -248,7 +293,133 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
         <Input label="Coverage - please specify" value={form.medicare_other} onChange={set('medicare_other')} />
       )}
 
-      {!hideClinical && (
+      {!hideClinical && isNewborn && (
+        <>
+          <div>
+            <p className="text-sm font-medium text-ink-700 mb-1.5">Why is the baby staying?</p>
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {NEWBORN_REASON_OPTIONS.map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, chief_complaint: f.chief_complaint === reason ? '' : reason }))}
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                    form.chief_complaint === reason
+                      ? 'border-teal-600 bg-teal-600 text-white'
+                      : 'border-ink-200 bg-white text-ink-600 hover:border-teal-400 hover:text-teal-700'
+                  }`}
+                >
+                  {reason}
+                </button>
+              ))}
+            </div>
+            <Textarea
+              rows={2}
+              value={form.chief_complaint}
+              onChange={set('chief_complaint')}
+              placeholder="Pick a reason above or describe it — e.g. jaundice spreading to the chest"
+            />
+          </div>
+
+          {birth && (
+            <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-violet-700 mb-2">Born at the clinic — birth record</p>
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1.5 text-sm text-ink-800">
+                {[
+                  ['Baby', birth.name || '—'],
+                  ['Sex', birth.sex === 'Female' ? 'Girl' : birth.sex === 'Male' ? 'Boy' : birth.sex || '—'],
+                  ['Birth weight', birth.weight_grams ? `${(Number(birth.weight_grams) / 1000).toFixed(2)} kg` : null],
+                  ['Length', birth.length_cm ? `${birth.length_cm} cm` : null],
+                  ['Head / chest / abdomen', [birth.head_circumference_cm && `head ${birth.head_circumference_cm}`, birth.chest_circumference_cm && `chest ${birth.chest_circumference_cm}`, birth.abdominal_circumference_cm && `abdomen ${birth.abdominal_circumference_cm}`].filter(Boolean).join(' / ') || null],
+                  ['APGAR', birth.apgar_1 !== null && birth.apgar_1 !== undefined ? `${birth.apgar_1} / ${birth.apgar_5 ?? '—'}` : null],
+                  ['Born', birth.born_at || birth.delivery?.delivered_at ? formatDateTime(birth.born_at || birth.delivery?.delivered_at) : null],
+                  ['Delivery', birth.delivery?.delivery_type ? (byGroup.delivery_type || []).find((o) => o.code === birth.delivery.delivery_type)?.label || birth.delivery.delivery_type : null],
+                  ['Gestational age', birth.delivery?.ga_class ? `${GA_CLASS_LABELS[birth.delivery.ga_class] || birth.delivery.ga_class}${birth.delivery.gestational_age_days ? ` · ${birth.delivery.gestational_age_days} days` : ''}` : (birth.delivery?.gestational_age_days ? `~${Math.round(birth.delivery.gestational_age_days / 7)} weeks` : null)]
+                ].filter(([, v]) => v).map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-[11px] font-medium uppercase tracking-wide text-violet-500">{k}</dt>
+                    <dd className="font-medium">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {(birth.essential_care || []).length > 0 && (
+                <div className="mt-2.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-violet-500 mb-1">Newborn care done so far</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {birth.essential_care.map((code) => {
+                      const label = (byGroup.newborn_care || []).find((c) => c.code === code)?.label || code.replace(/_/g, ' ');
+                      return <span key={code} className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">{label}</span>;
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          <details className="rounded-lg border border-ink-200 p-3" open>
+            <summary className="cursor-pointer text-sm font-medium text-ink-700">Newborn check on admission</summary>
+            <div className="mt-3 space-y-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-1.5">Vital signs</p>
+                <div className="grid grid-cols-3 gap-3">
+                  <Input label="Temperature" labelLg="Temperature (°C)" hint="Normal 36.5–37.5" placeholder="°C" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
+                  <Input label="Pulse" labelLg="Pulse / heart rate" hint="Normal 120–160" placeholder="bpm" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
+                  <Input label="Breathing" labelLg="Breathing (per min)" hint="Normal 30–60" placeholder="per min" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
+                </div>
+              </div>
+              <div className="border-t border-ink-100 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-1.5">Feeding &amp; jaundice</p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <Select label="Feeding" value={na.feeding || ''} onChange={setNa('feeding')}>
+                    <option value="">Choose…</option>
+                    <option value="well">Feeding well</option>
+                    <option value="difficulty">Some difficulty</option>
+                    <option value="not_feeding">Not feeding well</option>
+                  </Select>
+                  <Select label="Jaundice" value={na.jaundice || ''} onChange={setNa('jaundice')}>
+                    <option value="">Choose…</option>
+                    <option value="none">No jaundice</option>
+                    <option value="face">Face only</option>
+                    <option value="palms_soless">Palms &amp; soles — danger sign</option>
+                  </Select>
+                </div>
+              </div>
+              <div className="border-t border-ink-100 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-1.5">Danger signs observed</p>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {NEWBORN_DANGER_SIGNS.map((s) => {
+                    const on = (na.danger_signs || []).includes(s.code);
+                    return (
+                      <label key={s.code} className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer transition-colors ${on ? 'border-red-300 bg-red-50 text-red-900' : 'border-ink-200 bg-white text-ink-700'}`}>
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+                          checked={on}
+                          onChange={() => setForm((f) => {
+                            const cur = f.newborn_assessment?.danger_signs || [];
+                            const next = on ? cur.filter((c) => c !== s.code) : [...cur, s.code];
+                            return { ...f, newborn_assessment: { ...(f.newborn_assessment || {}), danger_signs: next } };
+                          })}
+                        />
+                        <span>{s.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <Input
+            label="Admitting diagnosis (if known)"
+            placeholder="e.g. Term newborn, well"
+            value={form.admitting_diagnosis}
+            onChange={set('admitting_diagnosis')}
+          />
+        </>
+      )}
+
+      {!hideClinical && !isNewborn && (
         <>
           <div>
             <p className="text-sm font-medium text-ink-700 mb-1.5">Why did the patient come in?</p>
@@ -346,7 +517,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
         </>
       )}
 
-      {!hideClinical && flags.length > 0 && (
+      {!hideClinical && !isNewborn && flags.length > 0 && (
         <div className="space-y-3">
           <label className="flex items-start gap-2.5 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-700 cursor-pointer">
             <input
@@ -409,7 +580,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
           />
           <span>
             <span className="font-medium">Informed consent was signed</span>
-            <span className="block text-xs text-ink-500">By the patient or her guardian before treatment.</span>
+            <span className="block text-xs text-ink-500">{isNewborn ? 'By the parent or guardian before treatment.' : 'By the patient or her guardian before treatment.'}</span>
           </span>
         </label>
         {form.consent_signed && (
@@ -432,7 +603,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                 }}
               >
                 <option value="">Choose…</option>
-                {CONSENT_SIGNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                {CONSENT_SIGNERS.filter((o) => !isNewborn || o.value !== 'patient').map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
               <Input label="Name" placeholder="e.g. Maria Santos" value={form.consent_by} onChange={set('consent_by')} />
               <Input

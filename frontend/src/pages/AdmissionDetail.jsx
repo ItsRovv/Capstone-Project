@@ -503,6 +503,8 @@ export function AdmissionDetail() {
                 ward={detail.locked ? null : ward} currentAdmissionId={admission.id}
                 hideBed={admission.stay_kind === 'newborn'}
                 hideInternalExam={admission.stay_kind === 'newborn'}
+                isNewborn={admission.stay_kind === 'newborn'}
+                birth={detail.birth}
                 hideClinical={user?.role === 'clinical_staff'}
                 onBedChange={canAdmitEdit ? moveBed : undefined}
                 bedBusy={movingBed}

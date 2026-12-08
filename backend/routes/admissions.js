@@ -468,9 +468,10 @@ router.get('/:id', loadAdmission(), async (req, res) => {
     const totalStatus = svc.incompleteTotal(items, bed);
     const packages = await resolvePackages(a.philhealth_packages);
     const record = svc.buildPatientRecord(await Patient.findById(a.patient_id));
-    const [pregnancies, tracking] = await Promise.all([
+    const [pregnancies, tracking, birth] = await Promise.all([
       Pregnancy.findByPatientId(a.patient_id),
-      PregnancyTrackingForm.findLatestRowForPatient(a.patient_id)
+      PregnancyTrackingForm.findLatestRowForPatient(a.patient_id),
+      a.stay_kind === 'newborn' ? Admission.findBirthForStay(a.id).catch(() => null) : Promise.resolve(null)
     ]);
     const pregnancy = (pregnancies || []).find(
       (p) => !['delivered', 'discharged', 'completed'].includes(String(p.status || '').toLowerCase())
@@ -488,7 +489,8 @@ router.get('/:id', loadAdmission(), async (req, res) => {
       transaction: stayTransactions[0] || null,
       progress: (await Admission.stepCounts(a.id)) || { notes: 0, completeVitals: 0, labor: 0 },
       checklist: checklist || null, checklistDefinition: svc.CHECKLIST_DEFINITION, dischargeResults: svc.DISCHARGE_RESULTS,
-      checklistStatus: svc.checklistStatus({ checklist, hasDelivery: Boolean(delivery) })
+      checklistStatus: svc.checklistStatus({ checklist, hasDelivery: Boolean(delivery) }),
+      birth
     };
     res.json(isFrontDesk(req) ? svc.redactBundle(bundle) : bundle);
   } catch (err) { routeError(res, err); }

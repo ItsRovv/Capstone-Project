@@ -242,7 +242,14 @@ const admissionSchema = Joi.object({
   informant_address: shortText(500),
   informant_relationship: shortText(100),
   icd_code: shortText(30),
-  internal_exam: internalExamSchema
+  internal_exam: internalExamSchema,
+  // Newborn-stay admission assessment — feeding, jaundice and observed danger
+  // signs recorded on the baby's own Admit step (DOH ENC observation items).
+  newborn_assessment: Joi.object({
+    feeding: Joi.string().valid('well', 'difficulty', 'not_feeding').allow(null, ''),
+    jaundice: Joi.string().valid('none', 'face', 'palms_soless').allow(null, ''),
+    danger_signs: Joi.array().items(Joi.string().max(40)).max(20).default([])
+  }).unknown(false).allow(null)
 }).unknown(false);
 
 const admissionUpdateSchema = admissionSchema.fork(['patient_id'], (f) => f.forbidden());

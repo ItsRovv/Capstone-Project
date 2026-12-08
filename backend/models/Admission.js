@@ -25,7 +25,7 @@ const ADMISSION_UPDATABLE = [
   'referred_by', 'social_service_class', 'hospitalization_plan', 'health_insurance_name',
   'medicare', 'medicare_other', 'informant_name', 'informant_address', 'informant_relationship', 'icd_code',
   'philhealth_pin', 'consent_signer_type', 'consent_relationship', 'consent_date', 'consent_witness', 'attending_user_id',
-  'internal_exam'
+  'internal_exam', 'newborn_assessment'
 ];
 
 const clean = (v) => (v === '' || v === undefined ? null : v);
@@ -136,7 +136,7 @@ class Admission {
       if (col === 'risk_flags' || col === 'philhealth_packages') {
         sets.push(`${col} = ?::jsonb`);
         values.push(JSON.stringify(d[col] ?? []));
-      } else if (col === 'internal_exam') {
+      } else if (col === 'internal_exam' || col === 'newborn_assessment') {
         sets.push(`${col} = ?::jsonb`);
         values.push(d[col] ? JSON.stringify(d[col]) : null);
       } else {
@@ -153,6 +153,29 @@ class Admission {
   static async setStatus(id, status) {
     const [result] = await db.execute('UPDATE admissions SET status = ? WHERE id = ?', [status, id]);
     return result.affectedRows > 0;
+  }
+
+  // For a newborn stay: the birth record this baby came from — the newborns
+  // row on the mother's delivery plus the delivery's own details, so the
+  // baby's Admit step can show read-only birth facts instead of asking for
+  // obstetric history that does not apply.
+  static async findBirthForStay(admissionId) {
+    const [rows] = await db.execute('SELECT mother_admission_id FROM admissions WHERE id = ?', [admissionId]);
+    const motherId = rows[0]?.mother_admission_id;
+    if (!motherId) return null;
+    const delivery = await Admission.getDelivery(motherId);
+    if (!delivery) return null;
+    const baby = (delivery.newborns || []).find((b) => Number(b.stay_admission_id) === Number(admissionId));
+    if (!baby) return null;
+    return {
+      ...baby,
+      delivery: {
+        delivered_at: delivery.delivered_at,
+        delivery_type: delivery.delivery_type,
+        gestational_age_days: delivery.gestational_age_days,
+        ga_class: delivery.ga_class
+      }
+    };
   }
 
   // ── Delivery + newborns ───────────────────────────────────────────────

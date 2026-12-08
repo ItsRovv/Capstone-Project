@@ -605,6 +605,7 @@ function redactBundle(bundle) {
     record: null,
     pregnancy: null,
     checklist: null,
+    birth: null,
     warnings: []
   };
 }

@@ -20,7 +20,16 @@ const FETAL_POSITIONS = [
 const COUNSELING_ITEMS = [
   'Pag-iwas sa alcohol, tobacco, at illegal na droga',
   'Tamang nutrisyon at pag-inom ng mga prenatal vitamins',
-  'Danger Signs in Early Pregnancy'
+  'Danger Signs in Early Pregnancy',
+  'Danger Signs in Late Pregnancy and Labor',
+  'Kahalagahan ng panganganak sa pasilidad (facility delivery)',
+  'Birth spacing at family planning',
+  'Paghahanda para sa breastfeeding',
+  'Iron at folic acid supplementation',
+  'Physical activity at rest sa pagbubuntis',
+  'Oral health at dental care',
+  'Psychosocial support at mental health',
+  'Kailangang dalhin sa panganganak (go-bag / birth plan)'
 ];
 
 function addDays(iso, days) {
@@ -634,7 +643,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Counseling &amp; plan</p>
         <div>
           <p className="text-xs font-bold text-ink-700 uppercase tracking-wider mb-2">Pinag-usapan / Serbisyong Ibinigay</p>
-          <div className="space-y-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
             {COUNSELING_ITEMS.map((item) => (
               <label key={item} className="flex items-start gap-2 text-sm text-ink-700 cursor-pointer">
                 <input

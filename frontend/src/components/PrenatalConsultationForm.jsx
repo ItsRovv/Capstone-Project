@@ -606,16 +606,6 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
         )}
       </div>
 
-      {/* Laboratory tests */}
-      <div className="rounded-lg border border-ink-200 p-4 space-y-4">
-        <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Laboratory tests done</p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Input label="Hemoglobin Count" value={visit.lab_hemoglobin} onChange={updateVisit('lab_hemoglobin')} placeholder="e.g. 120 g/L" />
-          <Input label="Urinalysis" value={visit.lab_urinalysis} onChange={updateVisit('lab_urinalysis')} placeholder="Result / remarks" />
-          <Input label="STIs (Syphilis, HIV, Hepatitis B)" value={visit.lab_stis} onChange={updateVisit('lab_stis')} placeholder="Result / remarks" />
-        </div>
-      </div>
-
       {/* Danger signs */}
       <div className="rounded-lg border border-ink-200 p-4 space-y-4">
         <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Danger signs</p>

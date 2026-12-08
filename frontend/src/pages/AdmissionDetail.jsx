@@ -276,7 +276,7 @@ export function AdmissionDetail() {
     delivered_at: minute(payload.delivered_at),
     placenta_at: minute(payload.placenta_at),
     oxytocin_at: minute(payload.oxytocin_at),
-    newborns: payload.newborns.map((b) => ({ ...b, born_at: minute(b.born_at), essential_care: [...(b.essential_care || [])].sort() }))
+    newborns: payload.newborns.map((b) => ({ ...b, born_at: minute(b.born_at), essential_care: [...(b.essential_care || [])].sort(), size_class: null }))
   });
   const savedDraft = canonDelivery(stripTime(draftToPayload(deliveryToDraft(delivery))));
   // Admit paperwork auto-saves on step change; the delivery/baby draft still

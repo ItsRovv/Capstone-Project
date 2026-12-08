@@ -207,6 +207,7 @@ export function AdmissionDetail() {
               <div className="px-4 pb-4 space-y-6">
                 {postpartum ? vitalsSection : laborSection}
                 {postpartum ? laborSection : vitalsSection}
+                <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />
               </div>
             </details>
           </>
@@ -220,7 +221,7 @@ export function AdmissionDetail() {
             canEdit={canEditItems} onChanged={() => load()}
           />
         </section>
-        <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />
+        {!canRecord && <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />}
         {isClinical && (
           <section>
             <h3 className="text-sm font-semibold text-ink-700 mb-2">History of changes</h3>

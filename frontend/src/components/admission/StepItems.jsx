@@ -73,7 +73,9 @@ export function StepItems({
   const [savingPackages, setSavingPackages] = useState(false);
   const [query, setQuery] = useDraftState(`adm:${admission.id}:items-query`, '');
   const [category, setCategory] = useDraftState(`adm:${admission.id}:items-category`, 'all');
-  const [staged, setStaged] = useDraftState(`adm:${admission.id}:items-staged`, []);
+  // Medicines still need dose + route — they open a small prompt instead of staging.
+  const [medFor, setMedFor] = useState(null);
+  const [medForm, setMedForm] = useState({ dose: '', route: '', used_for: 'mother' });
   const [reasonFor, setReasonFor] = useState(null);
   const [correcting, setCorrecting] = useState(null);
   // A half-written quantity correction survives refresh — keyed per item line.
@@ -128,15 +130,11 @@ export function StepItems({
   const [openCats, setOpenCats] = useState({});
   const isCatOpen = (cat) => (cat in openCats ? openCats[cat] : searching);
 
-  const stagedHas = (o) => staged.some((s) => s.option.id === o.id);
-  const toggleStage = (o) => setStaged((list) => (stagedHas(o) ? list.filter((s) => s.option.id !== o.id) : [...list, { option: o, quantity: '1', used_for: 'mother', dose: '', route: '' }]));
-  const patchStage = (id, patch) => setStaged((list) => list.map((s) => (s.option.id === id ? { ...s, ...patch } : s)));
-
   // Sends one line, resolving the two confirmations the server can ask for (big quantity, allergy).
+  // Returns the created item (or false) so callers can offer undo.
   async function postLine(payload, extras = {}) {
     try {
-      await admissionService.addItem(admission.id, { ...payload, ...extras });
-      return true;
+      return await admissionService.addItem(admission.id, { ...payload, ...extras });
     } catch (err) {
       const data = errData(err);
       if (data.code === 'LARGE_QUANTITY' && window.confirm(`${data.message}`)) return postLine(payload, { ...extras, confirm_large: true });
@@ -156,20 +154,49 @@ export function StepItems({
     }
   }
 
-  async function addStaged() {
-    setBusy(true);
-    const remaining = [];
-    for (const s of staged) {
-      const med = MED_CATEGORIES.has(s.option.category);
-      const ok = await postLine({
-        option_id: s.option.id, quantity: Number(s.quantity) || 0, used_for: s.used_for,
-        ...(med ? { dose: s.dose || undefined, route: s.route || undefined } : {})
-      });
-      if (!ok) remaining.push(s);
+  // Tap-to-add: supplies/services record immediately with an Undo toast;
+  // medicines open a dose/route prompt first (that is the medication record).
+  function quickAdd(o) {
+    if (busy) return;
+    if (MED_CATEGORIES.has(o.category)) {
+      setMedForm({ dose: '', route: '', used_for: 'mother' });
+      setMedFor(o);
+      return;
     }
-    setStaged(remaining);
-    await onChanged();
+    void recordNow(o, { quantity: 1, used_for: 'mother' });
+  }
+
+  async function recordNow(o, extra = {}) {
+    setBusy(true);
+    const res = await postLine({ option_id: o.id, ...extra });
     setBusy(false);
+    if (res?.id) {
+      toast.success(`${o.label} added`, {
+        duration: 8000,
+        action: { label: 'Undo', onClick: () => voidLine({ id: res.id }, 'Added by mistake') }
+      });
+    }
+    await onChanged();
+  }
+
+  async function recordMed() {
+    const o = medFor;
+    if (!o) return;
+    setBusy(true);
+    const res = await postLine({
+      option_id: o.id, quantity: 1, used_for: medForm.used_for || 'mother',
+      ...(medForm.dose ? { dose: medForm.dose } : {}),
+      ...(medForm.route ? { route: medForm.route } : {})
+    });
+    setBusy(false);
+    setMedFor(null);
+    if (res?.id) {
+      toast.success(`${o.label} recorded`, {
+        duration: 8000,
+        action: { label: 'Undo', onClick: () => voidLine({ id: res.id }, 'Added by mistake') }
+      });
+    }
+    await onChanged();
   }
 
   async function addBundle(b) {
@@ -271,8 +298,7 @@ export function StepItems({
         <Card>
           <div className="mb-4">
             <h3 className="text-base sm:text-lg font-semibold text-ink-900">What was used?</h3>
-            <p className="text-sm text-ink-500">Tap items to select them, set how many, then add them to this stay. Medicines and antibiotics also ask for the dose and route — that is the medication record.</p>
-            <p className="text-xs text-ink-400 mt-1">① Tap to select &nbsp;·&nbsp; ② Set quantity, dose &amp; route &nbsp;·&nbsp; ③ Add to this stay</p>
+            <p className="text-sm text-ink-500">Tap an item to record it — it appears under "Items and medications used" straight away. Tap Undo on the confirmation if it was a mistake. Medicines ask for the dose and route first.</p>
           </div>
 
           {catalog.length === 0 ? (
@@ -293,7 +319,7 @@ export function StepItems({
                   <p className="text-xs font-semibold uppercase tracking-wider text-ink-400 mb-1.5">Recently used</p>
                   <div className="flex flex-wrap gap-2">
                     {recent.map((o) => (
-                      <button key={o.id} type="button" onClick={() => toggleStage(o)} className={`rounded-full border px-3 py-1.5 text-xs font-medium ${stagedHas(o) ? 'border-primary-400 bg-primary-50 text-primary-800' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300'}`}>
+                      <button key={o.id} type="button" onClick={() => quickAdd(o)} className="rounded-full border px-3 py-1.5 text-xs font-medium border-ink-200 bg-white text-ink-700 hover:border-primary-300">
                         {o.label}
                       </button>
                     ))}
@@ -323,101 +349,27 @@ export function StepItems({
                     </button>
                     {open && (
                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 mt-2">
-                        {options.map((o) => {
-                          const st = staged.find((s) => s.option.id === o.id);
-                          return (
-                            <div
-                              key={o.id}
-                              role="button"
-                              tabIndex={0}
-                              aria-pressed={!!st}
-                              onClick={() => !busy && toggleStage(o)}
-                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); !busy && toggleStage(o); } }}
-                              className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors cursor-pointer min-h-[3.5rem] ${st ? 'border-primary-400 bg-primary-50' : 'border-ink-200 bg-white hover:border-primary-300 hover:bg-primary-50/50'} ${busy ? 'opacity-50' : ''}`}
-                            >
-                              <span className="block font-medium text-ink-800">{o.label}</span>
-                              <span className={`block text-xs ${o.charged === false ? 'text-ink-500' : o.price === null ? 'text-amber-700' : 'text-ink-500'}`}>
-                                {o.charged === false ? 'Not charged' : o.price === null ? 'No price set' : `${peso(o.price)}${o.unit ? ` per ${o.unit}` : ''}`}
-                              </span>
-                              {st && o.category !== 'service' && (
-                                <div className="mt-1.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                                  <Stepper value={st.quantity} label={o.label} onChange={(q) => patchStage(o.id, { quantity: q })} />
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
+                        {options.map((o) => (
+                          <div
+                            key={o.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => !busy && quickAdd(o)}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); !busy && quickAdd(o); } }}
+                            className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors cursor-pointer min-h-[3.5rem] border-ink-200 bg-white hover:border-primary-300 hover:bg-primary-50/50 ${busy ? 'opacity-50' : ''}`}
+                          >
+                            <span className="block font-medium text-ink-800">{o.label}</span>
+                            <span className={`block text-xs ${o.charged === false ? 'text-ink-500' : o.price === null ? 'text-amber-700' : 'text-ink-500'}`}>
+                              {o.charged === false ? 'Not charged' : o.price === null ? 'No price set' : `${peso(o.price)}${o.unit ? ` per ${o.unit}` : ''}`}
+                            </span>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
                 );
               })}
             </>
-          )}
-
-          {staged.length > 0 && (
-            <div className="mt-4 rounded-lg border border-primary-200 bg-primary-50/40 overflow-hidden">
-              <div className="flex items-center justify-between px-3 py-2.5 border-b border-primary-200/70">
-                <p className="text-sm font-semibold text-ink-800">Ready to add</p>
-                <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-semibold text-primary-800">{staged.length}</span>
-              </div>
-              <ul className="divide-y divide-primary-100">
-                {staged.map((s) => (
-                  <li key={s.option.id} className="px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <span className="flex-1 min-w-0 text-sm font-medium text-ink-900 break-words">
-                        {s.option.label}{s.option.unit ? <span className="text-ink-500 font-normal"> ({s.option.unit})</span> : null}
-                      </span>
-                      <button type="button" onClick={() => toggleStage(s.option)} aria-label={`Unselect ${s.option.label}`} className="p-1 text-ink-400 hover:text-red-600 shrink-0">
-                        <Icon.Close width={16} height={16} />
-                      </button>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-                      {s.option.category === 'service' ? (
-                        <span className="text-xs text-ink-500">× 1</span>
-                      ) : (
-                        <Stepper value={s.quantity} label={s.option.label} onChange={(q) => patchStage(s.option.id, { quantity: q })} />
-                      )}
-                      {partyOptions.length > 1 && (
-                        <select
-                          aria-label={`Used for, ${s.option.label}`}
-                          className="h-9 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                          value={s.used_for}
-                          onChange={(e) => patchStage(s.option.id, { used_for: e.target.value })}
-                        >
-                          {partyOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-                        </select>
-                      )}
-                      {MED_CATEGORIES.has(s.option.category) && (
-                        <>
-                          <input
-                            aria-label={`Dose of ${s.option.label}`}
-                            placeholder="Dose (e.g. 10 units)"
-                            className="h-9 w-36 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                            value={s.dose || ''}
-                            onChange={(e) => patchStage(s.option.id, { dose: e.target.value })}
-                          />
-                          <select
-                            aria-label={`Route of ${s.option.label}`}
-                            className="h-9 rounded-lg border border-ink-200 bg-white px-2 text-sm"
-                            value={s.route || ''}
-                            onChange={(e) => patchStage(s.option.id, { route: e.target.value })}
-                          >
-                            <option value="">Route</option>
-                            {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}
-                          </select>
-                        </>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex justify-end px-3 py-2.5 border-t border-primary-200/70 bg-white/60">
-                <Button onClick={addStaged} loading={busy} disabled={staged.some((s) => !(Number(s.quantity) > 0))}>
-                  Add {staged.length} item{staged.length === 1 ? '' : 's'} to this stay
-                </Button>
-              </div>
-            </div>
           )}
 
           <div className="mt-4 pt-4 border-t border-ink-100">
@@ -607,6 +559,32 @@ export function StepItems({
           </div>
         </Card>
       )}
+
+      <Modal
+        open={Boolean(medFor)}
+        onClose={() => setMedFor(null)}
+        title={medFor ? `Give ${medFor.label}` : ''}
+        footer={(
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setMedFor(null)}>Cancel</Button>
+            <Button onClick={recordMed} loading={busy}>Record medication</Button>
+          </div>
+        )}
+      >
+        <p className="text-sm text-ink-500 mb-3">Dose and route are the medication record — fill them in before recording.</p>
+        <div className="grid sm:grid-cols-3 gap-3">
+          <Input label="Dose" placeholder="e.g. 10 units" value={medForm.dose} onChange={(e) => setMedForm((f) => ({ ...f, dose: e.target.value }))} />
+          <Select label="Route" value={medForm.route} onChange={(e) => setMedForm((f) => ({ ...f, route: e.target.value }))}>
+            <option value="">Choose…</option>
+            {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}
+          </Select>
+          {partyOptions.length > 1 && (
+            <Select label="Given to" value={medForm.used_for} onChange={(e) => setMedForm((f) => ({ ...f, used_for: e.target.value }))}>
+              {partyOptions.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            </Select>
+          )}
+        </div>
+      </Modal>
 
       <ReasonModal
         open={Boolean(reasonFor)}

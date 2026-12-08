@@ -14,6 +14,8 @@ import { formatDateTime, nightsText, peso } from '../../lib/admission';
 const CATEGORY_LABELS = { medicine: 'Medicines', antibiotic: 'Antibiotics', supply: 'Supplies', service: 'Services and fees', other: 'Other' };
 const MED_CATEGORIES = new Set(['medicine', 'antibiotic']);
 const MED_ROUTES = ['oral', 'IV', 'IM', 'SC', 'topical', 'other'];
+// Quick-pick amounts for the medication prompt — tap instead of typing.
+const MED_AMOUNTS = ['1', '2', '5', '10', '250 ml', '500 ml', '1 L', '1 ampule', '1 vial', '10 units'];
 const UNITS = ['pc', 'pair', 'ampule', 'vial', 'bottle', 'pack', 'box', 'set'];
 
 const usedForLabel = (code) => (code === 'mother' || !code ? 'Mother' : `Baby ${String(code).replace('baby_', '')}`);
@@ -573,7 +575,21 @@ export function StepItems({
       >
         <p className="text-sm text-ink-500 mb-3">How much and how it was given are the medication record — fill them in before recording.</p>
         <div className="grid sm:grid-cols-3 gap-3">
-          <Input label="Amount" placeholder="e.g. 500 ml, 1 ampule, 10 units" value={medForm.dose} onChange={(e) => setMedForm((f) => ({ ...f, dose: e.target.value }))} />
+          <div className="sm:col-span-1">
+            <Input label="Amount" placeholder="e.g. 500 ml, 1 ampule" value={medForm.dose} onChange={(e) => setMedForm((f) => ({ ...f, dose: e.target.value }))} />
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
+              {MED_AMOUNTS.map((a) => (
+                <button
+                  key={a}
+                  type="button"
+                  onClick={() => setMedForm((f) => ({ ...f, dose: a }))}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${medForm.dose === a ? 'border-primary-500 bg-primary-50 text-primary-800' : 'border-ink-200 bg-white text-ink-600 hover:border-primary-300'}`}
+                >
+                  {a}
+                </button>
+              ))}
+            </div>
+          </div>
           <Select label="Route" value={medForm.route} onChange={(e) => setMedForm((f) => ({ ...f, route: e.target.value }))}>
             <option value="">Choose…</option>
             {MED_ROUTES.map((r) => <option key={r} value={r}>{r}</option>)}

@@ -420,35 +420,68 @@ export function MaternalChart({ admissionId, refreshKey }) {
   const checkRow = latestCheck ? normalizeChartRow(latestCheck) : null;
   const itemRows = rows.filter((r) => r.kind === 'item');
   const meds = itemRows.filter((r) => r.med_dose || r.med_route || r.category === 'medicine' || r.category === 'antibiotic');
-  const latestLines = [];
-  if (checkRow) {
-    const parts = [checkRow.labor, checkRow.baby ? `Baby ${checkRow.baby}` : null, checkRow.mother, checkRow.water, checkRow.ie, checkRow.postpartum].filter(Boolean);
-    latestLines.push({ label: `Latest check (${checkRow.type})`, value: parts.join(' · ') || '—', at: checkRow.at });
-  }
-  if (itemRows.length) {
-    const medText = meds.length
-      ? meds.slice(0, 3).map((m) => `${m.label}${m.quantity ? ` ×${m.quantity}` : ''}${m.med_dose ? ` (${m.med_dose}${m.med_route ? ` ${m.med_route}` : ''})` : ''}`).join(', ') + (meds.length > 3 ? ` +${meds.length - 3} more` : '')
-      : null;
-    latestLines.push({
-      label: 'Items & meds given',
-      value: `${itemRows.length} item${itemRows.length === 1 ? '' : 's'}${medText ? ` — ${medText}` : ''}`,
-      at: itemRows[0].at
-    });
-  }
+  const checkStats = checkRow ? [
+    checkRow.labor && { label: 'Labor', value: checkRow.labor },
+    checkRow.baby && { label: 'Baby', value: checkRow.baby },
+    checkRow.mother && { label: 'Mother', value: checkRow.mother },
+    (checkRow.water || checkRow.ie) && { label: 'Water · Exam', value: [checkRow.water, checkRow.ie].filter(Boolean).join(' · ') },
+    checkRow.postpartum && { label: 'Postpartum', value: checkRow.postpartum }
+  ].filter(Boolean) : [];
+  const medText = meds.length
+    ? meds.slice(0, 3).map((m) => `${m.label}${m.quantity ? ` ×${m.quantity}` : ''}${m.med_dose ? ` (${m.med_dose}${m.med_route ? ` ${m.med_route}` : ''})` : ''}`).join(', ') + (meds.length > 3 ? ` +${meds.length - 3} more` : '')
+    : null;
 
   return (
     <Card>
       <h3 className="text-base sm:text-lg font-semibold text-ink-900">Maternal chart</h3>
       <p className="text-xs text-ink-500 mt-0.5 mb-3">Every check on this stay — labor progress and the mother's vitals in one record, newest first.</p>
-      {latestLines.length > 0 && (
-        <div className="rounded-lg border border-sky-200 bg-sky-50/60 px-4 py-3 mb-4 space-y-1">
-          <p className="text-[10px] font-bold text-sky-700 uppercase tracking-wider">Latest recorded — check before giving anything again</p>
-          {latestLines.map((c) => (
-            <p key={c.label} className="text-sm text-ink-800">
-              <span className="font-semibold text-sky-800">{c.label}:</span> {c.value}
-              <span className="text-xs text-ink-400"> · {formatDay(c.at)} {timeOf(c.at)}</span>
-            </p>
-          ))}
+      {(checkRow || itemRows.length > 0) && (
+        <div className="rounded-2xl border border-sky-200/80 bg-gradient-to-br from-sky-50 to-white px-4 py-3.5 mb-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-60" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500" />
+            </span>
+            <p className="text-[11px] font-bold text-sky-800 uppercase tracking-widest">Latest recorded</p>
+            <p className="text-[11px] text-sky-600/80">— check before giving anything again</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {checkRow && (
+              <div className="rounded-xl border border-sky-100 bg-white/90 shadow-sm px-4 py-3">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[10px] font-bold text-ink-500 uppercase tracking-wider">Last check</p>
+                  <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${checkRow.type === 'Labor' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{checkRow.type}</span>
+                </div>
+                {checkStats.length > 0 ? (
+                  <dl className="space-y-1.5">
+                    {checkStats.map((s) => (
+                      <div key={s.label} className="flex items-baseline gap-2">
+                        <dt className="text-[10px] font-semibold text-ink-400 uppercase tracking-wide w-20 flex-shrink-0">{s.label}</dt>
+                        <dd className="text-xs font-medium text-ink-800 leading-snug">{s.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="text-xs text-ink-500">—</p>
+                )}
+                <p className="mt-2 pt-2 border-t border-ink-100 text-[11px] text-ink-400">{formatDay(checkRow.at)} {timeOf(checkRow.at)}</p>
+              </div>
+            )}
+            {itemRows.length > 0 && (
+              <div className="rounded-xl border border-emerald-100 bg-white/90 shadow-sm px-4 py-3">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[10px] font-bold text-ink-500 uppercase tracking-wider">Items &amp; meds given</p>
+                  <span className="text-lg font-bold text-emerald-700 leading-none">{itemRows.length}</span>
+                </div>
+                {medText ? (
+                  <p className="text-xs font-medium text-ink-800 leading-snug">{medText}</p>
+                ) : (
+                  <p className="text-xs text-ink-500">{itemRows.length} item{itemRows.length === 1 ? '' : 's'} recorded — no medications flagged</p>
+                )}
+                <p className="mt-2 pt-2 border-t border-ink-100 text-[11px] text-ink-400">{formatDay(itemRows[0].at)} {timeOf(itemRows[0].at)}</p>
+              </div>
+            )}
+          </div>
         </div>
       )}
       {chart.length === 0 ? (

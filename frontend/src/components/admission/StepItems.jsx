@@ -49,19 +49,19 @@ function ReasonModal({ open, title, description, label = 'Reason', confirmLabel 
   );
 }
 
-function Stepper({ value, onChange, label }) {
+function Stepper({ value, onChange, label, full = false }) {
   const n = Number(value) || 1;
   return (
-    <div className="inline-flex items-center rounded-lg border border-ink-200 bg-white overflow-hidden" role="group" aria-label={`Quantity of ${label}`}>
-      <button type="button" className="h-10 w-10 text-lg text-ink-700 hover:bg-ink-50" onClick={() => onChange(Math.max(1, n - 1))} aria-label="Fewer">−</button>
+    <div className={`${full ? 'flex w-full' : 'inline-flex'} items-center rounded-lg border border-ink-200 bg-white overflow-hidden`} role="group" aria-label={`Quantity of ${label}`}>
+      <button type="button" className="h-11 w-10 flex-shrink-0 text-lg text-ink-700 hover:bg-ink-50" onClick={() => onChange(Math.max(1, n - 1))} aria-label="Fewer">−</button>
       <input
         inputMode="numeric"
-        className="h-10 w-14 text-center text-sm font-semibold outline-none border-x border-ink-200"
+        className={`${full ? 'flex-1 min-w-0' : 'w-14'} h-11 text-center text-sm font-semibold outline-none border-x border-ink-200`}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, ''))}
         aria-label={`Quantity of ${label}`}
       />
-      <button type="button" className="h-10 w-10 text-lg text-ink-700 hover:bg-ink-50" onClick={() => onChange(n + 1)} aria-label="More">+</button>
+      <button type="button" className="h-11 w-10 flex-shrink-0 text-lg text-ink-700 hover:bg-ink-50" onClick={() => onChange(n + 1)} aria-label="More">+</button>
     </div>
   );
 }
@@ -580,9 +580,9 @@ export function StepItems({
       >
         <p className="text-sm text-ink-500 mb-3">How many, how much, and how it was given are the medication record — fill them in before recording.</p>
         <div className="grid sm:grid-cols-4 gap-3">
-          <div>
-            <p className="text-sm font-medium text-ink-700 mb-1">How many</p>
-            <Stepper value={medForm.quantity} label={medFor?.label || 'item'} onChange={(q) => setMedForm((f) => ({ ...f, quantity: q }))} />
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-ink-700">How many</label>
+            <Stepper full value={medForm.quantity} label={medFor?.label || 'item'} onChange={(q) => setMedForm((f) => ({ ...f, quantity: q }))} />
           </div>
           <div className="sm:col-span-1">
             <Input label="Amount" placeholder="e.g. 500 ml, 1 ampule" value={medForm.dose} onChange={(e) => setMedForm((f) => ({ ...f, dose: e.target.value }))} />

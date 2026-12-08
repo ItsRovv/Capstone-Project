@@ -155,28 +155,35 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
 
   const alreadyAdmitted = prefill?.activeAdmissionId;
 
+  // Closing without admitting discards the draft — it exists only to survive
+  // a page reload, not to resume an admission the user walked away from.
+  const handleClose = () => {
+    clearFormDraft(ADMIT_DRAFT_KEY);
+    onClose();
+  };
+
   const stepIndex = ADMIT_STEPS.indexOf(step === 'bed' && !patient ? 'patient' : step);
 
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       size="lg"
       title={patient && step !== 'patient' ? `Admit ${patient.first_name} ${patient.last_name}` : 'Admit a patient'}
       footer={
         step === 'patient' ? (
-          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="secondary" onClick={handleClose}>Cancel</Button>
         ) : step === 'bed' ? (
           <>
             {!initialPatient && <Button variant="ghost" onClick={() => setStep('patient')}>Back</Button>}
-            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button variant="secondary" onClick={handleClose}>Cancel</Button>
             <Button onClick={() => setStep('details')} disabled={!ward}>Continue</Button>
           </>
         ) : (
           <>
             <Button variant="ghost" onClick={() => setStep('bed')}>Back</Button>
             {!initialPatient && <Button variant="ghost" onClick={() => { setPatient(null); setPrefill(null); setStep('patient'); }}>Choose someone else</Button>}
-            <Button variant="secondary" onClick={onClose}>Cancel</Button>
+            <Button variant="secondary" onClick={handleClose}>Cancel</Button>
             <Button onClick={submit} loading={saving} disabled={loading || Boolean(alreadyAdmitted) || !ward || (!bedChosen && form.bed_number === '')}>Admit patient</Button>
           </>
         )
@@ -228,7 +235,7 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
           {alreadyAdmitted && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
               This patient is already admitted.{' '}
-              <Link to={`/admissions/${alreadyAdmitted}`} onClick={onClose} className="font-semibold underline">Open the current stay</Link>
+              <Link to={`/admissions/${alreadyAdmitted}`} onClick={handleClose} className="font-semibold underline">Open the current stay</Link>
             </div>
           )}
           {prefill?.record && <PatientRecordCard record={prefill.record} pregnancy={prefill.pregnancy} />}
@@ -238,7 +245,7 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
               {prefill.record.allergies && <p className="text-red-800"><span className="font-medium">Allergies:</span> {prefill.record.allergies}</p>}
               {prefill.record.medications && <p className="text-ink-700"><span className="font-medium">Current medications:</span> {prefill.record.medications}</p>}
               {prefill.record.illnesses && <p className="text-ink-700"><span className="font-medium">Past/present illness:</span> {prefill.record.illnesses}</p>}
-              <p className="text-xs text-ink-500">Check before giving any medication or item. <Link to={`/patients/${patient.id}`} onClick={onClose} className="text-primary-700 underline">Edit profile</Link></p>
+              <p className="text-xs text-ink-500">Check before giving any medication or item. <Link to={`/patients/${patient.id}`} onClick={handleClose} className="text-primary-700 underline">Edit profile</Link></p>
             </div>
           )}
           {prefill?.suggestedRiskFlags?.length > 0 && (

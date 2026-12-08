@@ -276,64 +276,62 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
             />
           </div>
 
-          <details className="rounded-lg border border-ink-200 p-3">
-            <summary className="cursor-pointer text-sm font-medium text-ink-700">Internal examination (optional)</summary>
-            <div className="mt-3 space-y-3">
-              <Select label="Exam done" value={ie.ie_done || ''} onChange={setIe('ie_done')}>
-                <option value="">Not assessed</option>
-                <option value="Y">Yes</option>
-                <option value="N">No</option>
-              </Select>
-              {ie.ie_done === 'Y' && (
-                <>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <Input type="number" label="Cervical dilation (cm)" value={ie.ie_dilation ?? ''} onChange={setIe('ie_dilation')} min="0" max="10" step="0.5" />
-                    <Input type="number" label="Effacement (%)" value={ie.ie_effacement ?? ''} onChange={setIe('ie_effacement')} min="0" max="100" />
-                    <Select label="Station" value={ie.ie_station || ''} onChange={setIe('ie_station')}>
-                      <option value="">—</option>
-                      <option value="-3">−3 (floating)</option>
-                      <option value="-2">−2</option>
-                      <option value="-1">−1</option>
-                      <option value="0">0 (at spines)</option>
-                      <option value="+1">+1</option>
-                      <option value="+2">+2</option>
-                      <option value="+3">+3 (crowning)</option>
-                    </Select>
-                    <Select label="Presentation" value={ie.ie_presentation || ''} onChange={setIe('ie_presentation')}>
-                      <option value="">—</option>
-                      <option value="cephalic">Cephalic (head down)</option>
-                      <option value="breech">Breech</option>
-                      <option value="transverse">Transverse</option>
-                      <option value="other">Other / not engaged</option>
-                    </Select>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <Select label="Membranes" value={ie.ie_membranes || ''} onChange={setIe('ie_membranes')}>
-                      <option value="">—</option>
-                      <option value="intact">Intact</option>
-                      <option value="ruptured">Ruptured</option>
-                    </Select>
-                    <Select label="Vaginal bleeding" value={ie.ie_bleeding || ''} onChange={setIe('ie_bleeding')}>
-                      <option value="">—</option>
-                      <option value="none">None</option>
-                      <option value="light">Light</option>
-                      <option value="moderate">Moderate</option>
-                      <option value="heavy">Heavy</option>
-                    </Select>
-                    <Input label="Other findings" value={ie.ie_remarks || ''} onChange={setIe('ie_remarks')} placeholder="e.g. speculum: clear discharge, no lesions" />
-                  </div>
-                </>
-              )}
-            </div>
-          </details>
-
           <details className="rounded-lg border border-ink-200 p-3" open>
-            <summary className="cursor-pointer text-sm font-medium text-ink-700">Vital signs on admission</summary>
-            <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
-              <Input label="Blood pressure" placeholder="e.g. 110/70" value={form.bp} onChange={set('bp')} />
-              <Input label="Pulse" labelLg="Pulse (per min)" placeholder="bpm" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
-              <Input label="Breathing" labelLg="Breathing (per min)" placeholder="per min" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
-              <Input label="Temperature" labelLg="Temperature (°C)" placeholder="°C" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
+            <summary className="cursor-pointer text-sm font-medium text-ink-700">Vital signs &amp; internal examination on admission</summary>
+            <div className="mt-3 space-y-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <Input label="Blood pressure" placeholder="e.g. 110/70" value={form.bp} onChange={set('bp')} />
+                <Input label="Pulse" labelLg="Pulse (per min)" placeholder="bpm" inputMode="numeric" value={form.pulse} onChange={set('pulse')} />
+                <Input label="Breathing" labelLg="Breathing (per min)" placeholder="per min" inputMode="numeric" value={form.resp_rate} onChange={set('resp_rate')} />
+                <Input label="Temperature" labelLg="Temperature (°C)" placeholder="°C" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
+              </div>
+              <div className="border-t border-ink-100 pt-3 space-y-3">
+                <Select label="Internal examination — exam done" value={ie.ie_done || ''} onChange={setIe('ie_done')}>
+                  <option value="">Not assessed</option>
+                  <option value="Y">Yes</option>
+                  <option value="N">No</option>
+                </Select>
+                {ie.ie_done === 'Y' && (
+                  <>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                      <Input type="number" label="Cervical dilation (cm)" value={ie.ie_dilation ?? ''} onChange={setIe('ie_dilation')} min="0" max="10" step="0.5" />
+                      <Input type="number" label="Effacement (%)" value={ie.ie_effacement ?? ''} onChange={setIe('ie_effacement')} min="0" max="100" />
+                      <Select label="Station" value={ie.ie_station || ''} onChange={setIe('ie_station')}>
+                        <option value="">—</option>
+                        <option value="-3">−3 (floating)</option>
+                        <option value="-2">−2</option>
+                        <option value="-1">−1</option>
+                        <option value="0">0 (at spines)</option>
+                        <option value="+1">+1</option>
+                        <option value="+2">+2</option>
+                        <option value="+3">+3 (crowning)</option>
+                      </Select>
+                      <Select label="Presentation" value={ie.ie_presentation || ''} onChange={setIe('ie_presentation')}>
+                        <option value="">—</option>
+                        <option value="cephalic">Cephalic (head down)</option>
+                        <option value="breech">Breech</option>
+                        <option value="transverse">Transverse</option>
+                        <option value="other">Other / not engaged</option>
+                      </Select>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <Select label="Membranes" value={ie.ie_membranes || ''} onChange={setIe('ie_membranes')}>
+                        <option value="">—</option>
+                        <option value="intact">Intact</option>
+                        <option value="ruptured">Ruptured</option>
+                      </Select>
+                      <Select label="Vaginal bleeding" value={ie.ie_bleeding || ''} onChange={setIe('ie_bleeding')}>
+                        <option value="">—</option>
+                        <option value="none">None</option>
+                        <option value="light">Light</option>
+                        <option value="moderate">Moderate</option>
+                        <option value="heavy">Heavy</option>
+                      </Select>
+                      <Input label="Other findings" value={ie.ie_remarks || ''} onChange={setIe('ie_remarks')} placeholder="e.g. speculum: clear discharge, no lesions" />
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </details>
 

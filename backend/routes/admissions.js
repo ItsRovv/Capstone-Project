@@ -40,6 +40,24 @@ function audit(req, action, recordId, oldData, newData, tableName = 'admissions'
 const isFrontDesk = (req) => req.user?.role === 'clinical_staff';
 const bad = (res, error) => res.status(400).json({ message: error.details?.[0]?.message || error.message });
 
+// The admit form stores BP as free text ("110/70"); the vitals chart needs the two numbers.
+function admissionVitals(value) {
+  const [sys, dia] = String(value.bp || '').split('/').map((s) => Number(s.trim()));
+  return {
+    bp_systolic: Number.isFinite(sys) ? sys : null,
+    bp_diastolic: Number.isFinite(dia) ? dia : null,
+    pulse: value.pulse ?? null,
+    resp_rate: value.resp_rate ?? null,
+    temperature: value.temperature ?? null
+  };
+}
+
+// A failed vitals sync must not fail the admission itself.
+function syncVitalsQuietly(admissionId, value, userId) {
+  return Promise.resolve(Admission.syncAdmissionVitals(admissionId, admissionVitals(value), userId))
+    .catch((e) => console.warn('[admissions] vitals sync failed:', e.message));
+}
+
 const WARD_FIELDS = ['id', 'patient_id', 'first_name', 'last_name', 'age', 'status', 'admitted_at'];
 const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj[k]]));
 const priceOrNull = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
@@ -411,6 +429,7 @@ router.post('/', requireAdmissionOps, async (req, res) => {
       throw err;
     }
     await audit(req, 'CREATE', id, undefined, value);
+    await syncVitalsQuietly(id, value, req.user.id);
     res.status(201).json({ id, bed_number: value.bed_number, message: 'Patient admitted' });
   } catch (err) { routeError(res, err); }
 });
@@ -514,6 +533,10 @@ router.put('/:id', requireStaff, loadAdmission(), async (req, res) => {
     }
     if (value.bed_number !== undefined && value.bed_number !== req.admission.bed_number) {
       await Admission.logBedMove(req.params.id, req.admission.bed_number, value.bed_number, req.user.id);
+    }
+    // Only re-sync the arrival reading when the vitals fields were actually submitted.
+    if (['bp', 'pulse', 'resp_rate', 'temperature'].some((k) => value[k] !== undefined)) {
+      await syncVitalsQuietly(Number(req.params.id), value, req.user.id);
     }
     await audit(req, 'UPDATE', Number(req.params.id), req.admission, value);
     res.json({ message: 'Admission updated' });

@@ -692,6 +692,34 @@ class Admission {
     return result.insertId;
   }
 
+  // The admit form's arrival check-up doubles as the stay's first vitals reading:
+  // keep the latest phase='admission' row in step with the admission fields instead
+  // of stacking duplicates in the chart. Does nothing when no vital sign is filled.
+  static async syncAdmissionVitals(admissionId, v, userId) {
+    const vals = {
+      bp_systolic: clean(v.bp_systolic), bp_diastolic: clean(v.bp_diastolic),
+      pulse: clean(v.pulse), resp_rate: clean(v.resp_rate), temperature: clean(v.temperature)
+    };
+    if (!Object.values(vals).some((x) => x !== null && x !== undefined && x !== '')) return;
+    const [rows] = await db.execute(
+      `SELECT id FROM admission_vitals WHERE admission_id = ? AND phase = 'admission' ORDER BY id DESC LIMIT 1`,
+      [admissionId]
+    );
+    if (rows[0]) {
+      await db.execute(
+        `UPDATE admission_vitals SET bp_systolic = ?, bp_diastolic = ?, pulse = ?, resp_rate = ?, temperature = ?,
+           recorded_by = COALESCE(?, recorded_by), recorded_at = NOW() WHERE id = ?`,
+        [vals.bp_systolic, vals.bp_diastolic, vals.pulse, vals.resp_rate, vals.temperature, userId ?? null, rows[0].id]
+      );
+    } else {
+      await db.execute(
+        `INSERT INTO admission_vitals (admission_id, bp_systolic, bp_diastolic, pulse, resp_rate, temperature, recorded_by, phase)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'admission')`,
+        [admissionId, vals.bp_systolic, vals.bp_diastolic, vals.pulse, vals.resp_rate, vals.temperature, userId ?? null]
+      );
+    }
+  }
+
   // Counts for reports: admissions, discharges, referrals, average stay, births and newborn screenings.
   static async statsForRange(from, to) {
     const range = "(%s AT TIME ZONE 'Asia/Manila')::date BETWEEN ?::date AND ?::date";

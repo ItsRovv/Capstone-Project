@@ -52,6 +52,7 @@ export function deliveryToDraft(delivery) {
     ga_class: delivery.ga_class || '',
     newborns: delivery.newborns?.length
       ? delivery.newborns.map((b) => ({
+          id: b.id ?? null,
           birth_status: b.birth_status || 'live',
           born_at: b.born_at && delivery.delivered_at && new Date(b.born_at).getTime() !== new Date(delivery.delivered_at).getTime() ? toLocalInput(b.born_at) : '',
           death_at: b.death_at ? toLocalInput(b.death_at) : '',
@@ -93,6 +94,7 @@ export function draftToPayload(draft, gaDays) {
     newborns: draft.newborns
       .filter((b) => b.name || b.sex || (b.birth_status && b.birth_status !== 'live') || ['weight_kg', 'length_cm', 'head_circumference_cm', 'chest_circumference_cm', 'abdominal_circumference_cm', 'apgar_1', 'apgar_5'].some((k) => b[k] !== '') || b.essential_care.length || b.notes || b.death_at || b.death_cause)
       .map((b) => ({
+        id: b.id ?? null,
         birth_status: b.birth_status || 'live', born_at: b.born_at ? fromLocalInput(b.born_at) : null,
         death_at: isDeath(b) && b.death_at ? fromLocalInput(b.death_at) : null,
         death_cause: isDeath(b) ? text(b.death_cause) : null,

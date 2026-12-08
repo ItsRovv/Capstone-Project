@@ -255,6 +255,9 @@ const admissionSchema = Joi.object({
 const admissionUpdateSchema = admissionSchema.fork(['patient_id'], (f) => f.forbidden());
 
 const newbornSchema = Joi.object({
+  // Existing rows come back with their id so a re-save updates in place and
+  // keeps stay_admission_id; new babies have no id and are inserted.
+  id: Joi.number().integer().positive().allow(null, ''),
   name: shortText(150),
   sex: Joi.string().valid('Male', 'Female', 'Other').allow(null, ''),
   birth_status: Joi.string().valid('live', 'stillbirth', 'early_neonatal_death', 'late_neonatal_death').default('live'),

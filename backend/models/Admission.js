@@ -247,19 +247,50 @@ class Admission {
          clean(d.gestational_age_days), clean(d.ga_class)]
       );
       const deliveryId = result.insertId;
-      await tx.execute('DELETE FROM newborns WHERE delivery_id = ?', [deliveryId]);
+      // Newborn rows keep their ids across re-saves so stay_admission_id (the
+      // link to a baby's clinic stay) and care-checklist references survive
+      // edits. Rows the staff removed are deleted — unless one already has a
+      // stay, which would orphan it.
+      const [existing] = await tx.execute('SELECT id, stay_admission_id FROM newborns WHERE delivery_id = ?', [deliveryId]);
+      const existingIds = new Set(existing.map((r) => Number(r.id)));
+      const keepIds = new Set();
+      const babyValues = (b) => [
+        clean(b.name), clean(b.sex), clean(b.weight_grams), clean(b.length_cm),
+        clean(b.head_circumference_cm), clean(b.chest_circumference_cm), clean(b.abdominal_circumference_cm),
+        clean(b.apgar_1), clean(b.apgar_5), JSON.stringify(b.essential_care ?? []), clean(b.notes),
+        b.birth_status || 'live', clean(b.born_at) ?? d.delivered_at ?? null,
+        clean(b.death_at), clean(b.death_cause), clean(b.size_class)
+      ];
       for (const baby of data.newborns || []) {
         const b = enc(baby, NEWBORN_ENC);
+        const babyId = baby.id ? Number(baby.id) : null;
+        if (babyId && existingIds.has(babyId)) {
+          keepIds.add(babyId);
+          await tx.execute(
+            `UPDATE newborns SET name = ?, sex = ?, weight_grams = ?, length_cm = ?, head_circumference_cm = ?,
+               chest_circumference_cm = ?, abdominal_circumference_cm = ?, apgar_1 = ?, apgar_5 = ?,
+               essential_care = ?::jsonb, notes = ?, birth_status = ?, born_at = ?, death_at = ?, death_cause = ?, size_class = ?
+             WHERE id = ? AND delivery_id = ?`,
+            [...babyValues(b), babyId, deliveryId]
+          );
+        } else {
+          await tx.execute(
+            `INSERT INTO newborns (delivery_id, name, sex, weight_grams, length_cm, head_circumference_cm,
+                                   chest_circumference_cm, abdominal_circumference_cm, apgar_1, apgar_5, essential_care, notes,
+                                   birth_status, born_at, death_at, death_cause, size_class)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)`,
+            [deliveryId, ...babyValues(b)]
+          );
+        }
+      }
+      const removed = existing.filter((r) => !keepIds.has(Number(r.id)));
+      if (removed.some((r) => r.stay_admission_id)) {
+        throw Object.assign(new Error('Cannot remove a baby who has a clinic stay — discharge or refer that stay first'), { status: 400 });
+      }
+      if (removed.length) {
         await tx.execute(
-          `INSERT INTO newborns (delivery_id, name, sex, weight_grams, length_cm, head_circumference_cm,
-                                 chest_circumference_cm, abdominal_circumference_cm, apgar_1, apgar_5, essential_care, notes,
-                                 birth_status, born_at, death_at, death_cause, size_class)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?)`,
-          [deliveryId, clean(b.name), clean(b.sex), clean(b.weight_grams), clean(b.length_cm),
-           clean(b.head_circumference_cm), clean(b.chest_circumference_cm), clean(b.abdominal_circumference_cm),
-           clean(b.apgar_1), clean(b.apgar_5), JSON.stringify(b.essential_care ?? []), clean(b.notes),
-           b.birth_status || 'live', clean(b.born_at) ?? d.delivered_at ?? null,
-           clean(b.death_at), clean(b.death_cause), clean(b.size_class)]
+          `DELETE FROM newborns WHERE delivery_id = ? AND id IN (${removed.map(() => '?').join(',')})`,
+          [deliveryId, ...removed.map((r) => r.id)]
         );
       }
       await tx.execute(

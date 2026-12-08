@@ -580,13 +580,13 @@ export function StepItems({
         <div className="grid sm:grid-cols-3 gap-3">
           <div className="sm:col-span-1">
             <Input label="Amount" placeholder="e.g. 500 ml, 1 ampule" value={medForm.dose} onChange={(e) => setMedForm((f) => ({ ...f, dose: e.target.value }))} />
-            <div className="flex flex-wrap gap-2 mt-2">
+            <div className="flex gap-2 mt-2 overflow-x-auto pb-1">
               {MED_AMOUNTS.map((a) => (
                 <button
                   key={a}
                   type="button"
                   onClick={() => setMedForm((f) => ({ ...f, dose: a }))}
-                  className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${medForm.dose === a ? 'border-primary-500 bg-primary-50 text-primary-800 ring-1 ring-primary-400' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300 hover:bg-primary-50/50'}`}
+                  className={`flex-shrink-0 rounded-xl border px-4 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors ${medForm.dose === a ? 'border-primary-500 bg-primary-50 text-primary-800 ring-1 ring-primary-400' : 'border-ink-200 bg-white text-ink-700 hover:border-primary-300 hover:bg-primary-50/50'}`}
                 >
                   {a}
                 </button>

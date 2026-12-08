@@ -308,6 +308,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
 
   const isDischarged = admission.status === 'discharged';
   const isReferred = admission.status === 'referred';
+  const isBabyStay = admission.stay_kind === 'newborn';
   const babies = delivery?.newborns?.length || 0;
 
   async function saveChecklist(next) {
@@ -525,14 +526,16 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
               A transfer is recorded with the referral form. Use "Refer patient" at the top of this page.
             </p>
           )}
-          <div className="grid sm:grid-cols-2 gap-3">
-            <Select label="Mother's condition" value={form.mother_condition} onChange={set('mother_condition')}>
-              <option value="">Not recorded</option>
-              {!(died && form.death_of === 'mother') && <option value="improved">Improved</option>}
-              {!(died && form.death_of === 'mother') && <option value="unchanged">Unchanged</option>}
-              <option value="worse">Worse</option>
-            </Select>
-            <Select label="Newborn's condition" value={form.newborn_condition} onChange={set('newborn_condition')}>
+          <div className={`grid gap-3 ${isBabyStay ? 'sm:grid-cols-1' : 'sm:grid-cols-2'}`}>
+            {!isBabyStay && (
+              <Select label="Mother's condition" value={form.mother_condition} onChange={set('mother_condition')}>
+                <option value="">Not recorded</option>
+                {!(died && form.death_of === 'mother') && <option value="improved">Improved</option>}
+                {!(died && form.death_of === 'mother') && <option value="unchanged">Unchanged</option>}
+                <option value="worse">Worse</option>
+              </Select>
+            )}
+            <Select label={isBabyStay ? "Baby's condition" : "Newborn's condition"} value={form.newborn_condition} onChange={set('newborn_condition')}>
               <option value="">Not recorded</option>
               {!(died && form.death_of === 'newborn') && <option value="well">Well</option>}
               {!(died && form.death_of === 'newborn') && <option value="needs_monitoring">Needs monitoring</option>}
@@ -547,7 +550,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
               <div className="grid sm:grid-cols-2 gap-3">
                 <Select label="Who passed away?" value={form.death_of} onChange={(e) => setForm((f) => ({ ...f, death_of: e.target.value, mother_condition: '', newborn_condition: e.target.value === 'newborn' ? 'died' : f.newborn_condition }))}>
                   <option value="">Choose…</option>
-                  <option value="mother">The mother</option>
+                  {!isBabyStay && <option value="mother">The mother</option>}
                   <option value="newborn">The newborn</option>
                 </Select>
                 <Input type="datetime-local" label="Time of death" max={toLocalInput()} value={form.death_at} onChange={set('death_at')} />

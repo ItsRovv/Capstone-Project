@@ -177,7 +177,7 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
           <>
             {!initialPatient && <Button variant="ghost" onClick={() => setStep('patient')}>Back</Button>}
             <Button variant="secondary" onClick={handleClose}>Cancel</Button>
-            <Button onClick={() => setStep('details')} disabled={!ward}>Continue</Button>
+            <Button onClick={() => setStep('details')} disabled={!ward || ward.freeBeds.length === 0}>Continue</Button>
           </>
         ) : (
           <>
@@ -210,17 +210,11 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
           {ward ? (
             <>
               <BedPicker ward={ward} value={form.bed_number} onChange={(n) => { setBedChosen(true); setForm((f) => ({ ...f, bed_number: n })); }} />
-              <button
-                type="button"
-                onClick={() => { setBedChosen(true); setForm((f) => ({ ...f, bed_number: '' })); }}
-                className={`w-full rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
-                  form.bed_number === '' || form.bed_number == null
-                    ? 'border-primary-600 bg-primary-50 text-primary-900 ring-1 ring-primary-500'
-                    : 'border-ink-200 bg-white text-ink-600 hover:border-primary-300'
-                }`}
-              >
-                No bed — admit without assigning one
-              </button>
+              {ward.freeBeds.length === 0 && (
+                <p className="text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+                  The {ward.name.toLowerCase()} is full — discharge a patient before admitting another.
+                </p>
+              )}
             </>
           ) : (
             <div className="flex justify-center py-8"><Spinner /></div>
@@ -267,6 +261,11 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
                 {prefill.patient.allergies && <li className="text-red-700">Allergies: {prefill.patient.allergies}</li>}
               </ul>
             </div>
+          )}
+          {!form.bed_number && (
+            <p className="text-sm font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
+              No bed is selected — go back and pick one. Every mother admitted needs a ward bed.
+            </p>
           )}
           <AdmissionFields form={form} setForm={setForm} byGroup={byGroup} ward={ward} disabled={Boolean(alreadyAdmitted)} hideBed />
         </div>

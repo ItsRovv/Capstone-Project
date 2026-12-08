@@ -168,7 +168,7 @@ export function formToPayload(form) {
   };
 }
 
-export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false, hideBed = false, onBedChange, bedBusy = false }) {
+export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmissionId, disabled = false, hideClinical = false, hideBed = false, hideInternalExam = false, onBedChange, bedBusy = false }) {
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const ie = form.internal_exam || {};
   const setIe = (key) => (e) =>
@@ -288,6 +288,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                   <Input label="Temperature" labelLg="Temperature (°C)" placeholder="°C" inputMode="decimal" value={form.temperature} onChange={set('temperature')} />
                 </div>
               </div>
+              {!hideInternalExam && (
               <div className="border-t border-ink-100 pt-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-1.5">Internal examination</p>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -325,6 +326,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                   <Input label="Other findings" value={ie.ie_remarks || ''} onChange={setIe('ie_remarks')} placeholder="e.g. speculum: clear discharge" />
                 </div>
               </div>
+              )}
             </div>
           </details>
 

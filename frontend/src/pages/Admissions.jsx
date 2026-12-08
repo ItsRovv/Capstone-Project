@@ -83,6 +83,22 @@ function WardTab({ ward, loading, onAdmit, canRecord }) {
           );
         })}
       </div>
+      {(ward.newborns || []).length > 0 && (
+        <Card>
+          <h3 className="text-sm font-semibold text-violet-800">Baby bed — newborn stays</h3>
+          <p className="text-xs text-ink-500 mb-2">These babies room in with their mothers (crib beside the bed) — no ward bed needed.</p>
+          <ul className="divide-y divide-ink-100">
+            {ward.newborns.map((a) => (
+              <li key={a.id}>
+                <Link to={`/admissions/${a.id}`} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="text-sm font-medium text-ink-900 break-words">{a.first_name} {a.last_name}</span>
+                  <StatusChip status={a.status} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {ward.unassigned.length > 0 && (
         <Card>
           <h3 className="text-sm font-semibold text-ink-800">Admitted without a bed</h3>

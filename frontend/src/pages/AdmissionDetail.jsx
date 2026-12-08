@@ -417,9 +417,9 @@ export function AdmissionDetail() {
 
           {admission.stay_kind === 'newborn' && (
             <div className="rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-900">
-              <p className="font-semibold">Newborn stay — mother referred to another facility</p>
+              <p className="font-semibold">Newborn stay — baby rooming in at the clinic</p>
               <p className="text-xs mt-0.5">
-                This admission charts the baby's care only.{' '}
+                This admission charts the baby's care only — no ward bed needed, the baby bed is beside the mother.
                 {admission.mother_admission_id && (
                   <button type="button" className="font-medium underline hover:text-violet-700" onClick={() => navigate(`/admissions/${admission.mother_admission_id}`)}>
                     Open the mother's stay
@@ -501,6 +501,8 @@ export function AdmissionDetail() {
               <AdmissionFields
                 form={form} setForm={setForm} byGroup={byGroup} disabled={!canAdmitEdit}
                 ward={detail.locked ? null : ward} currentAdmissionId={admission.id}
+                hideBed={admission.stay_kind === 'newborn'}
+                hideInternalExam={admission.stay_kind === 'newborn'}
                 hideClinical={user?.role === 'clinical_staff'}
                 onBedChange={canAdmitEdit ? moveBed : undefined}
                 bedBusy={movingBed}

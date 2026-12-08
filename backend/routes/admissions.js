@@ -58,7 +58,7 @@ function syncVitalsQuietly(admissionId, value, userId) {
     .catch((e) => console.warn('[admissions] vitals sync failed:', e.message));
 }
 
-const WARD_FIELDS = ['id', 'patient_id', 'first_name', 'last_name', 'age', 'status', 'admitted_at'];
+const WARD_FIELDS = ['id', 'patient_id', 'first_name', 'last_name', 'age', 'status', 'admitted_at', 'stay_kind'];
 const pick = (obj, keys) => Object.fromEntries(keys.map((k) => [k, obj[k]]));
 const priceOrNull = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
 
@@ -78,7 +78,10 @@ async function wardInfo({ withComplaint = false } = {}) {
     bedPrice: priceOrNull(settings.bed_price_per_night),
     freeBeds: beds.filter((b) => !b.admission).map((b) => b.number),
     beds,
-    unassigned: active.filter((a) => !a.bed_number || a.bed_number > totalBeds).map((a) => pick(a, fields))
+    // Newborn stays room-in on the baby bed/crib (RA 7600) — they never take a
+    // ward bed, so they are listed apart from mothers truly missing one.
+    newborns: active.filter((a) => a.stay_kind === 'newborn' && (!a.bed_number || a.bed_number > totalBeds)).map((a) => pick(a, fields)),
+    unassigned: active.filter((a) => a.stay_kind !== 'newborn' && (!a.bed_number || a.bed_number > totalBeds)).map((a) => pick(a, fields))
   };
 }
 
@@ -510,6 +513,9 @@ router.put('/:id', requireStaff, loadAdmission(), async (req, res) => {
       if (!svc.isActiveStatus(req.admission.status) || !wantsMove) {
         delete value.bed_number;
       } else {
+        if (req.admission.stay_kind === 'newborn') {
+          return res.status(400).json({ message: 'A newborn stay uses the baby bed — it cannot be moved to a ward bed.' });
+        }
         value.bed_number = Number(value.bed_number);
         const ward = await wardInfo();
         if (value.bed_number > ward.totalBeds) {
@@ -1171,8 +1177,15 @@ router.post('/:id/discharge', requireClinicalSigner, loadAdmission(), async (req
     if (blockers.length) {
       return res.status(409).json({ code: blockers[0].code, blockers, message: blockers.map((b) => b.message).join(' ') });
     }
-    if (delivery && !value.override_reason) {
-      const stay = svc.checkMinStay(delivery.delivered_at, settings.min_stay_hours);
+    // Minimum stay runs from the birth. A newborn stay has no delivery row of
+    // its own — the clock starts at the birth recorded on the mother's stay,
+    // so a baby cannot be discharged minutes after being born.
+    let minStayStart = delivery?.delivered_at || null;
+    if (!minStayStart && a.stay_kind === 'newborn' && a.mother_admission_id) {
+      minStayStart = (await Admission.getDelivery(a.mother_admission_id))?.delivered_at || null;
+    }
+    if (minStayStart && !value.override_reason) {
+      const stay = svc.checkMinStay(minStayStart, settings.min_stay_hours);
       if (!stay.ok) {
         return res.status(409).json({
           code: 'MIN_STAY',

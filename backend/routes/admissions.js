@@ -650,7 +650,7 @@ router.put('/:id/delivery', requireClinicalSigner, loadAdmission(), async (req, 
     const deliveryId = await Admission.saveDelivery(a.id, value);
     await syncNewbornItems(a, value.newborns, req.user.id).catch((e) => console.warn('[admission] newborn items sync failed:', e.message));
     await audit(req, 'UPDATE', a.id, undefined, { delivery: value }, 'deliveries');
-    onDelivered(a, { delivered_at: value.delivered_at }).catch((e) => console.warn('[admission] pregnancy sync failed:', e.message));
+    onDelivered(a, { delivered_at: value.delivered_at, delivery_type: value.delivery_type, newborns: value.newborns }).catch((e) => console.warn('[admission] pregnancy sync failed:', e.message));
     res.json({
       id: deliveryId, message: 'Delivery recorded', screeningDeferred,
       // Any ticked problem, or a low-weight / low-APGAR baby, should prompt a referral on screen.

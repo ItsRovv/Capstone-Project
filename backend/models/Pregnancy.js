@@ -117,6 +117,16 @@ class Pregnancy {
     return result.affectedRows > 0;
   }
 
+  // Writes only pregnancy_history. Pregnancy.update can't be used here — it
+  // rewrites every column and would null out LMP/EDD/etc. for fields not passed.
+  static async updateHistory(id, history) {
+    const [result] = await db.execute(
+      'UPDATE pregnancies SET pregnancy_history = ?::jsonb WHERE id = ?',
+      [JSON.stringify(Array.isArray(history) ? history : []), id]
+    );
+    return result.affectedRows > 0;
+  }
+
   // Partial update used by the Pregnancy Tracking Form: only the fields the form
   // carries are touched, and LMP is filled in (from the EDD) only when still empty.
   static async updateTracking(id, { edd, obIndex, lmpIfMissing, status } = {}) {

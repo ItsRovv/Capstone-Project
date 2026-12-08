@@ -144,6 +144,81 @@ function PreDischargeChecklist({ admission, definition, value, hasDelivery, canE
   );
 }
 
+function careOf(baby) {
+  const c = baby?.essential_care;
+  if (Array.isArray(c)) return c;
+  try { return JSON.parse(c || '[]'); } catch { return []; }
+}
+
+// Heel-prick newborn screening is collected 24 hours after birth — record it
+// here at discharge when the baby is old enough. Saves immediately per baby.
+function NewbornScreeningCard({ admission, delivery, canEdit, onChanged }) {
+  const toast = useToast();
+  const [saving, setSaving] = useState(null);
+  const [overrides, setOverrides] = useState({});
+  const babies = (delivery?.newborns || []).filter((b) => !b.birth_status || b.birth_status === 'live');
+  if (babies.length === 0) return null;
+
+  async function toggle(baby) {
+    const care = overrides[baby.id] ?? careOf(baby);
+    const done = care.includes('newborn_screening');
+    const next = done ? care.filter((c) => c !== 'newborn_screening') : [...care, 'newborn_screening'];
+    setSaving(baby.id);
+    try {
+      await admissionService.updateNewbornCare(admission.id, baby.id, next);
+      setOverrides((o) => ({ ...o, [baby.id]: next }));
+      toast.success(done ? 'Screening mark removed' : 'Newborn screening recorded');
+      onChanged?.();
+    } catch (err) {
+      toast.error(apiError(err, 'Could not save screening'));
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <Card>
+      <h3 className="text-base sm:text-lg font-semibold text-ink-900">Newborn screening</h3>
+      <p className="text-sm text-ink-500 mb-4">
+        Heel-prick screening is done 24 hours after birth. Tick it here if it wasn't recorded on the Baby step.
+      </p>
+      <div className="space-y-2">
+        {babies.map((baby) => {
+          const born = baby.born_at || delivery.delivered_at;
+          const bornMs = born ? new Date(born).getTime() : null;
+          const ready = !bornMs || Date.now() >= bornMs + 24 * 3600 * 1000;
+          const done = (overrides[baby.id] ?? careOf(baby)).includes('newborn_screening');
+          const label = baby.name || `Baby${babies.length > 1 ? ` ${baby.id}` : ''}`;
+          return (
+            <label
+              key={baby.id}
+              className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm ${
+                !ready && !done ? 'border-ink-200 bg-ink-50 text-ink-400 cursor-not-allowed' : 'cursor-pointer ' + (done ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700')
+              }`}
+            >
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+                checked={done}
+                disabled={!canEdit || !ready || saving === baby.id}
+                onChange={() => toggle(baby)}
+              />
+              <span>
+                {label} — newborn screening done
+                {!ready && !done && bornMs && (
+                  <span className="block text-xs text-ink-400">
+                    Available {formatDateTime(new Date(bornMs + 24 * 3600 * 1000))}
+                  </span>
+                )}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onChanged, onPrint }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -357,6 +432,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         admission={admission} definition={detail.checklistDefinition} value={checklist}
         hasDelivery={Boolean(delivery)} canEdit={canEdit} onSave={saveChecklist}
       />
+      <NewbornScreeningCard admission={admission} delivery={delivery} canEdit={canEdit} onChanged={onChanged} />
       {String(admission.medicare || '').startsWith('philhealth') && (
         <Card>
           <h3 className="text-base sm:text-lg font-semibold text-ink-900">PhilHealth claim</h3>

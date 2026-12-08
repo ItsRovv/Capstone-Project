@@ -338,7 +338,12 @@ export function AdmissionDetail() {
   // Unsaved changes on the Admit form or the delivery/baby draft: warn before leaving the step or the page.
   const savedForm = JSON.stringify(formToPayload(admissionToForm(admission)));
   const admitDirty = canAdmitEdit && JSON.stringify(formToPayload(form)) !== savedForm;
-  const deliveryDirty = canEdit && canonDeliveryPayload(draftToPayload(draft), Boolean(delivery)) !== canonDeliveryPayload(draftToPayload(deliveryToDraft(delivery)), Boolean(delivery));
+  // Compare the draft against the signature of the server state it was built
+  // from (base_sig), not a freshly rebuilt snapshot — the silent refresh can
+  // regenerate server fields and make an untouched draft look dirty forever.
+  // Drafts saved before base_sig existed fall back to the live comparison.
+  const draftCanon = canonDeliveryPayload(draftToPayload(draft), Boolean(delivery));
+  const deliveryDirty = canEdit && draftCanon !== (draft?.base_sig ?? canonDeliveryPayload(draftToPayload(deliveryToDraft(delivery)), Boolean(delivery)));
   const dirty = admitDirty || deliveryDirty;
   dirtyRef.current = dirty;
   const goToStep = async (key) => {

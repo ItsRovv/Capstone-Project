@@ -841,11 +841,14 @@ class Admission {
   }
 
   // How much has been recorded on each step, so the wizard can show real check marks.
-  static async stepCounts(admissionId) {
+  // Newborn stays have no routine BP — a complete reading is HR + breathing + temp.
+  static async stepCounts(admissionId, { newborn = false } = {}) {
+    const vitalsCols = newborn
+      ? 'pulse IS NOT NULL AND resp_rate IS NOT NULL AND temperature IS NOT NULL'
+      : 'bp_systolic IS NOT NULL AND bp_diastolic IS NOT NULL AND pulse IS NOT NULL AND resp_rate IS NOT NULL AND temperature IS NOT NULL';
     const [rows] = await db.execute(
       `SELECT (SELECT COUNT(*) FROM midwife_notes WHERE admission_id = ?) AS notes,
-              (SELECT COUNT(*) FROM admission_vitals WHERE admission_id = ? AND bp_systolic IS NOT NULL AND bp_diastolic IS NOT NULL
-                 AND pulse IS NOT NULL AND resp_rate IS NOT NULL AND temperature IS NOT NULL) AS complete_vitals,
+              (SELECT COUNT(*) FROM admission_vitals WHERE admission_id = ? AND ${vitalsCols}) AS complete_vitals,
               (SELECT COUNT(*) FROM labor_entries WHERE admission_id = ?) AS labor`,
       [admissionId, admissionId, admissionId]
     );

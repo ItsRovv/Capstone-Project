@@ -571,7 +571,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         </fieldset>
         {canEdit && (
           <div className="mt-5 flex justify-end">
-            <Button onClick={() => setConfirmOpen(true)} disabled={!canDischargeNow}>Discharge patient</Button>
+            <Button onClick={() => setConfirmOpen(true)} disabled={!canDischargeNow}>{isBabyStay ? 'Discharge baby' : 'Discharge patient'}</Button>
           </div>
         )}
       </Card>
@@ -580,16 +580,16 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <h3 className="text-base font-semibold text-ink-900">Refer the patient to another hospital?</h3>
-              <p className="text-sm text-ink-500">Send the patient to another facility if it is not safe to deliver here.</p>
+              <h3 className="text-base font-semibold text-ink-900">{isBabyStay ? 'Refer the baby to another hospital?' : 'Refer the patient to another hospital?'}</h3>
+              <p className="text-sm text-ink-500">{isBabyStay ? 'Send the baby to another facility if it is not safe to keep him here.' : 'Send the patient to another facility if it is not safe to deliver here.'}</p>
             </div>
             {!referForm.open && <Button variant="secondary" onClick={() => setReferForm((f) => ({ ...f, open: true }))}>Refer to a hospital</Button>}
           </div>
           {referForm.open && (
             <div className="mt-4 space-y-4">
               <Input label="Hospital or facility" value={referForm.facility} onChange={(e) => setReferForm((f) => ({ ...f, facility: e.target.value }))} />
-              <Textarea label="Why is she being referred?" rows={2} value={referForm.reason} onChange={(e) => setReferForm((f) => ({ ...f, reason: e.target.value }))} />
-              <Input label="How will she get there?" placeholder="Ambulance, tricycle, family vehicle…" value={referForm.transport} onChange={(e) => setReferForm((f) => ({ ...f, transport: e.target.value }))} />
+              <Textarea label={isBabyStay ? 'Why is the baby being referred?' : 'Why is she being referred?'} rows={2} value={referForm.reason} onChange={(e) => setReferForm((f) => ({ ...f, reason: e.target.value }))} />
+              <Input label={isBabyStay ? 'How will the baby get there?' : 'How will she get there?'} placeholder="Ambulance, tricycle, family vehicle…" value={referForm.transport} onChange={(e) => setReferForm((f) => ({ ...f, transport: e.target.value }))} />
               <Textarea label="Notes" rows={2} value={referForm.notes} onChange={(e) => setReferForm((f) => ({ ...f, notes: e.target.value }))} />
               {delivery && (
                 <Select
@@ -617,7 +617,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         size="sm"
-        title="Discharge this patient?"
+        title={isBabyStay ? 'Discharge this baby?' : 'Discharge this patient?'}
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmOpen(false)}>Go back</Button>
@@ -627,7 +627,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
       >
         <p className="text-sm text-ink-700">
           <span className="font-semibold">{admission.first_name} {admission.last_name}</span> will be marked as going home
-          {delivery ? ', and her follow-up visits will be scheduled' : ''}. The stay will be closed for editing.
+          {delivery && !isBabyStay ? ', and her follow-up visits will be scheduled' : ''}. The stay will be closed for editing.
         </p>
       </Modal>
 

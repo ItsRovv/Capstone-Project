@@ -84,7 +84,7 @@ function Stepper({ value, onChange, label, full = false }) {
 }
 
 export function StepItems({
-  admission, items, itemsTotal, totalStatus, bed, grandTotal, packages = [], philhealthTotal = 0, byGroup, canEdit, babyCount = 0, onChanged
+  admission, items, itemsTotal, totalStatus, bed, grandTotal, packages = [], philhealthTotal = 0, byGroup, canEdit, babyCount = 0, babyStay = false, onChanged
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -96,11 +96,13 @@ export function StepItems({
   const [category, setCategory] = useDraftState(`adm:${admission.id}:items-category`, 'all');
   // Medicines still need dose + route — they open a small prompt instead of staging.
   const [medFor, setMedFor] = useState(null);
-  const [medForm, setMedForm] = useState({ dose: '', route: '', used_for: 'mother', quantity: '1' });
+  // A newborn stay has only the baby — everything used is "for the baby".
+  const defaultParty = babyStay ? 'baby_1' : 'mother';
+  const [medForm, setMedForm] = useState({ dose: '', route: '', used_for: defaultParty, quantity: '1' });
   const [amountsOpen, setAmountsOpen] = useState(false);
   // Supplies/other items need a count — services stay instant ×1.
   const [qtyFor, setQtyFor] = useState(null);
-  const [qtyForm, setQtyForm] = useState({ quantity: '1', used_for: 'mother' });
+  const [qtyForm, setQtyForm] = useState({ quantity: '1', used_for: defaultParty });
   const [reasonFor, setReasonFor] = useState(null);
   const [correcting, setCorrecting] = useState(null);
   // A half-written quantity correction survives refresh — keyed per item line.
@@ -127,7 +129,9 @@ export function StepItems({
   const bundles = (byGroup.bundle || []).filter((b) => b.active !== false);
   const live = items.filter((it) => !it.voided_at);
   const voided = items.filter((it) => it.voided_at);
-  const partyOptions = [{ value: 'mother', label: 'Mother' }, ...Array.from({ length: Math.max(babyCount, 0) }, (_, i) => ({ value: `baby_${i + 1}`, label: babyCount > 1 ? `Baby ${i + 1}` : 'Baby' }))];
+  const partyOptions = babyStay
+    ? [{ value: 'baby_1', label: 'Baby' }]
+    : [{ value: 'mother', label: 'Mother' }, ...Array.from({ length: Math.max(babyCount, 0) }, (_, i) => ({ value: `baby_${i + 1}`, label: babyCount > 1 ? `Baby ${i + 1}` : 'Baby' }))];
 
   const categories = useMemo(() => ['all', ...new Set(catalog.map((o) => (CATEGORY_LABELS[o.category] ? o.category : 'other')))], [catalog]);
   const recent = useMemo(() => {
@@ -184,13 +188,13 @@ export function StepItems({
   function quickAdd(o) {
     if (busy) return;
     if (MED_CATEGORIES.has(o.category)) {
-      setMedForm({ dose: '', route: '', used_for: 'mother', quantity: '1' });
+      setMedForm({ dose: '', route: '', used_for: defaultParty, quantity: '1' });
       setAmountsOpen(false);
       setMedFor(o);
       return;
     }
-    if (o.category === 'service') { void recordNow(o, { quantity: 1, used_for: 'mother' }); return; }
-    setQtyForm({ quantity: '1', used_for: 'mother' });
+    if (o.category === 'service') { void recordNow(o, { quantity: 1, used_for: defaultParty }); return; }
+    setQtyForm({ quantity: '1', used_for: defaultParty });
     setQtyFor(o);
   }
 
@@ -198,7 +202,7 @@ export function StepItems({
     const o = qtyFor;
     if (!o) return;
     setQtyFor(null);
-    await recordNow(o, { quantity: Number(qtyForm.quantity) || 1, used_for: qtyForm.used_for || 'mother' });
+    await recordNow(o, { quantity: Number(qtyForm.quantity) || 1, used_for: qtyForm.used_for || defaultParty });
   }
 
   async function recordNow(o, extra = {}) {
@@ -219,7 +223,7 @@ export function StepItems({
     if (!o) return;
     setBusy(true);
     const res = await postLine({
-      option_id: o.id, quantity: Number(medForm.quantity) || 1, used_for: medForm.used_for || 'mother',
+      option_id: o.id, quantity: Number(medForm.quantity) || 1, used_for: medForm.used_for || defaultParty,
       ...(medForm.dose ? { dose: medForm.dose } : {}),
       ...(medForm.route ? { route: medForm.route } : {})
     });
@@ -461,7 +465,7 @@ export function StepItems({
                       {it.legacy && <span className="ml-2 rounded bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-600">Earlier record</span>}
                     </p>
                     <p className="text-xs text-ink-500">
-                      {usedForLabel(it.used_for)} · {formatDateTime(it.given_at)}{it.given_by_name ? ` · ${it.given_by_name}` : ''}
+                      {babyStay ? 'Baby' : usedForLabel(it.used_for)} · {formatDateTime(it.given_at)}{it.given_by_name ? ` · ${it.given_by_name}` : ''}
                       {(it.med_dose || it.med_route) && <span className="text-primary-700"> · given{it.med_dose ? ` ${it.med_dose}` : ''}{it.med_route ? ` ${it.med_route}` : ''}</span>}
                       {!isVoid && it.charged === false && <span> · Not charged</span>}
                       {!isVoid && it.price_missing && <span className="text-amber-700"> · no price set</span>}

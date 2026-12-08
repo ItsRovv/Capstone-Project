@@ -302,28 +302,43 @@ const SIGN_RULES = {
   bp_diastolic: (v) => (v >= 97 || v <= 56 ? 2 : v >= 89 || v <= 61 ? 1 : 0)
 };
 
+// Newborn observations use neonatal ranges (DOH ENC / newborn nursery norms):
+// heart rate 120–160, breathing 40–60, temperature 36.5–37.5 °C, SpO2 ≥90%.
+// The maternal rules would flag a normal newborn heart rate of 140 as urgent.
+const NEWBORN_SIGN_RULES = {
+  resp_rate: (v) => (v >= 70 || v <= 15 ? 2 : v > 60 || v < 30 ? 1 : 0),
+  spo2: (v) => (v <= 90 ? 2 : v <= 93 ? 1 : 0),
+  temperature: (v) => (v >= 38.5 || v <= 35 ? 2 : v >= 38 || v <= 35.5 ? 1 : 0),
+  pulse: (v) => (v >= 190 || v <= 80 ? 2 : v >= 170 || v <= 110 ? 1 : 0)
+};
+
 const isBlank = (v) => v === null || v === undefined || v === '' || Number.isNaN(Number(v));
 
-// Required readings that are missing (labels, in form order).
-function missingVitals(reading = {}) {
-  return REQUIRED_VITALS.filter((r) => isBlank(reading[r.key])).map((r) => r.label);
+// Required readings that are missing (labels, in form order). Newborns have no
+// routine BP in this clinic — heart rate, breathing and temperature are the set.
+function missingVitals(reading = {}, { newborn = false } = {}) {
+  const required = newborn
+    ? [{ key: 'pulse', label: 'heart rate' }, { key: 'resp_rate', label: 'breathing' }, { key: 'temperature', label: 'temperature' }]
+    : REQUIRED_VITALS;
+  return required.filter((r) => isBlank(reading[r.key])).map((r) => r.label);
 }
 
-function scoreVitals(reading = {}) {
+function scoreVitals(reading = {}, { newborn = false } = {}) {
+  const rules = newborn ? NEWBORN_SIGN_RULES : SIGN_RULES;
   const signs = {};
   let total = 0;
-  for (const [sign, rule] of Object.entries(SIGN_RULES)) {
+  for (const [sign, rule] of Object.entries(rules)) {
     const raw = reading[sign];
     if (isBlank(raw)) continue;
     const points = rule(Number(raw));
     signs[sign] = points;
     total += points;
   }
-  const fhr = reading.fetal_heart_rate;
+  const fhr = newborn ? null : reading.fetal_heart_rate;
   const fhrLimits = THRESHOLDS.fetalHeartRate;
   const fetalAlert = !isBlank(fhr) && !inRange(Number(fhr), fhrLimits.min, fhrLimits.max);
   const anyRed = Object.values(signs).includes(2);
-  const missing = missingVitals(reading);
+  const missing = missingVitals(reading, { newborn });
   let level = anyRed || total >= 4 || fetalAlert ? 'urgent' : total >= 1 ? 'watch' : 'normal';
   // A reading with required signs missing must never be shown as "all normal".
   if (level === 'normal' && missing.length) level = 'incomplete';
@@ -331,10 +346,22 @@ function scoreVitals(reading = {}) {
 }
 
 // Red readings that should prompt a referral (severe BP, high pulse/breathing/fever, low SpO2, baby's heartbeat).
-function vitalsReferralReasons(reading = {}) {
+function vitalsReferralReasons(reading = {}, { newborn = false } = {}) {
   const t = THRESHOLDS;
   const reasons = [];
   const num = (k) => (isBlank(reading[k]) ? null : Number(reading[k]));
+  if (newborn) {
+    const hr = num('pulse');
+    const rr = num('resp_rate');
+    const temp = num('temperature');
+    const o2 = num('spo2');
+    if (hr !== null && (hr >= 190 || hr <= 90)) reasons.push('Heartbeat outside the safe range');
+    if (rr !== null && rr > 65) reasons.push('Very fast breathing');
+    if (temp !== null && temp >= 38) reasons.push('Fever');
+    if (temp !== null && temp <= 35) reasons.push('Too cold (hypothermia)');
+    if (o2 !== null && o2 < 90) reasons.push('Low oxygen level');
+    return reasons;
+  }
   const sys = num('bp_systolic');
   const dia = num('bp_diastolic');
   if ((sys !== null && sys >= t.bloodPressure.severeSystolic) || (dia !== null && dia >= t.bloodPressure.severeDiastolic)) {

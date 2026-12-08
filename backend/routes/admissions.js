@@ -487,7 +487,7 @@ router.get('/:id', loadAdmission(), async (req, res) => {
       grandTotal: Math.round((itemsSum + bed.amount + Number.EPSILON) * 100) / 100,
       discharge, followups, referral, warnings, locked: !svc.isActiveStatus(a.status),
       transaction: stayTransactions[0] || null,
-      progress: (await Admission.stepCounts(a.id)) || { notes: 0, completeVitals: 0, labor: 0 },
+      progress: (await Admission.stepCounts(a.id, { newborn: a.stay_kind === 'newborn' })) || { notes: 0, completeVitals: 0, labor: 0 },
       checklist: checklist || null, checklistDefinition: svc.CHECKLIST_DEFINITION, dischargeResults: svc.DISCHARGE_RESULTS,
       checklistStatus: svc.checklistStatus({ checklist, hasDelivery: Boolean(delivery) }),
       birth
@@ -819,7 +819,7 @@ router.post('/:id/labor', requireClinicalSigner, loadAdmission(), async (req, re
       .some((k) => value[k] !== null && value[k] !== undefined && value[k] !== '');
     res.status(201).json({
       id, autoNote, message: 'Labor entry saved',
-      ...(hasVitals ? { score: svc.scoreVitals(value), referralReasons: svc.vitalsReferralReasons(value) } : {})
+      ...(hasVitals ? { score: svc.scoreVitals(value, { newborn: req.admission.stay_kind === 'newborn' }), referralReasons: svc.vitalsReferralReasons(value, { newborn: req.admission.stay_kind === 'newborn' }) } : {})
     });
   } catch (err) { routeError(res, err); }
 });
@@ -829,7 +829,8 @@ router.post('/:id/labor', requireClinicalSigner, loadAdmission(), async (req, re
 router.get('/:id/vitals', requireClinical, loadAdmission(), async (req, res) => {
   try {
     const rows = await Admission.listVitals(req.params.id);
-    res.json(rows.map((r) => ({ ...r, score: svc.scoreVitals(r) })));
+    const isNewborn = req.admission.stay_kind === 'newborn';
+    res.json(rows.map((r) => ({ ...r, score: svc.scoreVitals(r, { newborn: isNewborn }) })));
   } catch (err) { routeError(res, err); }
 });
 
@@ -839,8 +840,9 @@ router.post('/:id/vitals', requireClinicalSigner, loadAdmission(), async (req, r
     if (error) return bad(res, error);
     const id = await Admission.addVitals(req.params.id, value, req.user.id);
     await audit(req, 'CREATE', id, undefined, { admission_id: Number(req.params.id), ...value }, 'admission_vitals');
+    const isNewborn = req.admission.stay_kind === 'newborn';
     res.status(201).json({
-      id, score: svc.scoreVitals(value), referralReasons: svc.vitalsReferralReasons(value), message: 'Vital signs saved'
+      id, score: svc.scoreVitals(value, { newborn: isNewborn }), referralReasons: svc.vitalsReferralReasons(value, { newborn: isNewborn }), message: 'Vital signs saved'
     });
   } catch (err) { routeError(res, err); }
 });

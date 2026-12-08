@@ -456,7 +456,7 @@ const laborEntrySchema = Joi.object({
 }).unknown(false);
 
 const vitalsSchema = Joi.object({
-  phase: Joi.string().valid('admission', 'labor', 'postpartum').default('admission'),
+  phase: Joi.string().valid('admission', 'labor', 'postpartum', 'newborn').default('admission'),
   bp_systolic: Joi.number().integer().min(VALID_RANGES.bp_systolic[0]).max(VALID_RANGES.bp_systolic[1]).allow(null, ''),
   bp_diastolic: Joi.number().integer().min(VALID_RANGES.bp_diastolic[0]).max(VALID_RANGES.bp_diastolic[1]).allow(null, ''),
   pulse: Joi.number().integer().min(20).max(250).allow(null, ''),

@@ -44,6 +44,14 @@ const STEPS = [
 // The four charting steps were merged into one; old links still land correctly.
 const LEGACY_STEP = { notes: 'midwife-notes', vitals: 'midwife-notes', labor: 'midwife-notes', items: 'midwife-notes' };
 
+// A newborn stay has no delivery of its own — the birth record lives on the
+// mother's stay — so Delivery and Baby steps are hidden and discharge is the
+// baby's own discharge.
+const NEWBORN_STEPS = STEPS
+  .filter((s) => !['delivery', 'baby'].includes(s.key))
+  .map((s) => (s.key === 'discharge' ? { ...s, label: "Baby discharge" } : s));
+const stepsFor = (detail) => (detail?.admission?.stay_kind === 'newborn' ? NEWBORN_STEPS : STEPS);
+
 function firstStep(detail) {
   const { status } = detail.admission;
   if (status === 'discharged' || status === 'referred') return 'discharge';
@@ -125,7 +133,8 @@ export function AdmissionDetail() {
       }
       if (first) {
         const wanted = LEGACY_STEP[searchParams.get('step')] || searchParams.get('step');
-        setStep(STEPS.some((s) => s.key === wanted) ? wanted : firstStep(d));
+        const stepList = stepsFor(d);
+        setStep(stepList.some((s) => s.key === wanted) ? wanted : firstStep(d));
       }
     } catch (err) {
       if (err?.response?.status === 404) setMissing(true);
@@ -174,6 +183,8 @@ export function AdmissionDetail() {
   }
 
   const { admission, delivery, items, warnings } = detail;
+  const isNewbornStay = admission.stay_kind === 'newborn';
+  const steps = stepsFor(detail);
   const isClinical = ['clinical_consultant', 'midwife_staff'].includes(user?.role);
   const canRecord = canRecordClinical(user?.role);
   const canManage = canManageAdmission(user?.role);
@@ -208,10 +219,47 @@ export function AdmissionDetail() {
     );
     const vitalsSection = (
       <section>
-        <h3 className="text-sm font-semibold text-ink-700 mb-2">Vital signs</h3>
-        <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} hideHistory />
+        <h3 className="text-sm font-semibold text-ink-700 mb-2">{isNewbornStay ? "Baby's vital signs" : 'Vital signs'}</h3>
+        <StepVitals admission={admission} canEdit={canEdit} onRefer={openRefer} deliveredAt={delivery?.delivered_at} hideHistory isNewborn={isNewbornStay} />
       </section>
     );
+    // A newborn stay charts the baby only: vitals, notes, items — no labor
+    // chart, partograph or maternal postpartum fields.
+    if (isNewbornStay) {
+      return (
+        <div className="space-y-6">
+          {canRecord ? (
+            <details className="group rounded-lg border border-ink-200 bg-white">
+              <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-ink-700 hover:bg-ink-50 rounded-lg list-none flex items-center justify-between">
+                Logbook — record new vital signs &amp; notes
+                <span className="text-ink-400 group-open:rotate-180 transition-transform">▾</span>
+              </summary>
+              <div className="px-4 pb-4 space-y-6">
+                {vitalsSection}
+                <StepNotes admission={admission} canEdit={canEdit} isClinical={isClinical} userName={user?.name} hideLog bare />
+                <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />
+              </div>
+            </details>
+          ) : (
+            <Card><p className="text-sm text-ink-600">The baby's chart — vital signs, notes, medications and supplies — is a clinical record. Consultants and the owner midwife record it.</p></Card>
+          )}
+          <section>
+            <h3 className="text-sm font-semibold text-ink-700 mb-2">Items &amp; medications used</h3>
+            <StepItems
+              admission={admission} items={items} itemsTotal={detail.itemsTotal} totalStatus={detail.totalStatus} babyCount={1} babyStay bed={detail.bed} grandTotal={detail.grandTotal} packages={detail.packages} philhealthTotal={detail.philhealthTotal} byGroup={byGroup}
+              canEdit={canEditItems} onChanged={() => load()}
+            />
+          </section>
+          {!canRecord && <ChartingHistoryCard admissionId={admission.id} isClinical={isClinical} refreshKey={detail} />}
+          {isClinical && (
+            <section>
+              <h3 className="text-sm font-semibold text-ink-700 mb-2">History of changes</h3>
+              <HistoryCard admissionId={admission.id} />
+            </section>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="space-y-6">
         {postpartum && (
@@ -448,7 +496,7 @@ export function AdmissionDetail() {
 
           <nav aria-label="Steps" className="rounded-2xl bg-ink-100/70 p-1.5 sm:p-2">
             <div className="flex gap-1 sm:gap-1.5 overflow-x-auto px-1.5 pt-2">
-              {STEPS.map((s) => {
+              {steps.map((s) => {
                 const active = step === s.key;
                 return (
                   <button
@@ -537,8 +585,8 @@ export function AdmissionDetail() {
           )}
 
           <div className="flex justify-between pt-2">
-            <Button variant="ghost" disabled={step === STEPS[0].key} onClick={() => goToStep(STEPS[Math.max(0, STEPS.findIndex((s) => s.key === step) - 1)].key)}>Back</Button>
-            <Button variant="ghost" disabled={step === STEPS[STEPS.length - 1].key} onClick={() => goToStep(STEPS[Math.min(STEPS.length - 1, STEPS.findIndex((s) => s.key === step) + 1)].key)}>Next</Button>
+            <Button variant="ghost" disabled={step === steps[0].key} onClick={() => goToStep(steps[Math.max(0, steps.findIndex((s) => s.key === step) - 1)].key)}>Back</Button>
+            <Button variant="ghost" disabled={step === steps[steps.length - 1].key} onClick={() => goToStep(steps[Math.min(steps.length - 1, steps.findIndex((s) => s.key === step) + 1)].key)}>Next</Button>
           </div>
         </div>
       </div>

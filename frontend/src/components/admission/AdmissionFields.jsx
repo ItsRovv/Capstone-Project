@@ -235,12 +235,12 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
         <summary className="cursor-pointer text-sm font-medium text-ink-700">More details (optional)</summary>
         <div className="mt-3 space-y-4">
           <div className="rounded-lg border border-ink-200 p-3">
-            <p className="text-sm font-medium text-ink-700 mb-2">Data furnished by (informant)</p>
+            <p className="text-sm font-medium text-ink-700 mb-2">Information provided by (if not the patient)</p>
             <div className="grid sm:grid-cols-2 gap-3">
               <Input label="Name" value={form.informant_name} onChange={set('informant_name')} />
               <Input label="Relationship to patient" value={form.informant_relationship} onChange={set('informant_relationship')} placeholder="e.g. husband, mother" />
               <div className="sm:col-span-2">
-                <Input label="Address of informant" value={form.informant_address} onChange={set('informant_address')} />
+                <Input label="Address" value={form.informant_address} onChange={set('informant_address')} />
               </div>
             </div>
           </div>

@@ -73,7 +73,7 @@ export function PrintSummary({ detail, labelFor }) {
         <Line label="Health insurance" value={a.health_insurance_name} />
         <Line label="Medicare" value={medicareLabel} />
         <Line label="ICD code" value={a.icd_code} />
-        <Line label="Data furnished by" value={[a.informant_name, a.informant_relationship, a.informant_address].filter(Boolean).join(' - ') || null} />
+        <Line label="Information provided by" value={[a.informant_name, a.informant_relationship, a.informant_address].filter(Boolean).join(' - ') || null} />
       </Section>
 
       {delivery && (

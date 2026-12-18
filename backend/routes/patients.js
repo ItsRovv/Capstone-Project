@@ -23,6 +23,13 @@ router.get('/', async (req, res) => {
     const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 50));
     const offset = (page - 1) * limit;
 
+    // ?grouped=1 nests newborn patient records under their mother — babies only
+    // exist via newborn stays, not the normal patient flow.
+    if (req.query.grouped === '1' || req.query.grouped === 'true') {
+      const { rows, total: groupedTotal } = await Patient.findAllGrouped(searchTerm, { limit, offset });
+      return res.json({ data: rows, total: groupedTotal, page, limit });
+    }
+
     const [data, total] = await Promise.all([
       Patient.findAll(searchTerm, { limit, offset }),
       Patient.count(searchTerm)
@@ -57,6 +64,16 @@ router.get('/:id', async (req, res) => {
       patient.birth_record = await Admission.findBirthForPatient(patient).catch(() => null);
     }
     res.json(patient);
+  } catch (err) {
+    routeError(res, err);
+  }
+});
+
+// Babies who stayed at the clinic under this patient's admissions
+router.get('/:id/newborns', async (req, res) => {
+  try {
+    const newborns = await Patient.findNewbornsForMother(req.params.id);
+    res.json(newborns);
   } catch (err) {
     routeError(res, err);
   }

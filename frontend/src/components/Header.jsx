@@ -62,7 +62,7 @@ export function Header({ onOpenMenu }) {
           <div className="relative hidden md:block" ref={menuRef}>
             <button
               onClick={() => setMenuOpen((o) => !o)}
-              className="text-white/90 hover:text-white text-sm font-medium whitespace-nowrap max-w-[10rem] truncate px-2 py-1 rounded-md hover:bg-white/10 transition-colors"
+              className="text-white/90 hover:text-white text-sm font-medium whitespace-nowrap max-w-[10rem] truncate px-3 py-2 min-h-[44px] inline-flex items-center rounded-md hover:bg-white/10 transition-colors"
             >
               {user.name}
             </button>

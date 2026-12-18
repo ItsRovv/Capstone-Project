@@ -61,6 +61,7 @@ export default function App() {
         }
       >
         <Route index element={<ProtectedRoute roles={STAFF_ROLES}><Dashboard /></ProtectedRoute>} />
+        <Route path="dashboard" element={<Navigate to="/" replace />} />
         <Route path="patients" element={<ProtectedRoute roles={STAFF_ROLES}><Patients /></ProtectedRoute>} />
         <Route path="patients/:id" element={<ProtectedRoute roles={STAFF_ROLES}><PatientDetail /></ProtectedRoute>} />
         <Route path="consultations" element={<ProtectedRoute roles={['clinical_staff', 'clinical_consultant', 'midwife_staff']}><DoctorConsultations /></ProtectedRoute>} />

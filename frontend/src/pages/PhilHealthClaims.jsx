@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
@@ -7,7 +7,7 @@ import { Input, Select, Textarea } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
 import { Badge } from '../components/UI/Badge';
 import { EmptyState } from '../components/UI/EmptyState';
-import { PageLoader } from '../components/UI/Spinner';
+import { ListSkeleton, Swap } from '../components/UI/Skeleton';
 import { useToast } from '../components/UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { canEditModule } from '../lib/modules';
@@ -70,8 +70,11 @@ export function PhilHealthClaims() {
 
   const [tab, setTab] = useState('claims'); // claims | consult-packages | history
   const [status, setStatus] = useState('');
-  const [q, setQ] = useState('');
-  const [qApplied, setQApplied] = useState('');
+  const [searchParams] = useSearchParams();
+  // Plain state — fresh every visit, unless deep-linked with ?q= from the bell.
+  const [q, setQ] = useState(() => searchParams.get('q') || '');
+  const qParam = searchParams.get('q');
+  useEffect(() => { if (qParam) setQ(qParam); }, [qParam]);
   const [claims, setClaims] = useState(null);
   const [packages, setPackages] = useState(null);
   const [events, setEvents] = useState(null);
@@ -123,10 +126,10 @@ export function PhilHealthClaims() {
   const groups = useMemo(() => {
     let list = claims || [];
     if (status) list = list.filter((c) => c.status === status);
-    if (qApplied) {
-      const s = qApplied.toLowerCase();
+    const s = q.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (s) {
       list = list.filter((c) =>
-        (c.patient_name || '').toLowerCase().includes(s) ||
+        (c.patient_name || '').toLowerCase().replace(/\s+/g, ' ').includes(s) ||
         (c.member_pin || '').toLowerCase().includes(s) ||
         (c.claim_number || '').toLowerCase().includes(s));
     }
@@ -139,7 +142,26 @@ export function PhilHealthClaims() {
           .sort((a, b) => (g.oldestFirst ? sortKey(a) - sortKey(b) : sortKey(b) - sortKey(a)))
       }))
       .filter((g) => g.items.length > 0);
-  }, [claims, status, qApplied]);
+  }, [claims, status, q]);
+
+  const query = q.trim().toLowerCase().replace(/\s+/g, ' ');
+  const visiblePackages = useMemo(() => {
+    const list = packages || [];
+    if (!query) return list;
+    return list.filter((p) =>
+      `${p.first_name || ''} ${p.last_name || ''}`.toLowerCase().replace(/\s+/g, ' ').includes(query) ||
+      (p.philhealth_package || '').toLowerCase().includes(query) ||
+      (p.claim_package_code || '').toLowerCase().includes(query) ||
+      (p.consultation_type || '').toLowerCase().includes(query));
+  }, [packages, query]);
+  const visibleEvents = useMemo(() => {
+    const list = events || [];
+    if (!query) return list;
+    return list.filter((e) =>
+      (e.patient_name || '').toLowerCase().replace(/\s+/g, ' ').includes(query) ||
+      (e.detail || '').toLowerCase().includes(query) ||
+      (e.user_name || '').toLowerCase().includes(query));
+  }, [events, query]);
 
   function openEdit(claim) {
     setEditing({ kind: 'claim', record: claim });
@@ -226,12 +248,12 @@ export function PhilHealthClaims() {
 
   return (
     <div className="h-full flex flex-col">
-      <Topbar title="PhilHealth Claims" onMenuClick={onOpenMenu} />
+      <Topbar title="PhilHealth Claims" onMenuClick={onOpenMenu} search={q} onSearchChange={setQ} />
       <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {[
-            { key: 'claims', label: 'Delivery claims' },
-            { key: 'consult-packages', label: 'ANC & visit packages' },
+            { key: 'claims', label: 'Delivery Claims' },
+            { key: 'consult-packages', label: 'Consultation Visit Claims' },
             { key: 'history', label: 'History' }
           ].map((t) => (
             <button key={t.key} onClick={() => setTab(t.key)}
@@ -243,9 +265,15 @@ export function PhilHealthClaims() {
           ))}
         </div>
 
+        {query && (
+          <p className="text-xs text-ink-500 px-1">
+            Filtering by “{q.trim()}” — clear the search to see everything.
+          </p>
+        )}
+
         {tab === 'claims' && (
           <>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               {[
                 { label: 'Claims tracked', value: summary.total },
                 { label: 'Open claims', value: summary.outstanding },
@@ -267,15 +295,15 @@ export function PhilHealthClaims() {
                     {STATUSES.map((s) => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
                   </Select>
                 </div>
-                <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); setQApplied(q); }}>
-                  <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Patient name or PIN…" />
-                  <Button type="submit" variant="secondary">Search</Button>
-                </form>
               </div>
             </Card>
 
-            {!claims ? <PageLoader /> : groups.length === 0 ? (
-              <Card><EmptyState title="No delivery claims" description="Claims appear here once a PhilHealth stay is discharged or referred — NSDBF, newborn care package, or step-up referral benefits, filed on Claim Form 4." /></Card>
+            <Swap loading={!claims} skeleton={<ListSkeleton rows={4} />}>{groups.length === 0 ? (
+              query ? (
+                <Card><EmptyState title={`No claims match “${q.trim()}”`} description="Try a patient name, PIN, or claim number." /></Card>
+              ) : (
+                <Card><EmptyState title="No delivery claims" description="Claims appear here once a PhilHealth stay is discharged or referred — NSDBF, newborn care package, or step-up referral benefits, filed on Claim Form 4." /></Card>
+              )
             ) : (
               groups.map((g) => (
                 <div key={g.key} className="space-y-2">
@@ -338,7 +366,7 @@ export function PhilHealthClaims() {
                   })}
                 </div>
               ))
-            )}
+            )}</Swap>
           </>
         )}
 
@@ -348,8 +376,12 @@ export function PhilHealthClaims() {
               ANC/postpartum packages availed during consultations — ambulatory benefits claimed per visit (no Claim Form 4 needed). Track each one's reimbursement
               (claimed → paid → deficient → denied) the same way as delivery claims.
             </p>
-            {!packages ? <PageLoader /> : packages.length === 0 ? (
-              <EmptyState title="No packages availed yet" description="Packages picked in a prenatal or postnatal consult appear here." />
+            <Swap loading={!packages} skeleton={<ListSkeleton rows={4} />}>{visiblePackages.length === 0 ? (
+              query ? (
+                <EmptyState title={`No packages match “${q.trim()}”`} description="Try a patient name or package code." />
+              ) : (
+                <EmptyState title="No packages availed yet" description="Packages picked in a prenatal or postnatal consult appear here." />
+              )
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -365,7 +397,7 @@ export function PhilHealthClaims() {
                     </tr>
                   </thead>
                   <tbody>
-                    {packages.map((p) => {
+                    {visiblePackages.map((p) => {
                       const sm = STATUS_META[p.claim_status] || STATUS_META.not_submitted;
                       const lm = LABEL_META[p.claim_label] || LABEL_META.awaiting_filing;
                       const expected = Number(p.package_rate || 0);
@@ -400,7 +432,7 @@ export function PhilHealthClaims() {
                   </tbody>
                 </table>
               </div>
-            )}
+            )}</Swap>
           </Card>
         )}
 
@@ -409,8 +441,12 @@ export function PhilHealthClaims() {
             <p className="text-xs text-ink-500 mb-3">
               Every reimbursement event across stay claims and consultation packages — filings, status changes and payments, newest first.
             </p>
-            {!events ? <PageLoader /> : events.length === 0 ? (
-              <EmptyState title="No history yet" description="Events appear here when a claim is filed, its status changes, or a payment is recorded." />
+            <Swap loading={!events} skeleton={<ListSkeleton rows={4} />}>{visibleEvents.length === 0 ? (
+              query ? (
+                <EmptyState title={`No history matches “${q.trim()}”`} description="Try a patient name or event detail." />
+              ) : (
+                <EmptyState title="No history yet" description="Events appear here when a claim is filed, its status changes, or a payment is recorded." />
+              )
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
@@ -425,7 +461,7 @@ export function PhilHealthClaims() {
                     </tr>
                   </thead>
                   <tbody>
-                    {events.map((e) => (
+                    {visibleEvents.map((e) => (
                       <tr key={e.id} className="border-b border-ink-50 last:border-0 align-top">
                         <td className="py-2 pr-4 whitespace-nowrap text-ink-600">
                           {new Date(e.created_at).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}
@@ -455,7 +491,7 @@ export function PhilHealthClaims() {
                   </tbody>
                 </table>
               </div>
-            )}
+            )}</Swap>
           </Card>
         )}
       </div>

@@ -198,19 +198,19 @@ CREATE TABLE IF NOT EXISTS clinic_reports (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   report_date DATE NOT NULL,
   report_type VARCHAR(10) NOT NULL DEFAULT 'daily'
-    CHECK (report_type IN ('daily', 'weekly', 'monthly', 'custom', 'trimester')),
+    CHECK (report_type IN ('daily', 'weekly', 'monthly', 'custom', 'trimester', 'philhealth', 'items', 'revenue')),
   ai_generated_text TEXT,               -- Generated report text
   total_patients INT,
   metrics JSONB NULL,                     -- Structured analytics (complaints, diagnoses, trends, etc.)
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Widen report_type check to allow 'monthly', 'custom' and 'trimester' reports —
--- migration for pre-existing `clinic_reports` tables (the CREATE TABLE above
--- only applies the wider constraint on first creation).
+-- Widen report_type check to allow 'monthly', 'custom', 'trimester' and the
+-- operations reports — migration for pre-existing `clinic_reports` tables
+-- (the CREATE TABLE above only applies the wider constraint on first creation).
 ALTER TABLE clinic_reports DROP CONSTRAINT IF EXISTS clinic_reports_report_type_check;
 ALTER TABLE clinic_reports ADD CONSTRAINT clinic_reports_report_type_check
-  CHECK (report_type IN ('daily', 'weekly', 'monthly', 'custom', 'trimester'));
+  CHECK (report_type IN ('daily', 'weekly', 'monthly', 'custom', 'trimester', 'philhealth', 'items', 'revenue'));
 
 -- ── updated_at triggers ───────────────────────────────────────────────────────
 DROP TRIGGER IF EXISTS trg_patients_updated_at ON patients;

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
-import { Button } from '../components/UI/Button';
-import { PageLoader } from '../components/UI/Spinner';
+import { Button, useButtonSuccess } from '../components/UI/Button';
+import { Skeleton } from '../components/UI/Skeleton';
 import { Icon } from '../components/Icon';
 import { Modal } from '../components/UI/Modal';
 import { useToast } from '../components/UI/Toast';
@@ -104,6 +104,7 @@ export function AdmissionDetail() {
   // diffs against the server snapshot false-positive on every silent refresh.
   const [draftEdited, setDraftEdited] = useState(false);
   const [saving, setSaving] = useState('');
+  const [admitSaved, flashAdmitSaved] = useButtonSuccess();
   const [movingBed, setMovingBed] = useState(false);
   const [refer, setRefer] = useState({ open: false, context: '' });
   const [patientEdit, setPatientEdit] = useState({ open: false, patient: null, submitting: false }); // full patient object while the edit modal is open
@@ -162,11 +163,13 @@ export function AdmissionDetail() {
   }, [detail, form, formDraftKey]);
 
   // Delivery/baby edits (names, weights, care ticks) survive refresh and
-  // navigation exactly like the Admit form does.
+  // navigation exactly like the Admit form does. Only persist once the draft
+  // is actually edited — the fresh server snapshot carries an auto-filled
+  // delivered_at, and persisting it made every stay look dirty on next load.
   useEffect(() => {
-    if (!detail || !draft) return;
+    if (!detail || !draft || !draftEdited) return;
     writeFormDraft(deliveryDraftKey, draft);
-  }, [detail, draft, deliveryDraftKey]);
+  }, [detail, draft, draftEdited, deliveryDraftKey]);
 
   if (missing) {
     return (
@@ -182,7 +185,13 @@ export function AdmissionDetail() {
     return (
       <div className="h-full flex flex-col">
         <Topbar title="Admission" onMenuClick={onOpenMenu} />
-        <PageLoader />
+        <div className="flex-1 overflow-y-auto p-4 md:p-8" aria-hidden="true">
+          <div className="w-full max-w-5xl mx-auto space-y-4">
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-10 w-80 rounded-lg" />
+            <Skeleton className="h-72 rounded-xl" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -413,6 +422,7 @@ export function AdmissionDetail() {
 
   const saveAdmission = async () => {
     const res = await run('admission', () => admissionService.update(id, formToPayload(form)), 'Admission details saved', formDraftKey);
+    if (res) flashAdmitSaved();
     reloadWard();
     return res;
   };
@@ -533,7 +543,7 @@ export function AdmissionDetail() {
                     {s.label}
                     {(warn[s.key] || done[s.key]) && !active && (
                       <span
-                        className={`absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white shadow ${
+                        className={`absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white shadow ${
                           warn[s.key] ? 'bg-amber-400' : 'bg-emerald-500'
                         }`}
                       >
@@ -577,7 +587,7 @@ export function AdmissionDetail() {
               />
               {canAdmitEdit && (
                 <div className="mt-5 flex justify-end">
-                  <Button onClick={saveAdmission} loading={saving === 'admission'}>Save changes</Button>
+                  <Button onClick={saveAdmission} loading={saving === 'admission'} success={admitSaved}>Save changes</Button>
                 </div>
               )}
             </Card>

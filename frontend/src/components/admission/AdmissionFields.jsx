@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Input, Select, Textarea } from '../UI/Input';
+import { LiquidCheck } from '../UI/LiquidCheck';
 import { admissionService } from '../../services/admissionService';
 import { BedPicker } from './BedPicker';
 import { REFERRAL_LEVEL_FLAGS, formatDateTime } from '../../lib/admission';
@@ -324,7 +325,7 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
           {birth && (
             <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3">
               <p className="text-xs font-semibold uppercase tracking-wide text-violet-700 mb-2">Born at the clinic — birth record</p>
-              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1.5 text-sm text-ink-800">
+              <dl className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1.5 text-sm text-ink-800">
                 {[
                   ['Baby', birth.name || '—'],
                   ['Sex', birth.sex === 'Female' ? 'Girl' : birth.sex === 'Male' ? 'Boy' : birth.sex || '—'],
@@ -391,9 +392,9 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                     const on = (na.danger_signs || []).includes(s.code);
                     return (
                       <label key={s.code} className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer transition-colors ${on ? 'border-red-300 bg-red-50 text-red-900' : 'border-ink-200 bg-white text-ink-700'}`}>
-                        <input
-                          type="checkbox"
-                          className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+                        <LiquidCheck
+                          tone="danger"
+                          className="mt-0.5"
                           checked={on}
                           onChange={() => setForm((f) => {
                             const cur = f.newborn_assessment?.danger_signs || [];
@@ -520,9 +521,8 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
       {!hideClinical && !isNewborn && flags.length > 0 && (
         <div className="space-y-3">
           <label className="flex items-start gap-2.5 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-700 cursor-pointer">
-            <input
-              type="checkbox"
-              className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+            <LiquidCheck
+              className="mt-0.5"
               checked={signsChecked}
               onChange={toggleSigns}
             />
@@ -548,9 +548,9 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
                           on ? (high ? 'border-red-300 bg-red-50 text-red-900' : 'border-amber-300 bg-amber-50 text-amber-900') : 'border-ink-200 bg-white text-ink-700'
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+                        <LiquidCheck
+                          tone={high ? 'danger' : 'primary'}
+                          className="mt-0.5"
                           checked={on}
                           onChange={() => toggleFlag(f.code)}
                         />
@@ -572,11 +572,10 @@ export function AdmissionFields({ form, setForm, byGroup, ward, currentAdmission
 
       <div className="rounded-lg border border-ink-200 p-3 space-y-3">
         <label className="flex items-start gap-2.5 text-sm text-ink-800 cursor-pointer">
-          <input
-            type="checkbox"
-            className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+          <LiquidCheck
+            className="mt-0.5"
             checked={form.consent_signed}
-            onChange={(e) => setForm((f) => ({ ...f, consent_signed: e.target.checked }))}
+            onChange={(checked) => setForm((f) => ({ ...f, consent_signed: checked }))}
           />
           <span>
             <span className="font-medium">Informed consent was signed</span>

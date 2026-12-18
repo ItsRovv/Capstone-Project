@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
+import { HoldButton } from '../components/UI/HoldButton';
+import { Magnetic } from '../components/UI/Magnetic';
 import { Modal } from '../components/UI/Modal';
-import { Spinner, PageLoader } from '../components/UI/Spinner';
+import { Spinner } from '../components/UI/Spinner';
+import { TableSkeleton, Swap } from '../components/UI/Skeleton';
 import { EmptyState } from '../components/UI/EmptyState';
 import { Icon } from '../components/Icon';
-import { useDraftState } from '../hooks/useFormDraft';
 import { useToast } from '../components/UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { patientService } from '../services/patientService';
@@ -43,7 +45,8 @@ export function Patients() {
   const [patients, setPatients] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useDraftState('patients:search', '');
+  // Plain state — the patient search starts fresh on every visit.
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -59,7 +62,7 @@ export function Patients() {
     if (!silent) setLoading(true);
     try {
       const [res, admittedRes] = await Promise.all([
-        patientService.list(q, { page: p, limit: LIMIT }),
+        patientService.list(q, { page: p, limit: LIMIT, grouped: true }),
         admissionService.current().catch(() => undefined)
       ]);
       setPatients(res.data || []);
@@ -140,15 +143,17 @@ export function Patients() {
         search={search}
         onSearchChange={setSearch}
         right={
-          <Button
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-          >
-            <Icon.Plus width={16} height={16} />
-            <span className="hidden sm:inline">Add patient</span>
-          </Button>
+          <Magnetic>
+            <Button
+              onClick={() => {
+                setEditing(null);
+                setModalOpen(true);
+              }}
+            >
+              <Icon.Plus width={16} height={16} />
+              <span className="hidden sm:inline">Add patient</span>
+            </Button>
+          </Magnetic>
         }
       />
 
@@ -156,9 +161,8 @@ export function Patients() {
         <div className="w-full px-4 md:px-8 space-y-4">
           <h2 className="text-base font-semibold text-ink-900">Patient Records</h2>
           <Card padding="p-0" className="overflow-hidden">
-            {loading ? (
-              <PageLoader label="Loading patients…" />
-            ) : patients.length === 0 ? (
+            <Swap loading={loading} skeleton={<TableSkeleton rows={8} cols={6} bare />}>
+            {patients.length === 0 ? (
               <EmptyState
               icon={<Icon.Users width={40} height={40} />}
               title={search ? 'No matches' : 'No patients yet'}
@@ -197,7 +201,8 @@ export function Patients() {
                 </thead>
                 <tbody className="divide-y divide-ink-100">
                   {patients.map((p) => (
-                    <tr key={p.id} className="hover:bg-ink-50/60 transition-colors">
+                    <Fragment key={p.id}>
+                    <tr className="hover:bg-ink-50/60 transition-colors">
                       <td className="px-3 sm:px-6 py-3">
                         <Link
                           to={`/patients/${p.id}`}
@@ -207,6 +212,11 @@ export function Patients() {
                             <p className="font-medium text-ink-900 group-hover:text-primary-700 break-words">
                               {p.first_name} {p.last_name}
                             </p>
+                            {p.personal_info?.kind === 'newborn' && (
+                              <span className="inline-block mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-primary-700 bg-primary-50 border border-primary-100 rounded px-1.5 py-0.5">
+                                Newborn
+                              </span>
+                            )}
                             <p className="text-sm text-ink-500 sm:hidden">
                               {[(p.age || ageFromDob(p.date_of_birth)) && `${p.age || ageFromDob(p.date_of_birth)} y/o`, p.sex].filter(Boolean).join(' · ') || '—'}
                             </p>
@@ -246,11 +256,55 @@ export function Patients() {
                         </div>
                       </td>
                     </tr>
+                    {/* Newborn stays nest under their mother — they aren't
+                        regular patient registrations. */}
+                    {(p.newborns || []).map((baby) => (
+                      <tr key={`baby-${baby.id}`} className="bg-primary-50/40">
+                        <td className="px-3 sm:px-6 py-2.5 sm:pl-12">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="text-primary-400 select-none" aria-hidden="true">└</span>
+                            <Link
+                              to={`/patients/${baby.id}`}
+                              className="font-medium text-ink-800 hover:text-primary-700 break-words"
+                            >
+                              {baby.first_name} {baby.last_name}
+                            </Link>
+                            <span className="text-[11px] font-semibold uppercase tracking-wide text-primary-700 bg-white border border-primary-100 rounded px-1.5 py-0.5">
+                              Newborn stay
+                            </span>
+                            {admitMap.has(baby.id) && (
+                              <StatusChip status={admitMap.get(baby.id).status} className="!text-xs !px-2 !py-1 !rounded-md" />
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-6 py-2.5 text-ink-500 hidden sm:table-cell">
+                          {baby.date_of_birth
+                            ? `${Math.max(0, Math.floor((Date.now() - new Date(baby.date_of_birth).getTime()) / 86400000))}d`
+                            : '—'}
+                        </td>
+                        <td className="px-6 py-2.5 text-ink-500 hidden sm:table-cell">
+                          {baby.sex === 'Female' ? 'Girl' : baby.sex === 'Male' ? 'Boy' : baby.sex || '—'}
+                        </td>
+                        <td className="px-6 py-2.5 text-ink-500 hidden md:table-cell">—</td>
+                        <td className="px-6 py-2.5 text-ink-500 hidden lg:table-cell whitespace-nowrap">
+                          {formatDate(baby.created_at)}
+                        </td>
+                        <td className="px-2 sm:px-6 py-2.5 text-right">
+                          <Link to={`/patients/${baby.id}`}>
+                            <Button variant="ghost" size="sm" className="!text-base">
+                              View
+                            </Button>
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+            </Swap>
         </Card>
 
         {!loading && total > LIMIT && (
@@ -311,9 +365,7 @@ export function Patients() {
             <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
               No
             </Button>
-            <Button variant="danger" loading={deleting} onClick={handleDelete}>
-              Yes
-            </Button>
+            <HoldButton onConfirm={handleDelete}>Yes, delete</HoldButton>
           </>
         }
       >

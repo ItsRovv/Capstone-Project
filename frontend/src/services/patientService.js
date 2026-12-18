@@ -1,9 +1,11 @@
 import api from './api';
 
 export const patientService = {
-  // Returns { data, total, page, limit }
-  list: (search = '', { page = 1, limit = 50 } = {}) =>
-    api.get('/patients', { params: { search, page, limit } }).then((r) => r.data),
+  // Returns { data, total, page, limit }. grouped=1 nests newborn stays under
+  // their mother — each mother row carries a `newborns` array.
+  list: (search = '', { page = 1, limit = 50, grouped = false } = {}) =>
+    api.get('/patients', { params: { search, page, limit, grouped: grouped ? 1 : undefined } }).then((r) => r.data),
+  newbornsFor: (id) => api.get(`/patients/${id}/newborns`).then((r) => r.data),
   get: (id) => api.get(`/patients/${id}`).then((r) => r.data),
   listImages: (id) => api.get(`/patients/${id}/images`).then((r) => r.data),
   uploadImage: (id, label, dataUrl) =>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDraftState } from '../hooks/useFormDraft';
 import { Input, Select, Textarea } from './UI/Input';
+import { LiquidCheck } from './UI/LiquidCheck';
 import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -377,7 +378,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
       {/* Existing pregnancy context */}
       {ongoing && (
         <div className="rounded-lg bg-primary-50 border border-primary-200 px-4 py-3">
-          <p className="text-[10px] font-bold text-primary-500 uppercase tracking-wider mb-0.5">Current Pregnancy</p>
+          <p className="text-[11px] font-bold text-primary-500 uppercase tracking-wider mb-0.5">Current Pregnancy</p>
           <p className="text-sm font-semibold text-primary-800">
             {[
               ongoing.lmp && `LMP: ${ongoing.lmp}`,
@@ -638,11 +639,10 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
             {COUNSELING_ITEMS.map((item) => (
               <label key={item} className="flex items-start gap-2 text-sm text-ink-700 cursor-pointer">
-                <input
-                  type="checkbox"
+                <LiquidCheck
+                  className="mt-0.5"
                   checked={visit.counseling.includes(item)}
                   onChange={() => toggleCounseling(item)}
-                  className="w-4 h-4 mt-0.5 accent-primary-600"
                 />
                 {item}
               </label>

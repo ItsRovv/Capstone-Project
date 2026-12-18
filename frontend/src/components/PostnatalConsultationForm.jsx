@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useDraftState } from '../hooks/useFormDraft';
 import { Input, Select, Textarea } from './UI/Input';
+import { LiquidCheck } from './UI/LiquidCheck';
 import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -330,11 +331,9 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
                 {SUPPLEMENT_SERVICES.map(({ key, label }) => (
                   <div key={key} className="flex items-center gap-2">
                     <label className="flex items-center gap-2 text-sm text-ink-700 cursor-pointer flex-1">
-                      <input
-                        type="checkbox"
+                      <LiquidCheck
                         checked={!!visit.services[key]?.given}
                         onChange={() => toggleSupplement(key)}
-                        className="w-4 h-4 accent-primary-600"
                       />
                       {label}
                     </label>
@@ -351,11 +350,9 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
                 ))}
                 {PLAIN_SERVICES.map(({ key, label }) => (
                   <label key={key} className="flex items-center gap-2 text-sm text-ink-700 cursor-pointer">
-                    <input
-                      type="checkbox"
+                    <LiquidCheck
                       checked={!!visit.services[key]}
                       onChange={() => togglePlainService(key)}
-                      className="w-4 h-4 accent-primary-600"
                     />
                     {label}
                   </label>
@@ -376,11 +373,9 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
             <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Referral &amp; provider</p>
             <div className="flex items-start gap-3">
               <label className="flex items-center gap-2 text-sm text-ink-700 cursor-pointer">
-                <input
-                  type="checkbox"
+                <LiquidCheck
                   checked={visit.referred}
-                  onChange={(e) => setVisit((v) => ({ ...v, referred: e.target.checked }))}
-                  className="w-4 h-4 accent-primary-600"
+                  onChange={(checked) => setVisit((v) => ({ ...v, referred: checked }))}
                 />
                 Referred
               </label>

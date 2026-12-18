@@ -148,7 +148,7 @@ export function StepVitals({ admission, canEdit, onRefer, deliveredAt, hideHisto
 
       {canEdit && (
         <div className="mb-5 space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {isNewborn ? (
               <div className="space-y-1.5">
                 <p className="text-sm font-medium text-ink-700">

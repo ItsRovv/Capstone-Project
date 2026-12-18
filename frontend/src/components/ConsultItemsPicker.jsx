@@ -258,7 +258,7 @@ export function ConsultItemsPicker({ type = 'normal', value = [], onChange, phil
                 <p className="text-sm font-medium text-ink-900 truncate flex items-center gap-1.5">
                   {v.label}
                   {v.covered && (
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-violet-700 bg-violet-100 border border-violet-200 px-1.5 py-0.5 rounded flex-shrink-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-violet-700 bg-violet-100 border border-violet-200 px-1.5 py-0.5 rounded flex-shrink-0">
                       PhilHealth
                     </span>
                   )}

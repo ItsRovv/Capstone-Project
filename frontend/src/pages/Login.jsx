@@ -3,6 +3,7 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../components/UI/Toast';
 import { Button } from '../components/UI/Button';
+import { Magnetic } from '../components/UI/Magnetic';
 import { Input } from '../components/UI/Input';
 import { JLMCLogo } from '../components/JLMCLogo';
 import api, { apiError } from '../services/api';
@@ -160,9 +161,11 @@ export function Login() {
                   className="input-base w-full"
                 />
               </div>
-              <Button type="submit" loading={loading} className="w-full" size="lg">
-                Sign in
-              </Button>
+              <Magnetic className="w-full">
+                <Button type="submit" loading={loading} className="w-full" size="lg">
+                  Sign in
+                </Button>
+              </Magnetic>
             </form>
 
             <div className="flex items-center gap-3 my-5">

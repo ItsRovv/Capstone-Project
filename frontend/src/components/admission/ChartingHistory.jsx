@@ -257,7 +257,7 @@ export function ChartingHistoryCard({ admissionId, isAdmin, refreshKey }) {
                     <td className="px-3 py-2.5 whitespace-nowrap">{timeOf(r.at)}</td>
                     <td className={`px-3 py-2.5 whitespace-nowrap text-xs font-semibold ${shift.text}`}>{shift.word}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap">
-                      <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${KIND_META[r.kind]?.cls || 'bg-ink-100 text-ink-600'}`}>
+                      <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${KIND_META[r.kind]?.cls || 'bg-ink-100 text-ink-600'}`}>
                         {KIND_META[r.kind]?.label || r.kind}
                       </span>
                     </td>
@@ -449,14 +449,14 @@ export function MaternalChart({ admissionId, refreshKey }) {
             {checkRow && (
               <div className="rounded-xl border border-sky-100 bg-white/90 shadow-sm px-4 py-3">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-bold text-ink-500 uppercase tracking-wider">Last check</p>
-                  <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${checkRow.type === 'Labor' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{checkRow.type}</span>
+                  <p className="text-[11px] font-bold text-ink-500 uppercase tracking-wider">Last check</p>
+                  <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${checkRow.type === 'Labor' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{checkRow.type}</span>
                 </div>
                 {checkStats.length > 0 ? (
                   <dl className="space-y-1.5">
                     {checkStats.map((s) => (
                       <div key={s.label} className="flex items-baseline gap-2">
-                        <dt className="text-[10px] font-semibold text-ink-400 uppercase tracking-wide w-20 flex-shrink-0">{s.label}</dt>
+                        <dt className="text-[11px] font-semibold text-ink-400 uppercase tracking-wide w-20 flex-shrink-0">{s.label}</dt>
                         <dd className="text-xs font-medium text-ink-800 leading-snug">{s.value}</dd>
                       </div>
                     ))}
@@ -470,7 +470,7 @@ export function MaternalChart({ admissionId, refreshKey }) {
             {itemRows.length > 0 && (
               <div className="rounded-xl border border-emerald-100 bg-white/90 shadow-sm px-4 py-3">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-[10px] font-bold text-ink-500 uppercase tracking-wider">Items &amp; meds given</p>
+                  <p className="text-[11px] font-bold text-ink-500 uppercase tracking-wider">Items &amp; meds given</p>
                   <span className="text-lg font-bold text-emerald-700 leading-none">{itemRows.length}</span>
                 </div>
                 {medText ? (

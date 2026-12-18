@@ -86,6 +86,65 @@ class Patient {
     return rows.map(decryptPatient);
   }
 
+  // Grouped patient list for the Patients page: newborn patient records only
+  // exist because of a newborn stay, so they nest under their mother instead of
+  // listing as regular patients. personal_info is encrypted, so grouping happens
+  // after decryption — fetch all matches, partition, then paginate in JS.
+  // Babies whose mother isn't in the result set (e.g. she didn't match search)
+  // stay top-level so no record is ever hidden.
+  static async findAllGrouped(searchTerm = '', { limit, offset } = {}) {
+    const all = await Patient.findAll(searchTerm);
+    const ids = new Set(all.map((p) => String(p.id)));
+    // The stay linkage is authoritative — some baby records predate the
+    // personal_info marker, so fall back to it only when no stay says otherwise.
+    const [links] = await db.execute(
+      `SELECT baby.patient_id AS baby_id, mother.patient_id AS mother_id
+       FROM admissions baby
+       JOIN admissions mother ON mother.id = baby.mother_admission_id
+       WHERE baby.stay_kind = 'newborn'`
+    );
+    const stayMother = new Map(links.map((l) => [String(l.baby_id), String(l.mother_id)]));
+    const motherIdOf = (p) => {
+      const fromStay = stayMother.get(String(p.id));
+      if (fromStay) return fromStay;
+      const pi = p.personal_info || {};
+      return pi.kind === 'newborn' && pi.mother_patient_id != null
+        ? String(pi.mother_patient_id)
+        : null;
+    };
+    const nested = (p) => {
+      const mid = motherIdOf(p);
+      return mid !== null && ids.has(mid);
+    };
+    const rows = [];
+    for (const p of all) {
+      if (nested(p)) continue;
+      const babies = all.filter((b) => motherIdOf(b) === String(p.id));
+      rows.push(babies.length ? { ...p, newborns: babies } : p);
+    }
+    const total = rows.length;
+    const lim = Number.isInteger(limit) ? limit : total;
+    const off = Number.isInteger(offset) ? offset : 0;
+    return { rows: rows.slice(off, off + lim), total };
+  }
+
+  // Babies who stayed at the clinic under this patient's admissions — used on
+  // the mother's profile so her newborns live "under" her record.
+  static async findNewbornsForMother(patientId) {
+    const [rows] = await db.execute(
+      `SELECT p.*, a.id AS stay_id, a.status AS stay_status, a.admitted_at AS stay_admitted_at
+       FROM patients p
+       JOIN admissions a ON a.patient_id = p.id AND a.stay_kind = 'newborn'
+       WHERE a.mother_admission_id IN (SELECT id FROM admissions WHERE patient_id = ?)
+       ORDER BY a.id DESC`,
+      [patientId]
+    );
+    return rows.map((r) => {
+      const { stay_id, stay_status, stay_admitted_at, ...patient } = decryptPatient(r);
+      return { ...patient, stay: { id: stay_id, status: stay_status, admitted_at: stay_admitted_at } };
+    });
+  }
+
   // Count patients matching an optional search term (for pagination totals)
   static async count(searchTerm = '') {
     let query = 'SELECT COUNT(*) AS total FROM patients';

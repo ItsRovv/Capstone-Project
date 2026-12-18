@@ -1,6 +1,39 @@
 import { useCallback } from 'react';
+import {
+  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
+  CartesianGrid, PieChart, Pie, Cell, Legend
+} from 'recharts';
 import { downloadReportPdf, downloadReportImage } from '../utils/reportPdf';
 import { Icon } from './Icon';
+
+const PESO = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const CLAIM_COLORS = {
+  not_submitted: '#D97706', submitted: '#0284C7', returned: '#EA580C',
+  paid: '#059669', denied: '#DC2626'
+};
+const STATUS_LABEL = {
+  not_submitted: 'Not submitted', submitted: 'Submitted', returned: 'Returned',
+  paid: 'Paid', denied: 'Denied'
+};
+const shortDay = (iso) => {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
+function ChartCard({ title, children, className = '' }) {
+  return (
+    <div className={`rounded-lg border border-ink-200 p-4 ${className}`}>
+      <p className="text-xs font-semibold text-ink-500 uppercase tracking-wider mb-3">{title}</p>
+      <div className="h-56">{children}</div>
+    </div>
+  );
+}
+
+const axisStyle = { fontSize: 10, fill: '#718096' };
+const tooltipStyle = {
+  borderRadius: 8, border: '1px solid #E2E8F0', fontSize: 12,
+  boxShadow: '0 4px 12px rgba(15,20,25,0.08)'
+};
 
 function formatDate(d) {
   if (!d) return '—';
@@ -29,7 +62,9 @@ function StatBadge({ label, value, tone = 'primary' }) {
     success: 'bg-emerald-50 text-emerald-700 border-emerald-100',
     warning: 'bg-amber-50 text-amber-700 border-amber-100',
     danger: 'bg-red-50 text-red-700 border-red-100',
-    info: 'bg-sky-50 text-sky-700 border-sky-100'
+    info: 'bg-sky-50 text-sky-700 border-sky-100',
+    ink: 'bg-ink-100 text-ink-800 border-ink-300',
+    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-100'
   };
   return (
     <div className={`rounded-xl border p-4 text-center ${tones[tone]}`}>
@@ -109,8 +144,18 @@ export function ReportDocument({ metrics, date, type }) {
     admissions = null,
     monthly = false,
     monthYear,
-    range
+    range,
+    dailySeries = [],
+    operations = null,
+    philhealth = null,
+    itemsReport = null,
+    revenue = null
   } = metrics || {};
+
+  // Dedicated operations reports render their own layouts.
+  if (philhealth) return <PhilhealthReportDoc m={philhealth} range={range} />;
+  if (itemsReport) return <ItemsReportDoc m={itemsReport} range={range} />;
+  if (revenue) return <RevenueReportDoc m={revenue} daily={dailySeries} range={range} />;
 
   const isMonthly = monthly || type === 'monthly';
   const trimesterLabel = ['1st', '2nd', '3rd'][Number(metrics?.trimester) - 1];
@@ -150,7 +195,6 @@ export function ReportDocument({ metrics, date, type }) {
       {/* On-screen preview (downloads are drawn separately as a proper A4 document) */}
       <div
         className="bg-white rounded-xl border border-ink-200 overflow-hidden"
-        style={{ maxWidth: '800px', margin: '0 auto' }}
       >
         {/* Header */}
         <div className="bg-gradient-to-r from-primary-600 to-primary-700 text-white px-8 py-6">
@@ -440,6 +484,53 @@ export function ReportDocument({ metrics, date, type }) {
             </>
           )}
 
+          {/* Consultations by day — the trend at a glance */}
+          {dailySeries.length > 1 && (
+            <>
+              <SectionHeader icon={<Icon.Trending width={16} height={16} />} title="Consultations by Day" />
+              <ChartCard title="Patient visits each day">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dailySeries} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#EDF2F7" vertical={false} />
+                    <XAxis dataKey="date" tickFormatter={shortDay} tick={axisStyle} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                    <YAxis tick={axisStyle} tickLine={false} axisLine={false} allowDecimals={false} />
+                    <Tooltip
+                      contentStyle={tooltipStyle}
+                      labelFormatter={(d) => formatDate(d)}
+                      formatter={(v) => [`${v} consultation${v === 1 ? '' : 's'}`, 'Visits']}
+                    />
+                    <Bar dataKey="count" name="Consultations" fill="#0C9DA4" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </ChartCard>
+            </>
+          )}
+
+          {/* Billing & PhilHealth snapshot — ties the clinical report to revenue */}
+          {operations && (operations.transactions?.count > 0 || operations.claims) && (
+            <>
+              <SectionHeader icon={<Icon.Receipt width={16} height={16} />} title="Billing & PhilHealth Snapshot" />
+              <div className="grid grid-cols-3 gap-3 mb-3">
+                <StatBadge label="Transactions" value={operations.transactions?.count || 0} tone="primary" />
+                <StatBadge label="Collected (OOP)" value={PESO(operations.transactions?.oopTotal)} tone="success" />
+                <StatBadge label="PhilHealth receivable" value={PESO(operations.transactions?.philhealthTotal)} tone="warning" />
+              </div>
+              {Object.keys(operations.claims?.byStatus || {}).length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(operations.claims.byStatus).map(([status, v]) => (
+                    <span
+                      key={status}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ink-50 text-ink-700 text-sm font-medium border border-ink-200"
+                    >
+                      <span className="w-2.5 h-2.5 rounded-sm" style={{ background: CLAIM_COLORS[status] || '#A0AEC0' }} />
+                      {STATUS_LABEL[status] || status}: {v.count}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
           {/* Follow-up Alerts */}
           {followUpAlerts.length > 0 && (
             <>
@@ -467,11 +558,285 @@ export function ReportDocument({ metrics, date, type }) {
           <p className="text-xs text-ink-400">
             Generated by Jean Lying-in Maternity Clinic &middot; {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
           </p>
-          <p className="text-[10px] text-ink-300 mt-1">
+          <p className="text-[11px] text-ink-300 mt-1">
             This report should be reviewed by a licensed healthcare professional.
           </p>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ── Dedicated operations report layouts ──────────────────────────────────── */
+
+function rangeLabel(range) {
+  return range ? `${formatDate(range.start)} – ${formatDate(range.end)}` : '—';
+}
+
+function ReportShell({ title, subtitle, children }) {
+  return (
+    <div className="bg-white rounded-xl border border-ink-200 overflow-hidden">
+      <div className="bg-gradient-to-r from-primary-600 to-primary-700 text-white px-8 py-6">
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="text-xl font-display font-bold">Jean Lying-in Maternity Clinic</h1>
+            <p className="text-primary-100 text-sm mt-1">Tughan, Juban, Sorsogon</p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs text-primary-200 uppercase tracking-wider font-semibold">{title} Report</p>
+            <p className="text-lg font-bold mt-1">{subtitle}</p>
+          </div>
+        </div>
+      </div>
+      <div className="px-8 py-6 space-y-5">{children}</div>
+      <div className="px-8 py-4 bg-ink-50 border-t border-ink-100 text-center">
+        <p className="text-xs text-ink-400">
+          Generated by Jean Lying-in Maternity Clinic &middot; {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+        </p>
+        <p className="text-[11px] text-ink-300 mt-1">
+          This report should be reviewed by a licensed healthcare professional.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function DownloadBar({ metrics, date, type }) {
+  const handleDownloadImage = useCallback(() => {
+    downloadReportImage(metrics, date, type).catch((err) => console.error('Image download failed:', err));
+  }, [metrics, date, type]);
+  const handleDownloadPDF = useCallback(() => {
+    downloadReportPdf(metrics, date, type).catch((err) => console.error('PDF download failed:', err));
+  }, [metrics, date, type]);
+  return (
+    <div className="flex items-center justify-end gap-2">
+      <button
+        onClick={handleDownloadImage}
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-ink-200 text-ink-700 text-sm font-medium hover:bg-ink-50 transition-colors"
+      >
+        <Icon.Download width={16} height={16} />
+        Download Image
+      </button>
+      <button
+        onClick={handleDownloadPDF}
+        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-600 text-white text-sm font-medium hover:bg-primary-700 transition-colors"
+      >
+        <Icon.Report width={16} height={16} />
+        Download PDF
+      </button>
+    </div>
+  );
+}
+
+function PhilhealthReportDoc({ m, range }) {
+  const t = m.totals || {};
+  const statusEntries = Object.entries(m.byStatus || {}).filter(([, v]) => v.count > 0);
+  const pieData = statusEntries.map(([status, v]) => ({
+    name: STATUS_LABEL[status] || status, value: v.count, color: CLAIM_COLORS[status] || '#A0AEC0'
+  }));
+  const ag = m.aging || {};
+  const agingTotal = (ag.under_30 || 0) + (ag.d30_44 || 0) + (ag.d45_59 || 0) + (ag.over_60 || 0);
+
+  return (
+    <div className="space-y-4">
+      <DownloadBar metrics={{ philhealth: m, range }} date={range?.end} type="philhealth" />
+      <ReportShell title="PhilHealth Billing" subtitle={rangeLabel(range)}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <StatBadge label="Claims on file" value={t.count || 0} tone="primary" />
+          <StatBadge label="Package value" value={PESO(t.packageTotal)} tone="ink" />
+          <StatBadge label="Amount received" value={PESO(t.receivedTotal)} tone="success" />
+          <StatBadge label="Outstanding" value={PESO(t.outstanding)} tone="warning" />
+        </div>
+
+        {pieData.length > 0 && (
+          <ChartCard title="Claims by status">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={pieData} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={2} strokeWidth={0}>
+                  {pieData.map((d) => <Cell key={d.name} fill={d.color} />)}
+                </Pie>
+                <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [`${v} claim${v === 1 ? '' : 's'}`, n]} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+              </PieChart>
+            </ResponsiveContainer>
+          </ChartCard>
+        )}
+
+        {statusEntries.length > 0 && (
+          <DataTable
+            headers={['Status', 'Claims', 'Package value', 'Received']}
+            rows={statusEntries.map(([status, v]) => [
+              STATUS_LABEL[status] || status, v.count, PESO(v.packageTotal), PESO(v.receivedTotal)
+            ])}
+          />
+        )}
+
+        {agingTotal > 0 && (
+          <div className={`rounded-lg border p-4 ${ag.over_60 > 0 || ag.d45_59 > 0 ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}>
+            <p className="text-sm font-semibold text-ink-800 mb-1">Filing-clock risk</p>
+            <p className="text-sm text-ink-700">
+              Unsubmitted, submitted or returned claims by days since discharge:{' '}
+              <strong>under 30d: {ag.under_30 || 0}</strong> · <strong>30–44d: {ag.d30_44 || 0}</strong> ·{' '}
+              <strong>45–59d: {ag.d45_59 || 0}</strong> · <strong className="text-red-600">60d+: {ag.over_60 || 0}</strong>
+            </p>
+            <p className="text-xs text-ink-500 mt-1">PhilHealth claims must be filed within 60 days of discharge — prioritize the oldest rows.</p>
+          </div>
+        )}
+
+        {(m.byType || []).length > 0 && (
+          <>
+            <p className="text-xs font-semibold text-ink-500 uppercase tracking-wider">By claim type</p>
+            <DataTable
+              headers={['Type', 'Claims', 'Package value']}
+              rows={m.byType.map((x) => [x.type.replace(/_/g, ' '), x.count, PESO(x.amount)])}
+            />
+          </>
+        )}
+
+        {(m.claims || []).length > 0 && (
+          <>
+            <p className="text-xs font-semibold text-ink-500 uppercase tracking-wider">
+              Claims in period{m.claims.length > 25 ? ` (first 25 of ${m.claims.length})` : ''}
+            </p>
+            <div className="rounded-lg border border-ink-200 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-ink-50 text-ink-600">
+                    {['Patient', 'Status', 'Package', 'Received', 'Days'].map((h) => (
+                      <th key={h} className="text-left px-4 py-2.5 font-semibold text-xs uppercase tracking-wider">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ink-100">
+                  {m.claims.slice(0, 25).map((c) => (
+                    <tr key={c.id} className="bg-white">
+                      <td className="px-4 py-2.5 text-ink-700">{c.name}</td>
+                      <td className="px-4 py-2.5 text-ink-700 capitalize">{(STATUS_LABEL[c.status] || c.status).toLowerCase()}</td>
+                      <td className="px-4 py-2.5 text-ink-700 text-right">{PESO(c.packageAmount)}</td>
+                      <td className="px-4 py-2.5 text-ink-700 text-right">{c.amountReceived ? PESO(c.amountReceived) : '—'}</td>
+                      <td className="px-4 py-2.5 text-ink-700 text-center">{c.daysSinceDischarge}d</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </ReportShell>
+    </div>
+  );
+}
+
+function ItemsReportDoc({ m, range }) {
+  const t = m.totals || {};
+  const cats = (m.byCategory || []).filter((c) => c.amount > 0 || c.qty > 0).slice(0, 10);
+  const chartData = cats.map((c) => ({
+    name: c.category.length > 14 ? `${c.category.slice(0, 13)}…` : c.category,
+    amount: c.amount,
+    qty: c.qty,
+    full: c.category
+  }));
+
+  return (
+    <div className="space-y-4">
+      <DownloadBar metrics={{ itemsReport: m, range }} date={range?.end} type="items" />
+      <ReportShell title="Items & Supplies Usage" subtitle={rangeLabel(range)}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <StatBadge label="Distinct items" value={t.distinctItems || 0} tone="primary" />
+          <StatBadge label="Stays using items" value={t.stays || 0} tone="success" />
+          <StatBadge label="Total quantity" value={Number(t.totalQuantity || 0).toLocaleString('en-PH')} tone="warning" />
+          <StatBadge label="Billable value" value={PESO(t.totalAmount)} tone="ink" />
+        </div>
+
+        {chartData.length > 0 && (
+          <ChartCard title="Billable value by category">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 16, left: 8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#EDF2F7" horizontal={false} />
+                <XAxis type="number" tick={axisStyle} tickLine={false} axisLine={false} tickFormatter={(v) => `₱${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v}`} />
+                <YAxis type="category" dataKey="name" width={110} tick={axisStyle} tickLine={false} axisLine={false} />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(v, n, p) => [PESO(v), p.payload.full]}
+                />
+                <Bar dataKey="amount" name="Billable value" fill="#0C9DA4" radius={[0, 4, 4, 0]} maxBarSize={22} />
+              </BarChart>
+            </ResponsiveContainer>
+          </ChartCard>
+        )}
+
+        {(m.rows || []).length > 0 && (
+          <>
+            <p className="text-xs font-semibold text-ink-500 uppercase tracking-wider">
+              Item detail{m.rows.length > 30 ? ` (top 30 of ${m.rows.length})` : ''}
+            </p>
+            <div className="rounded-lg border border-ink-200 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-ink-50 text-ink-600">
+                    {['Item', 'Unit', 'Qty', 'Amount', 'Stays'].map((h) => (
+                      <th key={h} className="text-left px-4 py-2.5 font-semibold text-xs uppercase tracking-wider">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ink-100">
+                  {m.rows.slice(0, 30).map((r, i) => (
+                    <tr key={i} className="bg-white">
+                      <td className="px-4 py-2.5 text-ink-700">{r.label}</td>
+                      <td className="px-4 py-2.5 text-ink-500">{r.unit}</td>
+                      <td className="px-4 py-2.5 text-ink-700 text-right">{Number(r.quantity).toLocaleString('en-PH')}</td>
+                      <td className="px-4 py-2.5 text-ink-700 text-right">{PESO(r.amount)}</td>
+                      <td className="px-4 py-2.5 text-ink-700 text-center">{r.stays}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </ReportShell>
+    </div>
+  );
+}
+
+function RevenueReportDoc({ m, daily, range }) {
+  const chartData = (daily || []).map((d) => ({ ...d, day: shortDay(d.date) }));
+
+  return (
+    <div className="space-y-4">
+      <DownloadBar metrics={{ revenue: m, dailySeries: daily, range }} date={range?.end} type="revenue" />
+      <ReportShell title="Revenue & Collections" subtitle={rangeLabel(range)}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <StatBadge label="Transactions" value={m.txCount || 0} tone="primary" />
+          <StatBadge label="Patients billed" value={m.patients || 0} tone="success" />
+          <StatBadge label="Out-of-pocket" value={PESO(m.oopTotal)} tone="emerald" />
+          <StatBadge label="PhilHealth receivable" value={PESO(m.philhealthTotal)} tone="warning" />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <StatBadge label="Total billings" value={PESO(m.total)} tone="primary" />
+          <StatBadge label="Ward stay txns" value={m.admissionTxs || 0} tone="ink" />
+          <StatBadge label="Consultation txns" value={m.consultTxs || 0} tone="ink" />
+        </div>
+
+        {chartData.length > 1 && (
+          <ChartCard title="Collections by day — out-of-pocket vs PhilHealth">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 8, right: 8, left: -8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#EDF2F7" vertical={false} />
+                <XAxis dataKey="day" tick={axisStyle} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                <YAxis tick={axisStyle} tickLine={false} axisLine={false} tickFormatter={(v) => `₱${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`} />
+                <Tooltip
+                  contentStyle={tooltipStyle}
+                  formatter={(v, n) => [PESO(v), n]}
+                />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="oop" name="Out-of-pocket" fill="#0C9DA4" radius={[4, 4, 0, 0]} maxBarSize={22} />
+                <Bar dataKey="philhealth" name="PhilHealth" fill="#BCEAED" radius={[4, 4, 0, 0]} maxBarSize={22} />
+              </BarChart>
+            </ResponsiveContainer>
+          </ChartCard>
+        )}
+      </ReportShell>
     </div>
   );
 }

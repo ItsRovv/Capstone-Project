@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
-import { Button } from '../components/UI/Button';
+import { Button, useButtonSuccess } from '../components/UI/Button';
 import { Input, Select } from '../components/UI/Input';
-import { PageLoader } from '../components/UI/Spinner';
+import { Tabs } from '../components/UI/Tabs';
+import { Skeleton } from '../components/UI/Skeleton';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
 import { clinicService } from '../services/admissionService';
@@ -25,6 +26,7 @@ function OptionRow({ option, list, onSaved }) {
   const initial = { label: option.label, price: option.price === null ? '' : String(option.price), category: option.category || '', unit: option.unit || '', charged: option.charged !== false, allergy_tags: option.allergy_tags || '' };
   const [form, setForm] = useState(initial);
   const [busy, setBusy] = useState(false);
+  const [saved, flashSaved] = useButtonSuccess();
   useEffect(() => { setForm(initial); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [option.id, option.label, option.price, option.category, option.unit, option.charged, option.allergy_tags]);
   const dirty = form.label !== initial.label || form.price !== initial.price || form.category !== initial.category || form.unit !== initial.unit || form.charged !== initial.charged || form.allergy_tags !== initial.allergy_tags;
@@ -35,6 +37,7 @@ function OptionRow({ option, list, onSaved }) {
       const body = { label: form.label.trim(), ...(list.price ? { price: form.price.trim() === '' ? null : Number(form.price) } : {}), ...(list.category ? { category: form.category || null } : {}), ...(list.usage ? { unit: form.unit || null, charged: form.charged, allergy_tags: form.allergy_tags.trim() || null } : {}), ...patch };
       await clinicService.updateOption(option.id, body);
       toast.success('Saved');
+      flashSaved();
       await onSaved();
     } catch (err) {
       toast.error(apiError(err, 'Could not save'));
@@ -58,7 +61,7 @@ function OptionRow({ option, list, onSaved }) {
         <Input label="Price (₱)" inputMode="decimal" placeholder="Not set" value={form.price} onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))} />
       )}
       <div className="flex gap-2">
-        <Button size="sm" onClick={() => save()} loading={busy} disabled={!dirty || !form.label.trim()}>Save</Button>
+        <Button size="sm" onClick={() => save()} loading={busy} success={saved} disabled={!dirty || !form.label.trim()}>Save</Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => save({ active: !option.active })}>
           {option.active ? 'Hide' : 'Show again'}
         </Button>
@@ -150,6 +153,7 @@ function RulesCard({ settings, onSaved }) {
     ward_name: settings.ward_name || 'Ward', ward_beds: settings.ward_beds || '3', bed_price: settings.bed_price_per_night ?? ''
   });
   const [busy, setBusy] = useState(false);
+  const [saved, flashSaved] = useButtonSuccess();
 
   async function save() {
     const dayList = form.days.split(',').map((d) => d.trim()).filter(Boolean).map(Number);
@@ -170,6 +174,7 @@ function RulesCard({ settings, onSaved }) {
         bed_price_per_night: form.bed_price.trim() === '' ? '' : Number(form.bed_price)
       });
       toast.success('Rules saved');
+      flashSaved();
       await onSaved();
     } catch (err) {
       toast.error(apiError(err, 'Could not save'));
@@ -188,7 +193,7 @@ function RulesCard({ settings, onSaved }) {
         <Input label="Number of beds" inputMode="numeric" hint="You cannot go below a bed that is in use." value={form.ward_beds} onChange={(e) => setForm((f) => ({ ...f, ward_beds: e.target.value }))} />
         <Input label="Price per bed per night (₱)" inputMode="decimal" placeholder="Not set" hint="Added to the bill automatically. A price change applies to all stays, including ones already admitted." value={form.bed_price} onChange={(e) => setForm((f) => ({ ...f, bed_price: e.target.value }))} />
       </div>
-      <div className="mt-5 flex justify-end"><Button onClick={save} loading={busy}>Save</Button></div>
+      <div className="mt-5 flex justify-end"><Button onClick={save} loading={busy} success={saved}>Save</Button></div>
     </Card>
     <Card>
       <h3 className="text-base sm:text-lg font-semibold text-ink-900">Clinic rules</h3>
@@ -201,7 +206,7 @@ function RulesCard({ settings, onSaved }) {
         <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600" checked={form.require_consent} onChange={(e) => setForm((f) => ({ ...f, require_consent: e.target.checked }))} />
         <span>Remind staff when informed consent has not been recorded</span>
       </label>
-      <div className="mt-5 flex justify-end"><Button onClick={save} loading={busy}>Save rules</Button></div>
+      <div className="mt-5 flex justify-end"><Button onClick={save} loading={busy} success={saved}>Save rules</Button></div>
     </Card>
     </div>
   );
@@ -226,12 +231,18 @@ export function ClinicSettings() {
       <Topbar title="Clinic settings" onMenuClick={onOpenMenu} />
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-6 md:pb-10">
         <div className="w-full px-4 md:px-8 space-y-4">
-          <div className="flex gap-1 border-b border-ink-100 overflow-x-auto">
-            {[['lists', 'Lists and prices'], ['rules', 'Ward and rules']].map(([key, label]) => (
-              <button key={key} type="button" onClick={() => setTab(key)} className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${tab === key ? 'border-primary-500 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800'}`}>{label}</button>
-            ))}
-          </div>
-          {loading ? <PageLoader /> : tab === 'rules' ? (
+          <Tabs
+            tabs={[{ key: 'lists', label: 'Lists and prices' }, { key: 'rules', label: 'Ward and rules' }]}
+            active={tab}
+            onChange={setTab}
+          />
+          {loading ? (
+            <div className="space-y-3" aria-hidden="true">
+              <Skeleton className="h-10 w-64 rounded-lg" />
+              <Skeleton className="h-40 rounded-xl" />
+              <Skeleton className="h-56 rounded-xl" />
+            </div>
+          ) : tab === 'rules' ? (
             <RulesCard settings={settings} onSaved={reload} />
           ) : (
             <>

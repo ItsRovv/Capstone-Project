@@ -3,7 +3,7 @@ import { Card, CardHeader } from './UI/Card';
 import { GA_CLASS_LABELS } from './admission/AdmissionFields';
 import { formatDateTime } from '../lib/admission';
 
-const DELIVERY_TYPE_LABELS = {
+export const DELIVERY_TYPE_LABELS = {
   nsd: 'Normal spontaneous delivery (NSD)',
   referred: 'Referred during labor/delivery',
   assisted: 'Assisted delivery',
@@ -33,7 +33,7 @@ export function NewbornBirthCard({ patient }) {
   return (
     <Card>
       <CardHeader title="Born at the clinic" />
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Field label="Born" value={birth.born_at || birth.delivery?.delivered_at ? formatDateTime(birth.born_at || birth.delivery.delivered_at) : null} />
         <Field label="Sex" value={birth.sex === 'Female' ? 'Girl' : birth.sex === 'Male' ? 'Boy' : birth.sex} />
         <Field label="Birth weight" value={birth.weight_grams ? `${(Number(birth.weight_grams) / 1000).toFixed(2)} kg` : null} />

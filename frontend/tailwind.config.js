@@ -35,6 +35,11 @@ export default {
         sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
         display: ['Inter', 'system-ui', '-apple-system', 'sans-serif']
       },
+      fontSize: {
+        // Bump the smallest size for readability on clinic monitors —
+        // default 0.75rem rendered ~11px on phones, too small for clinical text.
+        xs: ['0.8125rem', { lineHeight: '1.125rem' }]
+      },
       boxShadow: {
         soft: '0 1px 2px 0 rgba(15, 20, 25, 0.04), 0 1px 3px 0 rgba(15, 20, 25, 0.06)',
         card: '0 4px 12px -2px rgba(15, 20, 25, 0.06), 0 2px 6px -2px rgba(15, 20, 25, 0.04)',

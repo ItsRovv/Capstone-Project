@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const summaryService = require('../services/summaryService');
-const { generateDailyReport, generateWeeklyReport, generateMonthlyCensusReport, generateCustomReport, generateTrimesterReport } = require('../services/reportService');
+const { generateDailyReport, generateWeeklyReport, generateMonthlyCensusReport, generateCustomReport, generateTrimesterReport, generatePhilhealthReport, generateItemsReport, generateRevenueReport } = require('../services/reportService');
 const { runDailyReportJob } = require('../utils/scheduler');
 const auth = require('../middleware/auth');
 const requireRole = require('../middleware/role');
@@ -45,7 +45,14 @@ router.post('/generate-report', auth, requireClinical, summaryLimiter, reportGen
     const { date, type = 'daily', startDate, endDate, trimester } = req.body;
 
     let result;
-    if (type === 'custom' || type === 'trimester') {
+    if (['philhealth', 'items', 'revenue'].includes(type)) {
+      // Operations reports take a range; a lone `date` means that single day.
+      result = type === 'philhealth'
+        ? await generatePhilhealthReport(startDate, endDate, date)
+        : type === 'items'
+          ? await generateItemsReport(startDate, endDate, date)
+          : await generateRevenueReport(startDate, endDate, date);
+    } else if (type === 'custom' || type === 'trimester') {
       if (!startDate || !endDate) {
         return res.status(400).json({ message: 'Start and end dates are required for this report type.' });
       }

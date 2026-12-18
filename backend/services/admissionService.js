@@ -580,6 +580,26 @@ const DANGER_SIGNS = [
   { code: 'leg_pain_swelling', label: 'Calf pain, swelling or chest pain' }
 ];
 
+// Baby stays get their own checklist: neonatal danger signs (matching the
+// newborn discharge instructions), not the mother's postpartum signs.
+const NEWBORN_CHECKLIST_ITEMS = [
+  { code: 'danger_signs_checked', label: 'Observed the baby for danger signs', requiresDelivery: false },
+  { code: 'newborn_care_info', label: 'Gave caregiver information on newborn care and warning signs', requiresDelivery: false },
+  { code: 'followup_info', label: 'Gave the follow-up check-up date', requiresDelivery: false }
+];
+
+// Same DOH ENC codes the frontend uses for newborn_assessment.danger_signs
+// (AdmissionFields.jsx NEWBORN_DANGER_SIGNS) so codes stay consistent.
+const NEWBORN_DANGER_SIGNS = [
+  { code: 'poor_feeding', label: 'Poor feeding or refusing feeds' },
+  { code: 'lethargy', label: 'Lethargy / hard to wake' },
+  { code: 'breathing', label: 'Breathing too fast or too slow' },
+  { code: 'fever_cold', label: 'Fever or feels cold to touch' },
+  { code: 'convulsions', label: 'Convulsions / seizures' },
+  { code: 'cord', label: 'Cord redness, swelling or bleeding' },
+  { code: 'vomiting', label: 'Vomiting everything / unable to keep feeds' }
+];
+
 // The "RESULTS" box at the bottom of the paper form. The 24h/48h entries only make
 // sense together with "died", and autopsy choices the same — the UI groups them.
 const DISCHARGE_RESULTS = [
@@ -597,12 +617,17 @@ const DISCHARGE_RESULTS = [
 const CHECKLIST_EXEMPT_DISPOSITIONS = ['transferred', 'hama', 'absconded', 'expired'];
 
 const CHECKLIST_DEFINITION = { items: CHECKLIST_ITEMS, dangerSigns: DANGER_SIGNS };
+const NEWBORN_CHECKLIST_DEFINITION = { items: NEWBORN_CHECKLIST_ITEMS, dangerSigns: NEWBORN_DANGER_SIGNS };
 
-function checklistStatus({ checklist, hasDelivery }) {
+const checklistDefinitionFor = (stayKind) =>
+  (stayKind === 'newborn' ? NEWBORN_CHECKLIST_DEFINITION : CHECKLIST_DEFINITION);
+
+function checklistStatus({ checklist, hasDelivery, newborn = false }) {
+  const def = newborn ? NEWBORN_CHECKLIST_DEFINITION : CHECKLIST_DEFINITION;
   const items = (checklist && checklist.items) || {};
-  const required = CHECKLIST_ITEMS.filter((i) => hasDelivery || !i.requiresDelivery);
+  const required = def.items.filter((i) => hasDelivery || !i.requiresDelivery);
   const missing = required.filter((i) => items[i.code] !== true).map((i) => i.code);
-  const knownSigns = new Set(DANGER_SIGNS.map((d) => d.code));
+  const knownSigns = new Set([...DANGER_SIGNS, ...NEWBORN_DANGER_SIGNS].map((d) => d.code));
   const dangerPresent = ((checklist && checklist.danger_signs) || []).filter((c) => knownSigns.has(c));
   return { complete: missing.length === 0, missing, dangerPresent, requiredCodes: required.map((i) => i.code) };
 }
@@ -673,8 +698,12 @@ module.exports = {
   dischargeConditionProblem,
   CHECKLIST_ITEMS,
   DANGER_SIGNS,
+  NEWBORN_CHECKLIST_ITEMS,
+  NEWBORN_DANGER_SIGNS,
   CHECKLIST_EXEMPT_DISPOSITIONS,
   CHECKLIST_DEFINITION,
+  NEWBORN_CHECKLIST_DEFINITION,
+  checklistDefinitionFor,
   DISCHARGE_RESULTS,
   DISCHARGE_REASONS,
   DELIVERY_TYPES,

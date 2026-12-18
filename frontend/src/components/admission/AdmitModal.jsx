@@ -12,13 +12,14 @@ import { admissionService } from '../../services/admissionService';
 import { patientService } from '../../services/patientService';
 import { apiError } from '../../services/api';
 import { formatDay, useWard } from '../../lib/admission';
-import { readFormDraft, writeFormDraft, clearFormDraft, useDraftState } from '../../hooks/useFormDraft';
+import { readFormDraft, writeFormDraft, clearFormDraft } from '../../hooks/useFormDraft';
 
 const ADMIT_DRAFT_KEY = 'admit:active';
 const ADMIT_STEPS = ['Patient', 'Bed', 'Details'];
 
 function PatientPicker({ onPick }) {
-  const [search, setSearch] = useDraftState('admit:patient-search', '');
+  // Plain state — the picker search starts fresh every time the modal opens.
+  const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -192,7 +193,7 @@ export function AdmitModal({ open, onClose, patient: initialPatient, byGroup, in
       <div className="flex items-center gap-1.5 mb-4">
         {ADMIT_STEPS.map((label, i) => (
           <div key={label} className="flex items-center gap-1.5">
-            <span className={`flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${
+            <span className={`flex items-center justify-center w-5 h-5 rounded-full text-[11px] font-bold ${
               i < stepIndex ? 'bg-emerald-100 text-emerald-700' : i === stepIndex ? 'bg-primary-600 text-white' : 'bg-ink-100 text-ink-400'
             }`}>
               {i < stepIndex ? '✓' : i + 1}

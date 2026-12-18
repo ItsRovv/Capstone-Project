@@ -30,9 +30,9 @@ export function PatientRecordCard({ record, pregnancy, onEdit }) {
           )}
         </div>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-3">
         {record.allergies && (
-          <div className="col-span-2 md:col-span-4 rounded-md border border-red-200 bg-red-50 px-3 py-2">
+          <div className="col-span-2 lg:col-span-4 rounded-md border border-red-200 bg-red-50 px-3 py-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-red-500">Alert - allergic to</p>
             <p className="text-sm text-red-900 mt-0.5">{record.allergies}</p>
           </div>
@@ -50,7 +50,7 @@ export function PatientRecordCard({ record, pregnancy, onEdit }) {
         <div className="col-span-2"><Field label="Employer (type of business)" value={record.employer} /></div>
         <Field label="Employer address" value={record.employer_address} />
         <Field label="Employer tel. no." value={record.employer_tel} />
-        <div className="col-span-2 md:col-span-3"><Field label="Permanent address" value={record.address} /></div>
+        <div className="col-span-2 lg:col-span-3"><Field label="Permanent address" value={record.address} /></div>
         <Field label="Tel. no." value={record.contact_number} />
         <div className="col-span-2"><Field label="Mother's name" value={record.mother_name} /></div>
         <div className="col-span-2"><Field label="Father's name" value={record.father_name} /></div>
@@ -66,7 +66,7 @@ export function PatientRecordCard({ record, pregnancy, onEdit }) {
           </>
         )}
         {pregnancy?.tracking && (
-          <div className="col-span-2 md:col-span-4 rounded-md border border-sky-100 bg-sky-50/60 px-3 py-2 text-xs text-sky-900">
+          <div className="col-span-2 lg:col-span-4 rounded-md border border-sky-100 bg-sky-50/60 px-3 py-2 text-xs text-sky-900">
             Pregnancy tracking ({pregnancy.tracking.month_year}):{' '}
             {[
               pregnancy.tracking.edd && `EDD ${formatDay(pregnancy.tracking.edd)}`,

@@ -178,7 +178,7 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
 
       {canEdit && (
         <div className="mb-5 space-y-3">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <Input label="Contractions" labelLg="Contractions per 10 min" inputMode="numeric" placeholder="e.g. 3" value={form.contraction_freq} onChange={set('contraction_freq')} />
             <Input label="Duration" labelLg="Each lasting (seconds)" inputMode="numeric" placeholder="e.g. 40" value={form.contraction_secs} onChange={set('contraction_secs')} />
             <Input label="Cervix" labelLg="Cervix opening (0 to 10 cm)" inputMode="numeric" placeholder="cm, 0–10" value={form.cervix_cm} onChange={set('cervix_cm')} />
@@ -204,7 +204,7 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-2">Internal exam (same check)</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
               <Select label="Effacement" labelLg="Cervix thinning (effacement)" value={form.ie_effacement} onChange={set('ie_effacement')}>
                 <option value="">Not checked</option>
                 {Object.entries(EFFACEMENT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -221,7 +221,7 @@ export function StepLabor({ admission, canEdit, onMarkInLabor, markingLabor, onR
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-500 mb-2">Mother's vitals (same check)</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
               <Input label="BP top" labelLg="BP top (systolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_systolic} onChange={set('bp_systolic')} />
               <Input label="BP bottom" labelLg="BP bottom (diastolic)" inputMode="numeric" placeholder="mmHg" value={form.bp_diastolic} onChange={set('bp_diastolic')} />
               <Input label="Pulse" labelLg="Pulse (per min)" inputMode="numeric" placeholder="bpm" value={form.pulse} onChange={set('pulse')} />

@@ -45,7 +45,8 @@ const TABLE_LABEL = {
   discharge_checklists: 'discharge checklist', consultations: 'consultation',
   consultation_transactions: 'transaction', patients: 'patient record',
   pregnancies: 'pregnancy record', philhealth_claims: 'PhilHealth claim',
-  patient_images: 'photo', postpartum_followups: 'postpartum follow-up'
+  patient_images: 'photo', postpartum_followups: 'postpartum follow-up',
+  consult_package_claims: 'package claim'
 };
 
 // One warm, plain-language line per audit row, in the clinic's own voice:
@@ -101,6 +102,9 @@ const FEED_PHRASE = {
   },
   postpartum_followups: {
     CREATE: 'scheduled a postpartum visit for {p}', UPDATE: 'updated {p}’s postpartum visit', DELETE: 'removed {p}’s postpartum visit'
+  },
+  consult_package_claims: {
+    CREATE: 'opened a package claim for {p}', UPDATE: 'updated {p}’s package claim', DELETE: 'removed {p}’s package claim'
   }
 };
 
@@ -125,6 +129,63 @@ function activityMessage(r) {
   return `${who} ${verb} ${what} for ${p}`;
 }
 
+const SEVERITY_DOT = {
+  error: 'bg-red-500',
+  warning: 'bg-amber-500',
+  info: 'bg-sky-500'
+};
+const SEVERITY_TEXT = {
+  error: 'text-red-600',
+  warning: 'text-amber-600',
+  info: 'text-sky-600'
+};
+
+// Where an audit-feed row should take you. Admissions-family tables log the
+// admission id as record_id; patients log the patient id; the rest land on
+// their module page.
+const ADMISSION_TABLES = new Set([
+  'admissions', 'deliveries', 'referrals', 'newborns', 'midwife_notes',
+  'medications_given', 'labor_entries', 'admission_vitals', 'admission_items',
+  'discharge_checklists'
+]);
+function activityLink(a) {
+  const pid = a.patient_id && /^\d+$/.test(String(a.patient_id)) ? Number(a.patient_id) : null;
+  const aid = a.admission_id && /^\d+$/.test(String(a.admission_id)) ? Number(a.admission_id) : null;
+  const rid = a.record_id && /^\d+$/.test(String(a.record_id)) ? Number(a.record_id) : null;
+  if (pid) return `/patients/${pid}`;
+  if (aid) return `/admissions/${aid}`;
+  if (a.table_name === 'patients' && rid) return `/patients/${rid}`;
+  if (ADMISSION_TABLES.has(a.table_name) && rid) return `/admissions/${rid}`;
+  if (a.table_name === 'philhealth_claims' || a.table_name === 'consult_package_claims') return '/philhealth-claims';
+  if (a.table_name === 'consultation_transactions') return '/transactions';
+  if (a.table_name === 'consultations') return '/consultations';
+  if (a.table_name === 'pregnancies' || a.table_name === 'pregnancy_tracking_forms') return '/pregnancy-tracking';
+  if (a.table_name === 'postpartum_followups') return '/monitoring';
+  return null;
+}
+
+const cleanName = (s) => (s || '').replace(/\s+/g, ' ').trim();
+const nameQuery = (s) => {
+  const n = cleanName(s);
+  return n ? `?q=${encodeURIComponent(n)}` : '';
+};
+
+// Each alert kind lands on the module that owns the fix, with the patient's
+// name pre-filled in that module's search so they can be found in one step.
+function alertLink(a) {
+  const name = a.patient_name && a.patient_name !== 'A patient' ? nameQuery(a.patient_name) : '';
+  if (a.kind === 'claim') return `/philhealth-claims${name}`;
+  if (a.kind === 'followup') return `/monitoring${name}`;
+  if (a.kind === 'edd') return `/pregnancy-tracking${name}`;
+  if (a.kind === 'danger') {
+    return a.admission_id ? `/admissions/${a.admission_id}` : `/monitoring${name}`;
+  }
+  if (a.patient_id) return `/patients/${a.patient_id}`;
+  if (a.admission_id) return `/admissions/${a.admission_id}`;
+  if (a.claim_id) return '/philhealth-claims';
+  return null;
+}
+
 function visitTypeLabel(row) {
   if (row.due_kind === 'postnatal' || row.latest_type === 'postnatal') return 'Postnatal';
   if (row.due_kind === 'prenatal' || row.latest_type === 'prenatal') return 'Prenatal';
@@ -145,6 +206,7 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState([]);
   const [serverActivity, setServerActivity] = useState([]);
+  const [alerts, setAlerts] = useState([]);
   const [readAt, setReadAt] = useState(() => Date.now());
   const [ringNonce, setRingNonce] = useState(0);
   const ref = useRef(null);
@@ -164,7 +226,12 @@ export function NotificationBell() {
           id: `audit-${r.id}`,
           message: activityMessage(r),
           at: new Date(r.created_at).getTime(),
-          tone: 'info'
+          tone: 'info',
+          table_name: r.table_name,
+          action: r.action,
+          record_id: r.record_id,
+          patient_id: r.patient_id,
+          admission_id: r.admission_id
         })));
       } catch {
         if (!cancelled) setServerActivity([]);
@@ -190,8 +257,17 @@ export function NotificationBell() {
         if (!cancelled) setRows([]);
       }
     }
+    async function loadAlerts() {
+      try {
+        const { data } = await api.get('/monitoring/alerts');
+        if (!cancelled) setAlerts(data.alerts || []);
+      } catch {
+        if (!cancelled) setAlerts([]);
+      }
+    }
     load();
-    const t = setInterval(load, REFRESH_MS);
+    loadAlerts();
+    const t = setInterval(() => { load(); loadAlerts(); }, REFRESH_MS);
     return () => { cancelled = true; clearInterval(t); };
   }, []);
 
@@ -229,13 +305,18 @@ export function NotificationBell() {
   const unreadTone = TONE_SEVERITY.find((t) => unreadItems.some((a) => a.tone === t)) || 'success';
   // Badge counts visits that still need attention — returned patients are done.
   const pendingVisits = rows.filter((r) => !r.returned_today).length;
+  // Standing alerts that need a human: warnings and errors count toward the
+  // badge; pure info items (EDD still ahead) don't.
+  const actionableAlerts = alerts.filter((a) => a.severity !== 'info').length;
   // One badge for everything: worst tone wins (red errors/overdue beats amber
   // warnings beats blue info beats green success).
   const visitTone = rows.some((r) => !r.returned_today && r.due_date && r.days_until <= 0) ? 'error'
     : pendingVisits > 0 ? 'warning' : null;
-  const badgeTotal = unread + pendingVisits;
+  const alertTone = alerts.some((a) => a.severity === 'error') ? 'error'
+    : actionableAlerts > 0 ? 'warning' : null;
+  const badgeTotal = unread + pendingVisits + actionableAlerts;
   const badgeTone = TONE_SEVERITY.find((t) =>
-    (visitTone === t) || (unreadTone === t && unread > 0)
+    (visitTone === t) || (alertTone === t) || (unreadTone === t && unread > 0)
   ) || 'success';
 
   function toggle() {
@@ -245,9 +326,15 @@ export function NotificationBell() {
     });
   }
 
-  function openPatient(row) {
+  function openVisit(row) {
     setOpen(false);
-    navigate(`/patients/${row.patient_id}`);
+    navigate(`/pregnancy-tracking${nameQuery(`${row.first_name || ''} ${row.last_name || ''}`)}`);
+  }
+
+  function openLink(to) {
+    if (!to) return;
+    setOpen(false);
+    navigate(to);
   }
 
   return (
@@ -265,7 +352,7 @@ export function NotificationBell() {
           <Icon.Bell width={22} height={22} />
         </span>
         {badgeTotal > 0 && (
-          <span className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full ${UNREAD_BADGE[badgeTone]} text-white text-[10px] font-bold inline-flex items-center justify-center`}>
+          <span className={`absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full ${UNREAD_BADGE[badgeTone]} text-white text-[11px] font-bold inline-flex items-center justify-center`}>
             {badgeTotal > 99 ? '99+' : badgeTotal}
           </span>
         )}
@@ -276,25 +363,80 @@ export function NotificationBell() {
           <div className="max-h-96 overflow-y-auto">
             {freshActivity.length > 0 && (
               <>
-                <p className="px-3 pt-2 pb-1 text-[10px] font-bold text-ink-400 uppercase tracking-wider">
+                <p className="px-3 pt-2 pb-1 text-[11px] font-bold text-ink-400 uppercase tracking-wider">
                   Recent activity
                 </p>
-                {freshActivity.slice(0, ACTIVITY_SHOWN).map((a) => (
-                  <div key={a.id} className="flex items-start gap-2.5 px-3 py-1.5 border-b border-ink-50 last:border-0">
-                    <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${ACTIVITY_DOT[a.tone] || 'bg-sky-500'}`} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs text-ink-800 leading-snug">{a.message}</p>
-                      <p className="text-[10px] text-ink-400 mt-0.5">{timeAgo(a.at)}</p>
+                {freshActivity.slice(0, ACTIVITY_SHOWN).map((a) => {
+                  const link = activityLink(a);
+                  const inner = (
+                    <>
+                      <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${ACTIVITY_DOT[a.tone] || 'bg-sky-500'}`} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-ink-800 leading-snug">{a.message}</p>
+                        <p className="text-[11px] text-ink-400 mt-0.5">{timeAgo(a.at)}</p>
+                      </div>
+                      {link && <Icon.Chevron width={14} height={14} className="mt-1 text-ink-300 flex-shrink-0" />}
+                    </>
+                  );
+                  return link ? (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => openLink(link)}
+                      className="w-full text-left flex items-start gap-2.5 px-3 py-1.5 border-b border-ink-50 last:border-0 hover:bg-ink-50"
+                    >
+                      {inner}
+                    </button>
+                  ) : (
+                    <div key={a.id} className="flex items-start gap-2.5 px-3 py-1.5 border-b border-ink-50 last:border-0">
+                      {inner}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </>
             )}
-            <p className="px-3 pt-2 pb-1 border-t border-ink-100 mt-1 text-[10px] font-bold text-ink-400 uppercase tracking-wider">
-              Visits due (next {DUE_AHEAD_DAYS} days + overdue)
+            {alerts.length > 0 && (
+              <>
+                <p className="px-3 pt-2 pb-1 border-t border-ink-100 mt-1 text-[11px] font-bold text-ink-400 uppercase tracking-wider">
+                  Alerts — things the clinic needs to act on
+                </p>
+                {alerts.slice(0, 8).map((a, i) => {
+                  const link = alertLink(a);
+                  const inner = (
+                    <>
+                      <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${SEVERITY_DOT[a.severity] || 'bg-sky-500'}`} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs text-ink-800 leading-snug">{a.title}</p>
+                        {a.detail && <p className={`text-[11px] mt-0.5 ${SEVERITY_TEXT[a.severity] || 'text-ink-400'}`}>{a.detail}</p>}
+                      </div>
+                      {link && <Icon.Chevron width={14} height={14} className="mt-1 text-ink-300 flex-shrink-0" />}
+                    </>
+                  );
+                  return link ? (
+                    <button
+                      key={`alert-${i}`}
+                      type="button"
+                      onClick={() => openLink(link)}
+                      className="w-full text-left flex items-start gap-2.5 px-3 py-1.5 border-b border-ink-50 last:border-0 hover:bg-ink-50"
+                    >
+                      {inner}
+                    </button>
+                  ) : (
+                    <div key={`alert-${i}`} className="flex items-start gap-2.5 px-3 py-1.5 border-b border-ink-50 last:border-0">
+                      {inner}
+                    </div>
+                  );
+                })}
+              </>
+            )}
+            <p className="px-3 pt-2 pb-1 border-t border-ink-100 mt-1 text-[11px] font-bold text-ink-400 uppercase tracking-wider">
+              Visit schedule{' '}
+              <span className="font-medium normal-case tracking-normal text-ink-300">
+                — returns due in the next {DUE_AHEAD_DAYS} days or overdue
+              </span>
             </p>
             {rows.length === 0 && (
-              <p className="px-3 py-4 text-sm text-ink-500 text-center">No visits due right now</p>
+              <p className="px-3 py-4 text-sm text-ink-500 text-center">No patient visits due in the next {DUE_AHEAD_DAYS} days</p>
             )}
             {rows.slice(0, VISITS_SHOWN).map((r) => {
               const d = dueText(r);
@@ -302,17 +444,17 @@ export function NotificationBell() {
                 <button
                   key={r.patient_id}
                   type="button"
-                  onClick={() => openPatient(r)}
+                  onClick={() => openVisit(r)}
                   className="w-full text-left px-3 py-2 hover:bg-ink-50 border-b border-ink-50 last:border-0"
                 >
-                  <p className="text-sm font-medium text-ink-900">
+                  <p className="text-xs font-medium text-ink-900">
                     {r.first_name} {r.last_name}
                   </p>
-                  <p className="text-xs text-ink-600">
+                  <p className="text-[11px] text-ink-500">
                     {visitTypeLabel(r)}
                     {r.trimester ? ` · ${r.trimester}` : ''}
                   </p>
-                  <p className={`text-xs mt-0.5 ${d.cls}`}>{d.text}</p>
+                  <p className={`text-[11px] mt-0.5 ${d.cls}`}>{d.text}</p>
                 </button>
               );
             })}

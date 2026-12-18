@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useDraftState, clearFormDraft } from '../../hooks/useFormDraft';
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
+import { HoldButton } from '../UI/HoldButton';
+import { LiquidCheck } from '../UI/LiquidCheck';
 import { Modal } from '../UI/Modal';
 import { Badge } from '../UI/Badge';
 import { Input, Textarea, Select } from '../UI/Input';
@@ -121,8 +123,8 @@ function PreDischargeChecklist({ admission, definition, value, hasDelivery, canE
       <fieldset disabled={!canEdit} className="space-y-2.5">
         {(definition?.items || []).filter((i) => hasDelivery || !i.requiresDelivery).map((i) => (
           <div key={i.code}>
-            <label className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${items[i.code] ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700'}`}>
-              <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600" checked={Boolean(items[i.code])} onChange={() => toggleItem(i.code)} />
+            <label className={`group flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${items[i.code] ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700'}`}>
+              <LiquidCheck className="mt-0.5" checked={Boolean(items[i.code])} onChange={() => toggleItem(i.code)} />
               <span>{i.label}</span>
             </label>
             {i.code === 'danger_signs_checked' && (
@@ -130,8 +132,8 @@ function PreDischargeChecklist({ admission, definition, value, hasDelivery, canE
                 <p className="text-xs font-medium text-ink-600">{items.danger_signs_checked ? 'Tick any danger sign that is present:' : 'Tick "Observed for danger signs" first, then mark any sign you found.'}</p>
                 <div className={`space-y-1.5 ${items.danger_signs_checked ? '' : 'opacity-50 pointer-events-none'}`} aria-disabled={!items.danger_signs_checked}>
                   {(definition?.dangerSigns || []).map((d) => (
-                    <label key={d.code} className={`flex items-start gap-2.5 rounded-lg border px-3 py-1.5 text-sm cursor-pointer ${signs.includes(d.code) ? 'border-red-300 bg-red-50 text-red-900' : 'border-ink-200 bg-white text-ink-700'}`}>
-                      <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-ink-300 text-red-600" checked={signs.includes(d.code)} onChange={() => toggleSign(d.code)} />
+                    <label key={d.code} className={`group flex items-start gap-2.5 rounded-lg border px-3 py-1.5 text-sm cursor-pointer ${signs.includes(d.code) ? 'border-red-300 bg-red-50 text-red-900' : 'border-ink-200 bg-white text-ink-700'}`}>
+                      <LiquidCheck className="mt-0.5" tone="danger" checked={signs.includes(d.code)} onChange={() => toggleSign(d.code)} />
                       <span>{d.label}</span>
                     </label>
                   ))}
@@ -206,9 +208,8 @@ function NewbornScreeningCard({ admission, delivery, canEdit, onChanged }) {
                 !ready && !done ? 'border-ink-200 bg-ink-50 text-ink-400 cursor-not-allowed' : 'cursor-pointer ' + (done ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700')
               }`}
             >
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+              <LiquidCheck
+                className="mt-0.5"
                 checked={done}
                 disabled={!canEdit || !ready || saving === baby.id}
                 onChange={() => toggle(baby)}
@@ -518,8 +519,12 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         <h3 className="text-base sm:text-lg font-semibold text-ink-900">Ready to go home?</h3>
         <p className="text-sm text-ink-500 mb-4">A quick look before you discharge.</p>
         <ul className="space-y-2.5 mb-5">
-          <ChecklistItem ok={admission.consent_signed} label={admission.consent_signed ? 'Informed consent recorded' : 'Informed consent not recorded yet'} detail={admission.consent_signed ? `Signed by ${admission.consent_by || 'patient'}${admission.consent_date ? ` on ${formatDay(admission.consent_date)}` : ''}` : 'You can still discharge.'} />
-          <ChecklistItem ok={Boolean(delivery)} label={delivery ? `Delivery recorded (${formatDateTime(delivery.delivered_at)})` : 'Delivery not recorded'} detail={!delivery ? 'Skip this if the patient is going home without giving birth.' : undefined} />
+          {(admission.consent_signed || !isBabyStay) && (
+            <ChecklistItem ok={admission.consent_signed} label={admission.consent_signed ? 'Informed consent recorded' : 'Informed consent not recorded yet'} detail={admission.consent_signed ? `Signed by ${admission.consent_by || 'patient'}${admission.consent_date ? ` on ${formatDay(admission.consent_date)}` : ''}` : 'You can still discharge.'} />
+          )}
+          {!isBabyStay && (
+            <ChecklistItem ok={Boolean(delivery)} label={delivery ? `Delivery recorded (${formatDateTime(delivery.delivered_at)})` : 'Delivery not recorded'} detail={!delivery ? 'Skip this if the patient is going home without giving birth.' : undefined} />
+          )}
           {delivery && <ChecklistItem ok={babies > 0} label={babies > 0 ? `${babies} baby record${babies === 1 ? '' : 's'} saved` : 'Baby details not saved'} />}
           <ChecklistItem ok={items.some((i) => !i.voided_at)} label={items.some((i) => !i.voided_at) ? `${items.filter((i) => !i.voided_at).length} item${items.filter((i) => !i.voided_at).length === 1 ? '' : 's'} used` : 'No items recorded'} detail={`Total so far (for reference): ${peso(grandTotal)}${bed?.number ? ` (includes Bed ${bed.number}, ${bed.nights} night${bed.nights === 1 ? '' : 's'})` : ''}. Items can still be added after discharge.`} />
         </ul>
@@ -640,7 +645,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirmOpen(false)}>Go back</Button>
-            <Button onClick={submitDischarge} loading={saving}>Yes, discharge</Button>
+            <HoldButton onConfirm={submitDischarge}>{isBabyStay ? 'Yes, discharge baby' : 'Yes, discharge'}</HoldButton>
           </>
         }
       >
@@ -658,7 +663,7 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
         footer={
           <>
             <Button variant="secondary" onClick={() => setReferConfirm(false)}>Go back</Button>
-            <Button variant="danger" onClick={submitReferral} loading={saving}>Yes, refer</Button>
+            <HoldButton onConfirm={submitReferral}>Yes, refer</HoldButton>
           </>
         }
       >

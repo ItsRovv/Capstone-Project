@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useToast } from '../components/UI/Toast';
 import { Button } from '../components/UI/Button';
+import { HoldButton } from '../components/UI/HoldButton';
 import { Input, Select } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
 import { RoleBadge } from '../components/UI/Badge';
@@ -328,7 +329,7 @@ export function ManageUsers() {
                     <div className="flex items-center gap-2">
                       <span className="break-words">{u.name}</span>
                       {u.id === currentUser?.id && (
-                        <span className="text-[10px] text-primary-600 font-bold bg-primary-50 px-1.5 py-0.5 rounded flex-shrink-0">You</span>
+                        <span className="text-[11px] text-primary-600 font-bold bg-primary-50 px-1.5 py-0.5 rounded flex-shrink-0">You</span>
                       )}
                     </div>
                     <div className="md:hidden text-xs font-normal text-ink-500 mt-0.5 space-y-0.5">
@@ -479,7 +480,7 @@ export function ManageUsers() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-            <Button variant="danger" loading={deleting} onClick={handleDelete}>Delete</Button>
+            <HoldButton onConfirm={handleDelete}>Hold to delete</HoldButton>
           </>
         }
       >

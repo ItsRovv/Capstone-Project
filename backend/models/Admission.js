@@ -927,7 +927,7 @@ class Admission {
       values.push(month, month, month, month, month, month, month, month);
     }
     const [rows] = await db.execute(
-      `SELECT a.id, a.status, a.admitted_at, a.bed_number, p.first_name, p.last_name, p.age,
+      `SELECT a.id, a.status, a.admitted_at, a.bed_number, a.stay_kind, p.first_name, p.last_name, p.age,
               d.delivered_at, d.delivery_type,
               (SELECT COUNT(*) FROM newborns n WHERE n.delivery_id = d.id) AS babies,
               dc.discharged_at, dc.disposition,
@@ -962,6 +962,33 @@ class Admission {
       delivery.newborns = babies.map((b) => dec(b, NEWBORN_ENC));
     }
     return delivery;
+  }
+
+  // Every delivery on this patient's stays, with the babies' birth records and
+  // the newborn check form — shown on the mother's profile under pregnancy
+  // history (normal-flow babies never become patient records).
+  static async findDeliveriesForPatient(patientId) {
+    const [rows] = await db.execute(
+      `SELECT d.*, a.id AS stay_id, a.status AS stay_status, a.newborn_assessment
+       FROM deliveries d
+       JOIN admissions a ON a.id = d.admission_id
+       WHERE a.patient_id = ?
+       ORDER BY d.delivered_at DESC`,
+      [patientId]
+    );
+    const out = [];
+    for (const r of rows) {
+      const { stay_id, stay_status, newborn_assessment, ...delivery } = dec(r, DELIVERY_ENC);
+      const [babies] = await db.execute('SELECT * FROM newborns WHERE delivery_id = ? ORDER BY id', [delivery.id]);
+      out.push({
+        ...delivery,
+        stay_id,
+        stay_status,
+        newborn_assessment: newborn_assessment || null,
+        newborns: babies.map((b) => dec(b, NEWBORN_ENC))
+      });
+    }
+    return out;
   }
 
   // A baby record belonging to this stay — used by post-discharge care updates.

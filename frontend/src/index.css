@@ -29,12 +29,12 @@
     text-size-adjust: 100%;
   }
 
-  /* Desktop: render at the size of ~110% browser zoom.
+  /* Desktop: render at ~115% browser zoom for clinical readability.
      Scale the rem base instead of `zoom` — zoom inflates vh-based heights
      (h-screen becomes 110vh) which breaks the fixed sidebar layout. */
   @media (min-width: 640px) {
     html {
-      font-size: 17.6px;
+      font-size: 18.5px;
     }
   }
 
@@ -42,7 +42,7 @@
      while keeping body text comfortably readable. */
   @media (max-width: 639px) {
     html {
-      font-size: 15px;
+      font-size: 16px;
     }
   }
 
@@ -54,6 +54,7 @@
 
   body {
     @apply bg-cream text-ink-800 font-sans antialiased;
+    font-size: 1rem;
     font-feature-settings: 'cv11', 'ss01', 'ss03';
   }
 
@@ -151,4 +152,26 @@
 .module-readonly button:not([data-readonly-ok]):not([data-readonly-ok] button) {
   pointer-events: none !important;
   opacity: 0.55 !important;
+}
+
+/* ── Button morph: label collapses to spinner, springs back / checks ── */
+@layer components {
+  .btn-morph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    animation: btn-morph-in 0.18s var(--ease-out-quart);
+  }
+  @keyframes btn-morph-in {
+    from { opacity: 0; transform: scale(0.82); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  .btn-success {
+    animation: btn-success-pop 0.3s var(--ease-spring);
+  }
+  @keyframes btn-success-pop {
+    0%   { transform: scale(0.94); }
+    60%  { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
 }

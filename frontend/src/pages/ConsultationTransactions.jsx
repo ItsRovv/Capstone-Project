@@ -3,7 +3,9 @@ import { useOutletContext, Link, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
-import { Spinner, PageLoader } from '../components/UI/Spinner';
+import { Spinner } from '../components/UI/Spinner';
+import { Swap, ListSkeleton } from '../components/UI/Skeleton';
+import { Magnetic } from '../components/UI/Magnetic';
 import { Modal } from '../components/UI/Modal';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
@@ -14,6 +16,7 @@ import { consultationTransactionService } from '../services/consultationTransact
 import { admissionService } from '../services/admissionService';
 import { Input, Select } from '../components/UI/Input';
 import { TransactionForm } from '../components/TransactionForm';
+import { HoldButton } from '../components/UI/HoldButton';
 import { apiError } from '../services/api';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDraftState } from '../hooks/useFormDraft';
@@ -48,7 +51,7 @@ function SummaryCard({ title, value, accent = 'primary', className = '', onClick
       className={`text-left w-full rounded-lg border ${a.card} p-3 sm:p-4 ${className} ${onClick ? 'cursor-pointer hover:shadow-sm hover:brightness-[0.98] transition' : ''}`}
     >
       <p className="text-[11px] sm:text-xs font-bold text-ink-400 uppercase tracking-wider leading-tight">{title}</p>
-      <p className={`text-lg sm:text-2xl font-bold mt-1 whitespace-nowrap leading-tight ${a.value}`}>{value}</p>
+      <p className={`text-lg sm:text-xl xl:text-2xl font-bold mt-1 whitespace-nowrap leading-tight tabular-nums ${a.value}`}>{value}</p>
     </button>
   );
 }
@@ -62,13 +65,16 @@ export function ConsultationTransactions() {
   const [grouped, setGrouped] = useState([]);
   const [loading, setLoading] = useState(true);
   const [allPatients, setAllPatients] = useState([]);
-  const [patientSearch, setPatientSearch] = useDraftState('transactions:patient-search', '');
-  const [txQuery, setTxQuery] = useDraftState('transactions:query', '');
+  // Plain state, not a persisted draft — a search should never survive a
+  // page visit and silently hide rows on the next one.
+  const [patientSearch, setPatientSearch] = useState('');
+  const [txQuery, setTxQuery] = useState('');
   const [ctype, setCtype] = useDraftState('transactions:ctype', 'all');
   const emptyModal = { open: false, patientId: null, patientName: '', consultations: [], admissions: [], mode: null };
   const [addModal, setAddModal] = useState(emptyModal);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [expandedPatients, setExpandedPatients] = useState(new Set());
   const [breakdown, setBreakdown] = useState(null); // 'oop' | 'philhealth' | 'overall'
 
@@ -118,9 +124,9 @@ export function ConsultationTransactions() {
   // receivable side — disjoint fields on every transaction, so the overall
   // total is their sum.
   const txCount = grouped.reduce((s, g) => s + g.transactions.length, 0);
-  const query = txQuery.trim().toLowerCase();
+  const query = txQuery.trim().toLowerCase().replace(/\s+/g, ' ');
   const visibleGrouped = query
-    ? grouped.filter((g) => `${g.patient.first_name} ${g.patient.last_name}`.toLowerCase().includes(query))
+    ? grouped.filter((g) => `${g.patient.first_name} ${g.patient.last_name}`.toLowerCase().replace(/\s+/g, ' ').includes(query))
     : grouped;
   const visibleTxCount = visibleGrouped.reduce((s, g) => s + g.transactions.length, 0);
   const oopTotal = grouped.reduce((s, g) => s + g.transactions.reduce((a, t) => a + Number(t.total_amount || 0), 0), 0);
@@ -195,7 +201,6 @@ export function ConsultationTransactions() {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm('Delete this transaction record? This cannot be undone.')) return;
     setDeletingId(id);
     try {
       await consultationTransactionService.remove(id);
@@ -213,20 +218,23 @@ export function ConsultationTransactions() {
       <Topbar
         title="Transactions"
         onMenuClick={onOpenMenu}
+        search={txQuery}
+        onSearchChange={setTxQuery}
         right={
           canManage ? (
-            <Button onClick={() => { setPatientSearch(''); setAddModal({ ...emptyModal, open: true }); }}>
-              <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Add</span><span className="hidden sm:inline">Add transaction</span>
-            </Button>
+            <Magnetic>
+              <Button onClick={() => { setPatientSearch(''); setAddModal({ ...emptyModal, open: true }); }}>
+                <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Add</span><span className="hidden sm:inline">Add transaction</span>
+              </Button>
+            </Magnetic>
           ) : undefined
         }
       />
 
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-4 md:pb-8">
         <div className="w-full px-4 md:px-8 space-y-4">
-          {loading ? (
-            <PageLoader />
-          ) : grouped.length === 0 ? (
+          <Swap loading={loading} skeleton={<ListSkeleton rows={5} />}>
+          {grouped.length === 0 ? (
             <Card>
               <div className="p-10 text-center text-ink-500">
                 <Icon.FileText
@@ -245,7 +253,7 @@ export function ConsultationTransactions() {
           ) : (
             <>
               {/* Summary cards — press any card for the per-patient breakdown */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
                 <SummaryCard
                   title="Patient balance (OOP)"
                   value={formatCurrency(oopTotal)}
@@ -264,18 +272,9 @@ export function ConsultationTransactions() {
                   onClick={() => setBreakdown('overall')}
                 />
               </div>
-              <p className="text-sm sm:text-base font-semibold text-ink-800 -mt-2">
+              <p className="text-sm sm:text-base font-semibold text-ink-800">
                 {query ? `${visibleTxCount} of ${txCount}` : txCount} transaction{txCount === 1 ? '' : 's'}
               </p>
-
-              {/* Search */}
-              <Card className="p-3">
-                <Input
-                  value={txQuery}
-                  onChange={(e) => setTxQuery(e.target.value)}
-                  placeholder="Search patient name…"
-                />
-              </Card>
 
               {/* Patient transaction groups */}
               {visibleGrouped.length === 0 ? (
@@ -341,7 +340,7 @@ export function ConsultationTransactions() {
                                   </div>
                                   {canManage && (
                                     <button
-                                      onClick={() => handleDelete(t.id)}
+                                      onClick={() => setDeleteTarget({ id: t.id, name: `${g.patient.first_name} ${g.patient.last_name}` })}
                                       disabled={deletingId === t.id}
                                       className="text-ink-400 hover:text-red-600 p-2 -mt-1 rounded-lg hover:bg-red-50 transition-colors flex-shrink-0"
                                       aria-label="Delete transaction"
@@ -358,7 +357,7 @@ export function ConsultationTransactions() {
                                   const charged = vitamins.filter((v) => v.charged !== false && !v.covered);
                                   const notCharged = vitamins.filter((v) => v.charged === false && !v.covered);
                                   const hasUnpriced = charged.some((v) => v.no_price);
-                                  const cols = (charged.length || notCharged.length) && t.packages?.length ? 'md:grid-cols-2' : '';
+                                  const cols = (charged.length || notCharged.length) && t.packages?.length ? 'xl:grid-cols-2' : '';
                                   return (
                                 <div className={`grid grid-cols-1 ${cols} gap-3 sm:gap-4 mb-3`}>
                                   {charged.length > 0 && (
@@ -370,14 +369,14 @@ export function ConsultationTransactions() {
                                         <p className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Patient charges (OOP)</p>
                                       </div>
                                       <ul className="space-y-1.5">
-                                        {charged.map((v) => {
+                                        {charged.map((v, i) => {
                                           const qty = Number(v.quantity || 1);
                                           const lineTotal = Number(v.price || 0) * qty;
                                           return (
-                                            <li key={v.id} className="flex items-center justify-between text-sm">
+                                            <li key={`${v.id}-${i}`} className="flex items-center justify-between text-sm">
                                               <span className="text-ink-700 truncate pr-2" title={v.label}>
                                                 {v.label} <span className="text-xs text-ink-500">× {qty}</span>
-                                                {v.no_price && <span className="ml-1 text-[10px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-1 py-0.5 rounded">price not set</span>}
+                                                {v.no_price && <span className="ml-1 text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-1 py-0.5 rounded">price not set</span>}
                                               </span>
                                               <span className="font-medium text-emerald-700 whitespace-nowrap">{v.no_price ? '—' : formatCurrency(lineTotal)}</span>
                                             </li>
@@ -401,11 +400,11 @@ export function ConsultationTransactions() {
                                         <p className="text-xs font-bold text-violet-800 uppercase tracking-wider">Covered by PhilHealth</p>
                                       </div>
                                       <ul className="space-y-1.5">
-                                        {coveredItems.map((v) => {
+                                        {coveredItems.map((v, i) => {
                                           const qty = Number(v.quantity || 1);
                                           const coverTotal = Number(v.covered_price ?? v.price ?? 0) * qty;
                                           return (
-                                            <li key={v.id} className="flex items-center justify-between text-sm">
+                                            <li key={`${v.id}-${i}`} className="flex items-center justify-between text-sm">
                                               <span className="text-ink-700 truncate pr-2" title={v.label}>
                                                 {v.label} <span className="text-xs text-ink-500">× {qty}</span>
                                               </span>
@@ -429,8 +428,8 @@ export function ConsultationTransactions() {
                                         <p className="text-xs font-bold text-ink-600 uppercase tracking-wider">Items used during admission</p>
                                       </div>
                                       <ul className="space-y-1.5">
-                                        {notCharged.map((v) => (
-                                          <li key={v.id} className="flex items-center justify-between text-sm">
+                                        {notCharged.map((v, i) => (
+                                          <li key={`${v.id}-${i}`} className="flex items-center justify-between text-sm">
                                             <span className="text-ink-700 truncate pr-2" title={v.label}>
                                               {v.label} <span className="text-xs text-ink-500">× {Number(v.quantity || 1)}</span>
                                             </span>
@@ -451,8 +450,8 @@ export function ConsultationTransactions() {
                                         <p className="text-xs font-bold text-ink-600 uppercase tracking-wider">PhilHealth claim</p>
                                       </div>
                                       <ul className="space-y-1.5">
-                                        {t.packages.map((p) => (
-                                          <li key={p.code} className="flex items-center justify-between text-sm">
+                                        {t.packages.map((p, i) => (
+                                          <li key={`${p.code}-${i}`} className="flex items-center justify-between text-sm">
                                             <span className="text-ink-700 truncate pr-2" title={p.label}>{p.code}</span>
                                             <span className="font-medium text-ink-600 whitespace-nowrap">{formatCurrency(p.amount)}</span>
                                           </li>
@@ -519,6 +518,7 @@ export function ConsultationTransactions() {
               )}
             </>
           )}
+          </Swap>
         </div>
       </div>
 
@@ -540,7 +540,7 @@ export function ConsultationTransactions() {
             />
             <div className="max-h-80 overflow-y-auto divide-y divide-ink-100 rounded-lg border border-ink-200">
               {allPatients
-                .filter((p) => `${p.first_name} ${p.last_name}`.toLowerCase().includes(patientSearch.toLowerCase()))
+                .filter((p) => `${p.first_name} ${p.last_name}`.toLowerCase().replace(/\s+/g, ' ').includes(patientSearch.trim().toLowerCase().replace(/\s+/g, ' ')))
                 .slice(0, 50)
                 .map((p) => (
                   <button
@@ -639,6 +639,34 @@ export function ConsultationTransactions() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Delete transaction — hold to confirm */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Delete transaction"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
+              No
+            </Button>
+            <HoldButton
+              onConfirm={async () => {
+                const id = deleteTarget.id;
+                setDeleteTarget(null);
+                await handleDelete(id);
+              }}
+            >
+              Yes, delete
+            </HoldButton>
+          </>
+        }
+      >
+        <p className="text-ink-700">
+          Delete the transaction record for <strong>{deleteTarget?.name}</strong>? This cannot be undone.
+        </p>
       </Modal>
     </div>
   );

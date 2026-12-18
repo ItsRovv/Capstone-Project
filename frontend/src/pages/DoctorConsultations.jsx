@@ -3,7 +3,8 @@ import { useOutletContext, Link, useNavigate } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
-import { PageLoader } from '../components/UI/Spinner';
+import { Skeleton, ListSkeleton } from '../components/UI/Skeleton';
+import { Magnetic } from '../components/UI/Magnetic';
 import { Modal } from '../components/UI/Modal';
 import { useToast } from '../components/UI/Toast';
 import { useDraftState } from '../hooks/useFormDraft';
@@ -113,10 +114,10 @@ function FollowUpMiniRow({ r, inQueue, onQueue }) {
           >
             {r.first_name} {r.last_name}
           </Link>
-          <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${status.cls}`}>{status.label}</span>
+          <span className={`rounded px-1 py-0.5 text-[11px] font-semibold ${status.cls}`}>{status.label}</span>
           {phUnpaid > 0 && (
             <span
-              className="rounded px-1 py-0.5 text-[10px] font-semibold bg-violet-100 text-violet-800"
+              className="rounded px-1 py-0.5 text-[11px] font-semibold bg-violet-100 text-violet-800"
               title={ph.filed ? 'PhilHealth claim filed — payment pending' : 'PhilHealth claim not filed yet'}
             >
               PH unpaid ₱{phUnpaid.toLocaleString('en-PH', { maximumFractionDigits: 0 })}
@@ -178,8 +179,8 @@ function UpcomingMiniRow({ p, inQueue, onQueue }) {
           >
             {p.first_name} {p.last_name}
           </Link>
-          <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${meta.cls}`}>{meta.label}</span>
-          {status && <span className={`rounded px-1 py-0.5 text-[10px] font-semibold ${status.cls}`}>{status.label}</span>}
+          <span className={`rounded px-1 py-0.5 text-[11px] font-semibold ${meta.cls}`}>{meta.label}</span>
+          {status && <span className={`rounded px-1 py-0.5 text-[11px] font-semibold ${status.cls}`}>{status.label}</span>}
         </div>
         <p className="text-xs text-ink-500 truncate">
           {meta.label}{p.trimester ? ` · ${p.trimester}` : ''}{p.weeks != null && p.weeks !== '' ? ` · ${p.weeks}wks` : ''} · {dueText}
@@ -237,15 +238,15 @@ function ReturningPatientsCard({ rows, month, onMonthChange, upcoming, queuedIds
           <div key={g.kind} className="mb-3 last:mb-0">
             <div className="flex items-center justify-between mb-1.5">
               <p className="text-xs font-bold text-ink-500 uppercase tracking-wider">{g.meta.label}</p>
-              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${g.meta.cls}`}>{g.items.length}</span>
+              <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${g.meta.cls}`}>{g.items.length}</span>
             </div>
             {g.items.length === 0 ? (
               <p className="text-xs text-ink-400 text-center py-1.5">None.</p>
             ) : (
               <div className="space-y-1.5">
-                {g.items.map((r) => (
+                {g.items.map((r, i) => (
                   <FollowUpMiniRow
-                    key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}
+                    key={`${r.patient_id}-${r.due_date}-${r.due_kind}-${i}`}
                     r={r}
                     inQueue={queuedIds.has(r.patient_id)}
                     onQueue={onQueue ? () => onQueue(r) : undefined}
@@ -673,9 +674,11 @@ export function DoctorConsultations() {
             >
               <Icon.Plus width={16} height={16} /> <span className="sm:hidden">New</span><span className="hidden sm:inline">Queue new patient</span>
             </Button>
-            <Button onClick={openPatientPicker}>
-              <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Queue</span><span className="hidden sm:inline">Add to queue</span>
-            </Button>
+            <Magnetic>
+              <Button onClick={openPatientPicker}>
+                <Icon.Plus width={16} height={16} /> <span className="sm:hidden">Queue</span><span className="hidden sm:inline">Add to queue</span>
+              </Button>
+            </Magnetic>
           </div>
         ) : null}
       />
@@ -683,7 +686,13 @@ export function DoctorConsultations() {
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-4 md:pb-8">
         <div className="w-full px-4 md:px-8 space-y-4">
           {loading ? (
-            <PageLoader label="Loading doctor console…" />
+            <div className="space-y-4" aria-hidden="true">
+              <Skeleton className="h-20 rounded-xl" />
+              <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
+                <Skeleton className="h-72 rounded-xl lg:col-span-2" />
+                <Skeleton className="h-72 rounded-xl lg:col-span-3" />
+              </div>
+            </div>
           ) : (
             <>
               {/* ── Main landscape layout: Patient banner on top; queue | consultation form below ── */}
@@ -1167,15 +1176,15 @@ export function DoctorConsultations() {
             className="input-base text-sm"
           />
           {pickerLoading ? (
-            <PageLoader label="Loading patients…" />
+            <ListSkeleton rows={5} />
           ) : (
             <ul className="divide-y divide-ink-100 max-h-80 overflow-y-auto">
               {pickerPatients
                 .filter((p) => {
-                  const q = pickerSearch.toLowerCase();
+                  const q = pickerSearch.trim().toLowerCase().replace(/\s+/g, ' ');
                   return (
                     !q ||
-                    `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
+                    `${p.first_name} ${p.last_name}`.toLowerCase().replace(/\s+/g, ' ').includes(q) ||
                     (p.contact_number || '').includes(q)
                   );
                 })
@@ -1209,10 +1218,10 @@ export function DoctorConsultations() {
                   </li>
                 ))}
               {pickerPatients.filter((p) => {
-                const q = pickerSearch.toLowerCase();
+                const q = pickerSearch.trim().toLowerCase().replace(/\s+/g, ' ');
                 return (
                   !q ||
-                  `${p.first_name} ${p.last_name}`.toLowerCase().includes(q) ||
+                  `${p.first_name} ${p.last_name}`.toLowerCase().replace(/\s+/g, ' ').includes(q) ||
                   (p.contact_number || '').includes(q)
                 );
               }).length === 0 && (

@@ -194,6 +194,8 @@ async function buildAnalytics(consultations, dateLabel, dateISO, prevDateISO, pr
   );
 
   const admissions = await admissionStats(reportRange?.start || dateISO, reportRange?.end || dateISO);
+  const operations = await operationsStats(reportRange?.start || dateISO, reportRange?.end || dateISO);
+  const dailySeries = await consultationDailySeries(reportRange?.start || dateISO, reportRange?.end || dateISO);
 
   return {
     date: dateLabel,
@@ -206,7 +208,9 @@ async function buildAnalytics(consultations, dateLabel, dateISO, prevDateISO, pr
     trend,
     followUpAlerts,
     pregnancy,
-    admissions
+    admissions,
+    operations,
+    dailySeries
   };
 }
 
@@ -551,10 +555,304 @@ async function generateTrimesterReport(trimester, startDate, endDate) {
   };
 }
 
+// Consultations per day across the range — feeds the trend chart.
+async function consultationDailySeries(from, to) {
+  try {
+    const [rows] = await db.query(
+      `SELECT to_char(visit_date::date, 'YYYY-MM-DD') AS day, COUNT(*) AS count
+       FROM consultations
+       WHERE visit_date::date BETWEEN ?::date AND ?::date
+       GROUP BY 1 ORDER BY 1`,
+      [from, to]
+    );
+    return rows.map((r) => ({ date: r.day, count: Number(r.count) }));
+  } catch (err) {
+    console.warn('[reports] daily series skipped:', err.message);
+    return [];
+  }
+}
+
+// Money + claims snapshot for a range: what was billed (OOP vs PhilHealth
+// receivable), how many transactions, and where claims stand. Never blocks a
+// report — returns null on failure.
+async function operationsStats(from, to) {
+  try {
+    const [txRows] = await db.query(
+      `SELECT COUNT(*) AS tx_count,
+              COALESCE(SUM(total_amount), 0) AS oop_total,
+              COALESCE(SUM(philhealth_total), 0) AS philhealth_total,
+              COUNT(*) FILTER (WHERE admission_id IS NOT NULL) AS admission_txs,
+              COUNT(*) FILTER (WHERE admission_id IS NULL) AS consult_txs
+       FROM consultation_transactions
+       WHERE (transaction_date AT TIME ZONE 'Asia/Manila')::date BETWEEN ?::date AND ?::date`,
+      [from, to]
+    );
+    const [claimRows] = await db.query(
+      `SELECT status, COUNT(*) AS n, COALESCE(SUM(package_amount), 0) AS amount
+       FROM philhealth_claims GROUP BY status`
+    );
+    const tx = txRows[0] || {};
+    const byStatus = {};
+    for (const r of claimRows) byStatus[r.status] = { count: Number(r.n), amount: Number(r.amount) };
+    return {
+      transactions: {
+        count: Number(tx.tx_count || 0),
+        oopTotal: Number(tx.oop_total || 0),
+        philhealthTotal: Number(tx.philhealth_total || 0),
+        admissionTxs: Number(tx.admission_txs || 0),
+        consultTxs: Number(tx.consult_txs || 0)
+      },
+      claims: { byStatus }
+    };
+  } catch (err) {
+    console.warn('[reports] operations stats skipped:', err.message);
+    return null;
+  }
+}
+
+// Per-day billing split for the revenue chart.
+async function revenueDailySeries(from, to) {
+  const [rows] = await db.query(
+    `SELECT to_char((transaction_date AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS day,
+            COALESCE(SUM(total_amount), 0) AS oop,
+            COALESCE(SUM(philhealth_total), 0) AS philhealth,
+            COUNT(*) AS tx_count
+     FROM consultation_transactions
+     WHERE (transaction_date AT TIME ZONE 'Asia/Manila')::date BETWEEN ?::date AND ?::date
+     GROUP BY 1 ORDER BY 1`,
+    [from, to]
+  );
+  return rows.map((r) => ({
+    date: r.day,
+    oop: Number(r.oop),
+    philhealth: Number(r.philhealth),
+    count: Number(r.tx_count)
+  }));
+}
+
+const peso = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// Shared range parser for the operations reports — accepts explicit start/end
+// or falls back to a single `date` as a one-day range.
+function resolveRange(startDate, endDate, date) {
+  if (startDate && endDate) return parseDateRange(startDate, endDate);
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : null;
+  if (!d) throw new Error('Start and end dates are required.');
+  return { start: d, end: d };
+}
+
+/**
+ * PhilHealth billing report: where every claim stands, what is owed to the
+ * clinic, and which claims are at risk of missing the 60-day filing window.
+ */
+async function generatePhilhealthReport(startDate, endDate, date) {
+  const { start, end } = resolveRange(startDate, endDate, date);
+
+  const [statusRows] = await db.query(
+    `SELECT status, COUNT(*) AS n, COALESCE(SUM(package_amount), 0) AS package_total,
+            COALESCE(SUM(amount_received), 0) AS received_total
+     FROM philhealth_claims GROUP BY status`
+  );
+  const byStatus = {};
+  for (const r of statusRows) {
+    byStatus[r.status] = {
+      count: Number(r.n), packageTotal: Number(r.package_total), receivedTotal: Number(r.received_total)
+    };
+  }
+
+  const [typeRows] = await db.query(
+    `SELECT COALESCE(claim_type, 'delivery') AS claim_type, COUNT(*) AS n,
+            COALESCE(SUM(package_amount), 0) AS amount
+     FROM philhealth_claims GROUP BY 1 ORDER BY n DESC`
+  );
+  const byType = typeRows.map((r) => ({ type: r.claim_type, count: Number(r.n), amount: Number(r.amount) }));
+
+  // Claims whose patient left care inside the report window.
+  const [claimRows] = await db.query(
+    `SELECT c.id, c.patient_name, c.status, c.claim_type, c.package_amount, c.amount_received,
+            c.discharged_at, c.member_pin,
+            (CURRENT_DATE - COALESCE(c.discharged_at::date, c.created_at::date)) AS days_since_discharge
+     FROM philhealth_claims c
+     WHERE COALESCE(c.discharged_at::date, c.created_at::date) BETWEEN ?::date AND ?::date
+     ORDER BY c.discharged_at ASC NULLS LAST LIMIT 200`,
+    [start, end]
+  );
+
+  // Aging: unsubmitted/submitted claims by how close they are to day 60.
+  const [agingRows] = await db.query(
+    `SELECT CASE
+              WHEN CURRENT_DATE - COALESCE(discharged_at::date, created_at::date) >= 60 THEN 'over_60'
+              WHEN CURRENT_DATE - COALESCE(discharged_at::date, created_at::date) >= 45 THEN 'd45_59'
+              WHEN CURRENT_DATE - COALESCE(discharged_at::date, created_at::date) >= 30 THEN 'd30_44'
+              ELSE 'under_30' END AS bucket,
+            COUNT(*) AS n
+     FROM philhealth_claims WHERE status IN ('not_submitted', 'submitted', 'returned')
+     GROUP BY 1`
+  );
+  const aging = { under_30: 0, d30_44: 0, d45_59: 0, over_60: 0 };
+  for (const r of agingRows) aging[r.bucket] = Number(r.n);
+
+  const [dayRows] = await db.query(
+    `SELECT to_char(COALESCE(discharged_at::date, created_at::date), 'YYYY-MM-DD') AS day, COUNT(*) AS n
+     FROM philhealth_claims
+     WHERE COALESCE(discharged_at::date, created_at::date) BETWEEN ?::date AND ?::date
+     GROUP BY 1 ORDER BY 1`,
+    [start, end]
+  );
+  const dailySeries = dayRows.map((r) => ({ date: r.day, count: Number(r.n) }));
+
+  const totals = Object.values(byStatus).reduce(
+    (acc, s) => ({
+      count: acc.count + s.count,
+      packageTotal: acc.packageTotal + s.packageTotal,
+      receivedTotal: acc.receivedTotal + s.receivedTotal
+    }),
+    { count: 0, packageTotal: 0, receivedTotal: 0 }
+  );
+  const outstanding = Math.max(0, totals.packageTotal - totals.receivedTotal);
+
+  const analytics = {
+    date: `${start} to ${end}`,
+    range: { start, end },
+    reportTitle: 'PhilHealth Billing Report',
+    periodWord: 'period',
+    custom: true,
+    philhealth: {
+      totals: { ...totals, outstanding },
+      byStatus,
+      byType,
+      aging,
+      claims: claimRows.map((c) => ({
+        id: c.id, name: c.patient_name || `Claim #${c.id}`, status: c.status, claimType: c.claim_type,
+        packageAmount: Number(c.package_amount || 0), amountReceived: Number(c.amount_received || 0),
+        dischargedAt: c.discharged_at, daysSinceDischarge: Number(c.days_since_discharge)
+      }))
+    },
+    dailySeries
+  };
+
+  const text = await summaryService.generateReport(analytics);
+  const id = await Report.save({
+    date: end, report_type: 'philhealth', summary_text: text,
+    total_patients: totals.count, metrics: analytics
+  });
+  return { id, report: text, metrics: analytics, total_patients: totals.count, report_type: 'philhealth', date: end, range: { start, end } };
+}
+
+/**
+ * Items & supplies usage report: everything charged during stays in the
+ * window, grouped by category, with quantities and billable amounts.
+ */
+async function generateItemsReport(startDate, endDate, date) {
+  const { start, end } = resolveRange(startDate, endDate, date);
+
+  const rows = await Admission.itemUsageReport({ from: start, to: end });
+  const byCategory = {};
+  let totalQty = 0, totalAmount = 0;
+  for (const r of rows) {
+    const cat = r.category || 'other';
+    if (!byCategory[cat]) byCategory[cat] = { qty: 0, amount: 0, items: 0 };
+    byCategory[cat].qty += Number(r.total_quantity || 0);
+    byCategory[cat].amount += Number(r.amount || 0);
+    byCategory[cat].items += 1;
+    totalQty += Number(r.total_quantity || 0);
+    totalAmount += Number(r.amount || 0);
+  }
+  // Per-item "admissions" counts overlap, so the stays total is counted
+  // directly: distinct stays that used anything in the window.
+  const [stayRows] = await db.query(
+    `SELECT COUNT(DISTINCT admission_id) AS n FROM admission_items
+     WHERE voided_at IS NULL AND (given_at AT TIME ZONE 'Asia/Manila')::date BETWEEN ?::date AND ?::date`,
+    [start, end]
+  );
+
+  const analytics = {
+    date: `${start} to ${end}`,
+    range: { start, end },
+    reportTitle: 'Items & Supplies Usage Report',
+    periodWord: 'period',
+    custom: true,
+    itemsReport: {
+      totals: {
+        distinctItems: rows.length,
+        totalQuantity: totalQty,
+        totalAmount,
+        stays: Number(stayRows[0]?.n || 0)
+      },
+      byCategory: Object.entries(byCategory)
+        .map(([category, v]) => ({ category, ...v }))
+        .sort((a, b) => b.amount - a.amount),
+      rows: rows.slice(0, 100).map((r) => ({
+        category: r.category || 'other', label: r.label, unit: r.unit || '—',
+        quantity: Number(r.total_quantity), amount: Number(r.amount || 0),
+        charged: r.charged !== false, stays: Number(r.admissions)
+      }))
+    }
+  };
+
+  const text = await summaryService.generateReport(analytics);
+  const id = await Report.save({
+    date: end, report_type: 'items', summary_text: text,
+    total_patients: analytics.itemsReport.totals.stays, metrics: analytics
+  });
+  return { id, report: text, metrics: analytics, total_patients: analytics.itemsReport.totals.stays, report_type: 'items', date: end, range: { start, end } };
+}
+
+/**
+ * Revenue & collections report: every billable transaction in the window —
+ * out-of-pocket collected vs PhilHealth receivable — with a per-day split.
+ */
+async function generateRevenueReport(startDate, endDate, date) {
+  const { start, end } = resolveRange(startDate, endDate, date);
+
+  const [totalsRows] = await db.query(
+    `SELECT COUNT(*) AS tx_count,
+            COALESCE(SUM(total_amount), 0) AS oop_total,
+            COALESCE(SUM(philhealth_total), 0) AS philhealth_total,
+            COUNT(*) FILTER (WHERE admission_id IS NOT NULL) AS admission_txs,
+            COUNT(*) FILTER (WHERE admission_id IS NULL) AS consult_txs,
+            COUNT(DISTINCT patient_id) AS patients
+     FROM consultation_transactions
+     WHERE (transaction_date AT TIME ZONE 'Asia/Manila')::date BETWEEN ?::date AND ?::date`,
+    [start, end]
+  );
+  const t = totalsRows[0] || {};
+  const dailySeries = await revenueDailySeries(start, end);
+
+  const analytics = {
+    date: `${start} to ${end}`,
+    range: { start, end },
+    reportTitle: 'Revenue & Collections Report',
+    periodWord: 'period',
+    custom: true,
+    revenue: {
+      txCount: Number(t.tx_count || 0),
+      oopTotal: Number(t.oop_total || 0),
+      philhealthTotal: Number(t.philhealth_total || 0),
+      total: Number(t.oop_total || 0) + Number(t.philhealth_total || 0),
+      patients: Number(t.patients || 0),
+      admissionTxs: Number(t.admission_txs || 0),
+      consultTxs: Number(t.consult_txs || 0)
+    },
+    dailySeries
+  };
+
+  const text = await summaryService.generateReport(analytics);
+  const id = await Report.save({
+    date: end, report_type: 'revenue', summary_text: text,
+    total_patients: analytics.revenue.patients, metrics: analytics
+  });
+  return { id, report: text, metrics: analytics, total_patients: analytics.revenue.patients, report_type: 'revenue', date: end, range: { start, end } };
+}
+
 module.exports = {
   generateDailyReport,
   generateWeeklyReport,
   generateMonthlyCensusReport,
   generateCustomReport,
-  generateTrimesterReport
+  generateTrimesterReport,
+  generatePhilhealthReport,
+  generateItemsReport,
+  generateRevenueReport,
+  peso
 };

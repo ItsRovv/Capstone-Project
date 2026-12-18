@@ -79,7 +79,7 @@ export function ToastProvider({ children }) {
       className={`pointer-events-auto w-auto min-w-[180px] max-w-[calc(100vw-6rem)] sm:min-w-[220px] sm:max-w-xs flex items-center gap-2.5 pl-3 pr-3.5 py-2 rounded-lg border shadow-lg backdrop-blur-sm ${t.leaving ? 'animate-slide-out-left' : 'animate-slide-up'} ${tones[t.tone]}`}
       role="status"
     >
-      <span className={`w-[18px] h-[18px] inline-flex items-center justify-center rounded-full text-[10px] font-bold flex-shrink-0 ${
+      <span className={`w-[18px] h-[18px] inline-flex items-center justify-center rounded-full text-[11px] font-bold flex-shrink-0 ${
         t.tone === 'success' ? 'bg-emerald-500 text-white'
         : t.tone === 'error' ? 'bg-red-500 text-white'
         : t.tone === 'warning' ? 'bg-amber-500 text-white'

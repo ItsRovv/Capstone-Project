@@ -184,6 +184,128 @@ router.get('/return-visits', requireStaff, async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
+// One consolidated "needs attention" feed for the notification bell: things a
+// staff member should act on soon — births expected at the clinic, missed
+// postpartum visits, PhilHealth claims waiting to be filed or fixed, and
+// danger signs flagged on a discharge checklist. Read-only.
+router.get('/alerts', requireStaff, async (req, res) => {
+  try {
+    const alerts = [];
+    const name = (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim() || 'A patient';
+
+    // Expected deliveries inside 14 days, plus anything up to 7 days overdue.
+    const [eddRows] = await db.execute(
+      `SELECT pa.id AS patient_id, pa.first_name, pa.last_name, p.edd,
+              (CURRENT_DATE - p.edd::date) AS days_over,
+              (CURRENT_DATE >= p.edd::date + 7) AS overdue
+       FROM pregnancies p JOIN patients pa ON pa.id = p.patient_id
+       WHERE p.status = 'Ongoing' AND p.edd IS NOT NULL
+         AND p.edd <= CURRENT_DATE + INTERVAL '14 days'
+         AND p.edd >= CURRENT_DATE - INTERVAL '7 days'
+         AND (
+           NOT EXISTS (SELECT 1 FROM consultations c WHERE c.patient_id = pa.id)
+           OR (SELECT UPPER(c.delivery_location) FROM consultations c
+                WHERE c.patient_id = pa.id ORDER BY c.visit_date DESC LIMIT 1) = 'JLMC'
+         )
+       ORDER BY p.edd ASC LIMIT 25`
+    );
+    for (const r of eddRows) {
+      alerts.push({
+        kind: 'edd',
+        severity: r.overdue ? 'error' : r.days_over >= 0 ? 'warning' : 'info',
+        title: r.overdue
+          ? `${name(r)} is past her EDD`
+          : r.days_over >= 0
+            ? `${name(r)} was due to deliver ${Math.abs(r.days_over) === 0 ? 'today' : `${Math.abs(r.days_over)}d ago`}`
+            : `${name(r)} is expected to deliver soon`,
+        detail: r.overdue ? 'EDD + 7 days — check on her and record the outcome' : `EDD ${ymd(r.edd)}`,
+        patient_id: r.patient_id,
+        patient_name: name(r),
+        at: r.edd
+      });
+    }
+
+    // Postpartum follow-ups that are due or overdue and not done (last 60 days).
+    const [fuRows] = await db.execute(
+      `SELECT f.id AS followup_id, f.admission_id, f.due_at,
+              pa.id AS patient_id, pa.first_name, pa.last_name,
+              (CURRENT_DATE - f.due_at::date) AS days_overdue
+       FROM postpartum_followups f
+       JOIN admissions a ON a.id = f.admission_id
+       JOIN patients pa ON pa.id = a.patient_id
+       WHERE f.done_at IS NULL AND f.missed_at IS NULL AND f.due_at <= NOW()
+         AND f.due_at >= NOW() - INTERVAL '60 days'
+       ORDER BY f.due_at ASC LIMIT 25`
+    );
+    for (const r of fuRows) {
+      alerts.push({
+        kind: 'followup',
+        severity: r.days_overdue > 3 ? 'error' : 'warning',
+        title: `${name(r)} missed a postpartum visit`,
+        detail: `Was due ${ymd(r.due_at)}${r.days_overdue > 0 ? ` · ${r.days_overdue}d overdue` : ' · due today'}`,
+        patient_id: r.patient_id,
+        patient_name: name(r),
+        admission_id: r.admission_id,
+        at: r.due_at
+      });
+    }
+
+    // PhilHealth claims that still need clinic action: not yet filed, or
+    // returned by PhilHealth for correction. Oldest first — the 60-day clock runs.
+    const [claimRows] = await db.execute(
+      `SELECT c.id, c.patient_name, c.status, c.package_amount, c.discharged_at,
+              (CURRENT_DATE - COALESCE(c.discharged_at::date, c.created_at::date)) AS days_since_discharge
+       FROM philhealth_claims c
+       WHERE c.status IN ('not_submitted', 'returned')
+       ORDER BY c.discharged_at ASC NULLS LAST LIMIT 25`
+    );
+    for (const r of claimRows) {
+      const who = r.patient_name || 'A patient';
+      const peso = Number(r.package_amount) > 0 ? ` · ₱${Number(r.package_amount).toLocaleString('en-PH')}` : '';
+      alerts.push({
+        kind: 'claim',
+        severity: r.status === 'returned' ? 'error' : r.days_since_discharge >= 45 ? 'error' : 'warning',
+        title: r.status === 'returned' ? `PhilHealth returned ${who}'s claim` : `File ${who}'s PhilHealth claim`,
+        detail: `${r.status === 'returned' ? 'Needs correcting and resubmitting' : 'Not yet submitted to PhilHealth'}${peso}`,
+        claim_id: r.id,
+        patient_name: r.patient_name || null,
+        at: r.discharged_at
+      });
+    }
+
+    // Danger signs flagged on discharge checklists in the last 14 days —
+    // these patients should have been referred, not sent home.
+    const [dsRows] = await db.execute(
+      `SELECT c.admission_id, c.danger_signs, c.updated_at,
+              pa.id AS patient_id, pa.first_name, pa.last_name
+       FROM discharge_checklists c
+       JOIN admissions a ON a.id = c.admission_id
+       JOIN patients pa ON pa.id = a.patient_id
+       WHERE c.danger_signs IS NOT NULL AND c.danger_signs::text <> '[]'
+         AND c.updated_at >= NOW() - INTERVAL '14 days'
+       ORDER BY c.updated_at DESC LIMIT 15`
+    );
+    for (const r of dsRows) {
+      const signs = Array.isArray(r.danger_signs) ? r.danger_signs : [];
+      alerts.push({
+        kind: 'danger',
+        severity: 'error',
+        title: `Danger sign flagged for ${name(r)}`,
+        detail: `${signs.length} sign${signs.length === 1 ? '' : 's'} recorded on the discharge checklist — confirm referral`,
+        patient_id: r.patient_id,
+        patient_name: name(r),
+        admission_id: r.admission_id,
+        at: r.updated_at
+      });
+    }
+
+    // Worst first, then newest.
+    const rank = { error: 0, warning: 1, info: 2 };
+    alerts.sort((a, b) => rank[a.severity] - rank[b.severity] || new Date(b.at || 0) - new Date(a.at || 0));
+    res.json({ alerts: alerts.slice(0, 40) });
+  } catch (err) { routeError(res, err); }
+});
+
 // Monthly follow-up roster for the consultation module: every recorded
 // next-visit due date inside the requested month — next_visit on normal
 // consultations, prenatal_data.next_visit on prenatal consultations, and
@@ -313,7 +435,7 @@ const ACTIVITY_TABLES = [
   'medications_given', 'labor_entries', 'admission_vitals', 'admission_items',
   'discharge_checklists', 'consultations', 'consultation_transactions',
   'patients', 'pregnancies', 'philhealth_claims', 'patient_images',
-  'postpartum_followups'
+  'postpartum_followups', 'consult_package_claims'
 ];
 
 router.get('/recent-activity', requireStaff, async (req, res) => {
@@ -354,8 +476,16 @@ router.get('/recent-activity', requireStaff, async (req, res) => {
                   WHERE a.table_name = 'pregnancies' AND pr.id = a.record_id),
                 (SELECT trim(p.first_name || ' ' || p.last_name)
                    FROM consultations c JOIN patients p ON p.id = c.patient_id
-                  WHERE a.table_name = 'consultations' AND c.id = a.record_id)
-              ) AS subject
+                  WHERE a.table_name = 'consultations' AND c.id = a.record_id),
+                (SELECT COALESCE(c.patient_name, trim(p.first_name || ' ' || p.last_name))
+                   FROM consult_package_claims c LEFT JOIN patients p ON p.id = c.patient_id
+                  WHERE a.table_name = 'consult_package_claims' AND c.id = a.record_id),
+                (SELECT trim(p.first_name || ' ' || p.last_name)
+                   FROM consultation_transactions c JOIN patients p ON p.id = c.patient_id
+                  WHERE a.table_name = 'consultation_transactions' AND c.id = a.record_id)
+              ) AS subject,
+       a.new_data->>'patient_id' AS patient_id,
+       a.new_data->>'admission_id' AS admission_id
        FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id
        WHERE a.table_name = ANY($1)
        ORDER BY a.created_at DESC LIMIT ${limit}`,

@@ -1,9 +1,9 @@
 ﻿import { useCallback, useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Badge } from '../components/UI/Badge';
-import { PageLoader } from '../components/UI/Spinner';
+import { TableSkeleton } from '../components/UI/Skeleton';
 import { useToast } from '../components/UI/Toast';
 import { monitoringService } from '../services/monitoringService';
 import { apiError } from '../services/api';
@@ -57,6 +57,12 @@ export function PregnancyTrackingForm() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useDraftState('tracking:visit-filter', 'all');
+  const [searchParams] = useSearchParams();
+  // Plain state — the visit search starts fresh on every visit, unless the
+  // notification bell deep-links here with a patient name to find.
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
+  const qParam = searchParams.get('q');
+  useEffect(() => { if (qParam) setSearch(qParam); }, [qParam]);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -77,11 +83,14 @@ export function PregnancyTrackingForm() {
     acc[f.key] = rows.filter((r) => matchesFilter(r, f.key)).length;
     return acc;
   }, {});
-  const visible = rows.filter((r) => matchesFilter(r, filter));
+  const query = search.trim().toLowerCase().replace(/\s+/g, ' ');
+  const visible = rows
+    .filter((r) => matchesFilter(r, filter))
+    .filter((r) => !query || `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase().replace(/\s+/g, ' ').includes(query));
 
   return (
     <div className="h-full flex flex-col">
-      <Topbar title="Pregnancy Tracking" onMenuClick={onOpenMenu} />
+      <Topbar title="Pregnancy Tracking" onMenuClick={onOpenMenu} search={search} onSearchChange={setSearch} />
 
       <div className="flex-1 overflow-y-auto">
         <div className="w-full px-4 md:px-8 py-4 md:py-6 space-y-4">
@@ -110,11 +119,11 @@ export function PregnancyTrackingForm() {
 
           <Card padding="p-0" className="overflow-hidden">
             {loading ? (
-              <PageLoader />
+              <TableSkeleton rows={6} cols={6} bare />
             ) : visible.length === 0 ? (
               <div className="p-10 text-center text-ink-500">
-                <p>No visits in this view.</p>
-                <p className="text-sm mt-1">Patients appear here once a consultation records a next visit date.</p>
+                <p>{query ? 'No patients match this search.' : 'No visits in this view.'}</p>
+                {!query && <p className="text-sm mt-1">Patients appear here once a consultation records a next visit date.</p>}
               </div>
             ) : (
               <div className="overflow-x-auto">

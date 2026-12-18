@@ -234,13 +234,18 @@ function generateReport(analytics) {
     totalPatients,
     newPatients,
     returningPatients,
-    topComplaints,
-    topDiagnoses,
+    topComplaints = [],
+    topDiagnoses = [],
     peakHour: busiest,
     trend,
-    followUpAlerts,
+    followUpAlerts = [],
     reportTitle,
-    periodWord
+    periodWord,
+    operations,
+    dailySeries,
+    philhealth,
+    itemsReport,
+    revenue
   } = analytics;
 
   const period = periodWord || (weekly ? 'week' : 'day');
@@ -253,6 +258,11 @@ function generateReport(analytics) {
   })}\n`;
   report += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
+  // Dedicated operations reports (philhealth / items / revenue) skip the
+  // generic consultation sections — their own detail blocks render below.
+  const dedicated = !!(philhealth || itemsReport || revenue);
+
+  if (!dedicated) {
   report += `📊 PATIENT OVERVIEW\n`;
   report += `────────────────────────────────────────\n`;
   if (totalPatients === 0) {
@@ -303,6 +313,80 @@ function generateReport(analytics) {
     report += `────────────────────────────────────────\n`;
     report += `${fu}\n\n`;
   }
+  } // end !dedicated
+
+  // ── Operations snapshot — every clinic report carries billing + claims so
+  // the owner sees the money side without opening a second report. ──
+  if (!dedicated && (operations?.transactions || operations?.claims)) {
+    report += `💰 BILLING & PHILHEALTH SNAPSHOT\n`;
+    report += `────────────────────────────────────────\n`;
+    const tx = operations.transactions;
+    if (tx) {
+      report += `Transactions: ${tx.count} (${tx.admissionTxs} ward stays, ${tx.consultTxs} consultations).\n`;
+      report += `Collected out-of-pocket: ₱${Number(tx.oopTotal).toLocaleString('en-PH', { minimumFractionDigits: 2 })}\n`;
+      report += `PhilHealth receivable: ₱${Number(tx.philhealthTotal).toLocaleString('en-PH', { minimumFractionDigits: 2 })}\n`;
+    }
+    const cs = operations.claims?.byStatus || {};
+    const claimParts = Object.entries(cs).map(([s, v]) => `${s.replace(/_/g, ' ')}: ${v.count}`).join(', ');
+    if (claimParts) report += `Claims on file: ${claimParts}.\n`;
+    report += `\n`;
+  }
+
+  // ── Dedicated operations reports carry their own detail sections. ──
+  if (philhealth) {
+    report += `🏥 PHILHEALTH BILLING REPORT\n`;
+    report += `────────────────────────────────────────\n`;
+    const t = philhealth.totals || {};
+    report += `Claims on file: ${t.count || 0} — package value ₱${Number(t.packageTotal || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}, received ₱${Number(t.receivedTotal || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}, outstanding ₱${Number(t.outstanding || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}.\n`;
+    const st = Object.entries(philhealth.byStatus || {}).map(([s, v]) => `${s.replace(/_/g, ' ')}: ${v.count}`).join(', ');
+    if (st) report += `By status: ${st}.\n`;
+    const ag = philhealth.aging || {};
+    const agingTotal = (ag.over_30 || 0) + (ag.d30_44 || 0) + (ag.d45_59 || 0) + (ag.over_60 || 0);
+    if (agingTotal) {
+      report += `Filing-clock risk (unsubmitted/submitted/returned): under 30d: ${ag.under_30 || 0}, 30–44d: ${ag.d30_44 || 0}, 45–59d: ${ag.d45_59 || 0}, 60d+: ${ag.over_60 || 0}.\n`;
+    }
+    const top = (philhealth.claims || []).slice(0, 10);
+    if (top.length) {
+      report += `\nClaims in this period:\n`;
+      for (const c of top) {
+        report += `  • ${c.name} — ${c.status.replace(/_/g, ' ')} — ₱${Number(c.packageAmount || 0).toLocaleString('en-PH')} (${c.daysSinceDischarge}d since discharge)\n`;
+      }
+    }
+    report += `\n`;
+  }
+
+  if (itemsReport) {
+    report += `📦 ITEMS & SUPPLIES USAGE\n`;
+    report += `────────────────────────────────────────\n`;
+    const t = itemsReport.totals || {};
+    report += `${t.distinctItems || 0} distinct items across ${t.stays || 0} stays — ${t.totalQuantity || 0} total units, billable value ₱${Number(t.totalAmount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}.\n`;
+    const cats = (itemsReport.byCategory || []).slice(0, 8);
+    if (cats.length) {
+      report += `By category: ${cats.map((c) => `${c.category} (${c.items} items, ₱${Number(c.amount).toLocaleString('en-PH')})`).join('; ')}.\n`;
+    }
+    const top = (itemsReport.rows || []).slice(0, 10);
+    if (top.length) {
+      report += `\nMost used:\n`;
+      for (const r of top) {
+        report += `  • ${r.label} — ${r.quantity} ${r.unit} — ₱${Number(r.amount || 0).toLocaleString('en-PH')}\n`;
+      }
+    }
+    report += `\n`;
+  }
+
+  if (revenue) {
+    report += `💵 REVENUE & COLLECTIONS\n`;
+    report += `────────────────────────────────────────\n`;
+    report += `${revenue.txCount || 0} transactions from ${revenue.patients || 0} patients (${revenue.admissionTxs || 0} ward stays, ${revenue.consultTxs || 0} consultations).\n`;
+    report += `Out-of-pocket collected: ₱${Number(revenue.oopTotal || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}\n`;
+    report += `PhilHealth receivable: ₱${Number(revenue.philhealthTotal || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}\n`;
+    report += `Total billings: ₱${Number(revenue.total || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}\n\n`;
+  }
+
+  const peakTxt = dailySeries && dailySeries.length > 1
+    ? `Busiest day in the period: ${dailySeries.reduce((a, b) => (b.count > a.count ? b : a)).date} (${Math.max(...dailySeries.map((d) => d.count))} consultations).\n`
+    : '';
+  if (peakTxt) report += peakTxt;
 
   report += `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
   report += `End of report — ${header}`;

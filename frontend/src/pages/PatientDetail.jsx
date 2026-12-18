@@ -4,19 +4,22 @@ import { Topbar } from '../components/Topbar';
 import { Card, CardHeader } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
 import { Modal } from '../components/UI/Modal';
-import { PageLoader } from '../components/UI/Spinner';
+import { HoldButton } from '../components/UI/HoldButton';
+import { Skeleton } from '../components/UI/Skeleton';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
 import { patientService } from '../services/patientService';
 import { consultationService } from '../services/consultationService';
 import { pregnancyService } from '../services/pregnancyService';
-import { admissionService } from '../services/admissionService';
+import { admissionService, clinicService } from '../services/admissionService';
 import { StatusChip } from '../components/admission/StatusChip';
+import { Tabs } from '../components/UI/Tabs';
 import { timeAgo } from '../lib/admission';
 import { apiError } from '../services/api';
 import { PatientForm } from '../components/PatientForm';
 import { PatientImagesCard } from '../components/PatientImagesCard';
-import { NewbornBirthCard } from '../components/NewbornBirthCard';
+import { NewbornBirthCard, DELIVERY_TYPE_LABELS } from '../components/NewbornBirthCard';
+import { GA_CLASS_LABELS, NEWBORN_DANGER_SIGNS } from '../components/admission/AdmissionFields';
 import { useAuth } from '../contexts/AuthContext';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDraftState, readFormDraft } from '../hooks/useFormDraft';
@@ -76,6 +79,9 @@ export function PatientDetail() {
   const [consultations, setConsultations] = useState([]);
   const [pregnancies, setPregnancies] = useState([]);
   const [admissions, setAdmissions] = useState([]);
+  const [newborns, setNewborns] = useState([]);
+  const [deliveries, setDeliveries] = useState([]);
+  const [careLabels, setCareLabels] = useState({});
   const [loading, setLoading] = useState(true);
   const initialTab = searchParams.get('tab') || 'overview';
   const [tab, setTab] = useState(initialTab);
@@ -87,22 +93,29 @@ export function PatientDetail() {
   const [editPregnancyOpen, setEditPregnancyOpen] = useState(false);
   const [editingPregnancy, setEditingPregnancy] = useState(null);
   const [viewConsult, setViewConsult] = useState(null);
+  const [deletePregTarget, setDeletePregTarget] = useState(null);
 
   async function load(silent = false) {
     if (!silent) setLoading(true);
     try {
       // Sub-fetches return undefined on failure so a flaky request keeps the
       // last good data instead of wiping the section to empty.
-      const [p, c, pr, ad] = await Promise.all([
+      const [p, c, pr, ad, nb, dl, care] = await Promise.all([
         patientService.get(id),
         consultationService.listForPatient(id).catch(() => undefined),
         pregnancyService.listForPatient(id).catch(() => undefined),
-        admissionService.forPatient(id).catch(() => undefined)
+        admissionService.forPatient(id).catch(() => undefined),
+        patientService.newbornsFor(id).catch(() => undefined),
+        admissionService.deliveriesFor(id).catch(() => undefined),
+        clinicService.options('newborn_care').catch(() => undefined)
       ]);
       setPatient(p);
       if (c !== undefined) setConsultations(c);
       if (pr !== undefined) setPregnancies(pr);
       if (ad !== undefined) setAdmissions(ad);
+      if (nb !== undefined) setNewborns(nb);
+      if (dl !== undefined) setDeliveries(dl);
+      if (care !== undefined) setCareLabels(Object.fromEntries((care || []).map((o) => [o.code, o.label])));
     } catch (err) {
       if (!silent) toast.error(apiError(err, 'Failed to load patient'));
     } finally {
@@ -184,7 +197,6 @@ export function PatientDetail() {
   }
 
   async function handleDeletePregnancy(prId) {
-    if (!window.confirm('Are you sure you want to delete this pregnancy record?')) return;
     try {
       await pregnancyService.remove(id, prId);
       toast.success('Pregnancy record deleted');
@@ -209,7 +221,12 @@ export function PatientDetail() {
       <div className="h-full flex flex-col">
         <Topbar title="Patient" onMenuClick={onOpenMenu} />
         <div className="flex-1 overflow-y-auto p-4 md:p-8">
-          <PageLoader />
+          <div className="w-full max-w-5xl mx-auto space-y-4" aria-hidden="true">
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-10 w-72 rounded-lg" />
+            <Skeleton className="h-48 rounded-xl" />
+            <Skeleton className="h-64 rounded-xl" />
+          </div>
         </div>
       </div>
     );
@@ -252,7 +269,7 @@ export function PatientDetail() {
         <div className="w-full px-4 md:px-8 space-y-4">
           <Card>
             <div className="flex flex-col md:flex-row md:items-center gap-4">
-            <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="flex-1 grid grid-cols-2 lg:grid-cols-4 gap-4">
               <Field label="Date of birth" value={formatDate(patient.date_of_birth)} />
               <Field label="Contact" value={patient.contact_number} />
               <Field label="Address" value={patient.address} />
@@ -261,30 +278,20 @@ export function PatientDetail() {
           </div>
         </Card>
 
-        <div className="flex gap-2 border-b border-ink-100 overflow-x-auto">
-          {[
+        <Tabs
+          tabs={[
             { key: 'overview', label: 'Overview' },
             ...(isStaff ? [] : [{ key: 'consultations', label: 'Recent consultations' }]),
             ...(showAdmissions ? [{ key: 'admissions', label: 'Recent admissions' }] : [])
-          ].map((t) => (
-            <button
-              key={t.key}
-              onClick={() => {
-                setTab(t.key);
-                if (searchParams.has('tab')) {
-                  setSearchParams({}, { replace: true });
-                }
-              }}
-              className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-colors border-b-2 ${
-                tab === t.key
-                  ? 'border-primary-500 text-primary-700'
-                  : 'border-transparent text-ink-500 hover:text-ink-800'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+          ]}
+          active={tab}
+          onChange={(key) => {
+            setTab(key);
+            if (searchParams.has('tab')) {
+              setSearchParams({}, { replace: true });
+            }
+          }}
+        />
 
         {tab === 'overview' && (
           <div className="space-y-4">
@@ -293,6 +300,34 @@ export function PatientDetail() {
 
             {/* Emergency Contact — top of page, all patients */}
             <PersonalInfoCard patient={patient} />
+
+            {/* Babies who stayed at the clinic under this patient's admissions —
+                newborn stays are separate admissions, listed under the mother. */}
+            {newborns.length > 0 && (
+              <Card>
+                <CardHeader title={`Newborn stays (${newborns.length})`} />
+                <div className="divide-y divide-ink-100">
+                  {newborns.map((baby) => (
+                    <Link
+                      key={baby.id}
+                      to={`/patients/${baby.id}`}
+                      className="flex items-center gap-3 px-1 py-2.5 hover:bg-ink-50/60 rounded-lg group"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-ink-900 group-hover:text-primary-700">
+                          {baby.first_name} {baby.last_name}
+                        </p>
+                        <p className="text-xs text-ink-500">
+                          {baby.sex === 'Female' ? 'Girl' : baby.sex === 'Male' ? 'Boy' : baby.sex || 'Newborn'}
+                          {baby.date_of_birth ? ` · born ${formatDate(baby.date_of_birth)}` : ''}
+                        </p>
+                      </div>
+                      {baby.stay && <StatusChip status={baby.stay.status} />}
+                    </Link>
+                  ))}
+                </div>
+              </Card>
+            )}
 
             {/* Recent Consultation — hidden for staff/nurse (clinical privacy) */}
             {!isStaff && (
@@ -309,12 +344,14 @@ export function PatientDetail() {
                 <PregnancyCard
                   patient={patient}
                   pregnancies={pregnancies}
+                  deliveries={deliveries}
+                  careLabels={careLabels}
                   onAddNew={() => setNewPregnancyOpen(true)}
                   onEdit={(pr) => {
                     setEditingPregnancy(pr);
                     setEditPregnancyOpen(true);
                   }}
-                  onDelete={handleDeletePregnancy}
+                  onDelete={(pr) => setDeletePregTarget(pr)}
                   onUpdateStatus={handleUpdatePregnancyStatus}
                 />
               )}
@@ -424,6 +461,34 @@ export function PatientDetail() {
         consultation={viewConsult}
         onClose={() => setViewConsult(null)}
       />
+
+      {/* Delete pregnancy record — hold to confirm */}
+      <Modal
+        open={Boolean(deletePregTarget)}
+        onClose={() => setDeletePregTarget(null)}
+        title="Delete pregnancy record"
+        size="sm"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeletePregTarget(null)}>
+              No
+            </Button>
+            <HoldButton
+              onConfirm={async () => {
+                const prId = deletePregTarget.id;
+                setDeletePregTarget(null);
+                await handleDeletePregnancy(prId);
+              }}
+            >
+              Yes, delete
+            </HoldButton>
+          </>
+        }
+      >
+        <p className="text-ink-700">
+          Delete the pregnancy record for <strong>{patient?.first_name} {patient?.last_name}</strong>? This cannot be undone.
+        </p>
+      </Modal>
     </div>
   );
 }
@@ -439,13 +504,13 @@ function SoapBadge({ consultation }) {
   const hasLegacy = consultation.structured_notes || consultation.chief_complaint;
 
   if (allFilled) {
-    return <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">SOAP</span>;
+    return <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">SOAP</span>;
   }
   if (hasSOAP) {
-    return <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">Partial SOAP</span>;
+    return <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">Partial SOAP</span>;
   }
   if (hasLegacy) {
-    return <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-500 bg-ink-100 border border-ink-200 px-1.5 py-0.5 rounded">Legacy</span>;
+    return <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 bg-ink-100 border border-ink-200 px-1.5 py-0.5 rounded">Legacy</span>;
   }
   return null;
 }
@@ -468,7 +533,69 @@ function PregField({ label, value }) {
   );
 }
 
-function PregnancyCard({ patient, pregnancies, onAddNew, onEdit, onDelete, onUpdateStatus }) {
+const SIZE_CLASS_BADGE = {
+  SGA: 'bg-sky-100 text-sky-800 border-sky-200',
+  AGA: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+  LGA: 'bg-amber-100 text-amber-800 border-amber-200'
+};
+const SIZE_CLASS_LABEL = { SGA: 'SGA', AGA: 'AGA', LGA: 'LGA' };
+const humanize = (s) => String(s || '').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+function ClinicBaby({ baby, careLabels = {} }) {
+  const isDeath = baby.birth_status && baby.birth_status !== 'live';
+  const fields = [
+    ['Sex', baby.sex === 'Female' ? 'Girl' : baby.sex === 'Male' ? 'Boy' : baby.sex || null],
+    ['Weight', baby.weight_grams ? `${(Number(baby.weight_grams) / 1000).toFixed(2)} kg` : null],
+    ['Length', baby.length_cm ? `${baby.length_cm} cm` : null],
+    ['Head / chest / abd.', [baby.head_circumference_cm && `H ${baby.head_circumference_cm}`, baby.chest_circumference_cm && `C ${baby.chest_circumference_cm}`, baby.abdominal_circumference_cm && `A ${baby.abdominal_circumference_cm}`].filter(Boolean).join(' / ') || null],
+    ['APGAR 1 / 5', baby.apgar_1 !== null && baby.apgar_1 !== undefined ? `${baby.apgar_1} / ${baby.apgar_5 ?? '—'}` : null],
+    ['Born', baby.born_at ? formatDateTime(baby.born_at) : null]
+  ].filter(([, v]) => v);
+  return (
+    <div className={`rounded-lg border px-3 py-2.5 ${isDeath ? 'border-red-200 bg-red-50/50' : 'border-ink-100 bg-ink-50/40'}`}>
+      <div className="flex flex-wrap items-center gap-2 mb-1.5">
+        <span className="text-sm font-semibold text-ink-900">{baby.name || 'Baby'}</span>
+        {isDeath && (
+          <span className="rounded-full bg-red-100 border border-red-200 px-2 py-0.5 text-[11px] font-semibold text-red-700 uppercase tracking-wide">
+            {humanize(baby.birth_status)}
+          </span>
+        )}
+        {baby.size_class && SIZE_CLASS_BADGE[baby.size_class] && (
+          <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${SIZE_CLASS_BADGE[baby.size_class]}`}>
+            {SIZE_CLASS_LABEL[baby.size_class] || baby.size_class}
+          </span>
+        )}
+        {baby.stay_admission_id && (
+          <Link to={`/admissions/${baby.stay_admission_id}`} className="text-xs font-medium text-primary-600 hover:underline ml-auto">
+            Newborn stay →
+          </Link>
+        )}
+      </div>
+      {fields.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-1.5">
+          {fields.map(([k, v]) => (
+            <div key={k}>
+              <p className="text-[11px] font-medium uppercase tracking-wide text-ink-400">{k}</p>
+              <p className="text-xs font-medium text-ink-800">{v}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      {(baby.essential_care || []).length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {baby.essential_care.map((code) => (
+            <span key={code} className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800">
+              {careLabels[code] || humanize(code)}
+            </span>
+          ))}
+        </div>
+      )}
+      {baby.notes && <p className="mt-1.5 text-xs text-ink-600">{baby.notes}</p>}
+    </div>
+  );
+}
+
+function PregnancyCard({ patient, pregnancies, deliveries = [], careLabels = {}, onAddNew, onEdit, onDelete, onUpdateStatus }) {
   const [expanded, setExpanded] = useState(pregnancies.length > 0);
   const [savingId, setSavingId] = useState(null);
 
@@ -530,7 +657,7 @@ function PregnancyCard({ patient, pregnancies, onAddNew, onEdit, onDelete, onUpd
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDelete?.(pr.id)}
+                        onClick={() => onDelete?.(pr)}
                         className="p-1.5 rounded-md hover:bg-red-50 text-ink-400 hover:text-red-600 transition-colors"
                         title="Delete"
                       >
@@ -614,6 +741,65 @@ function PregnancyCard({ patient, pregnancies, onAddNew, onEdit, onDelete, onUpd
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+          {/* Babies born here — normal-flow newborns aren't patient records;
+              their birth form lives under the mother's pregnancy history. */}
+          {deliveries.length > 0 && (
+            <div className="rounded-xl border border-primary-100 bg-primary-50/40 p-3 sm:p-4">
+              <p className="text-[11px] font-semibold text-primary-700 uppercase tracking-wider mb-2.5">
+                Babies born at the clinic
+              </p>
+              <div className="space-y-3">
+                {deliveries.map((d) => {
+                  const ga = d.ga_class
+                    ? `${GA_CLASS_LABELS[d.ga_class] || d.ga_class}${d.gestational_age_days ? ` · ${d.gestational_age_days}d` : ''}`
+                    : (d.gestational_age_days ? `~${Math.round(d.gestational_age_days / 7)}wks` : null);
+                  const na = d.newborn_assessment || null;
+                  return (
+                    <div key={d.id} className="rounded-lg border border-ink-100 bg-white p-3">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2.5">
+                        <span className="text-sm font-semibold text-ink-800">
+                          Delivered {formatDateTime(d.delivered_at)}
+                        </span>
+                        {d.delivery_type && (
+                          <span className="text-xs text-ink-500">
+                            {DELIVERY_TYPE_LABELS[d.delivery_type] || d.delivery_type}
+                          </span>
+                        )}
+                        {ga && <span className="text-xs text-ink-500">· {ga}</span>}
+                        {d.stay_status && <StatusChip status={d.stay_status} />}
+                      </div>
+                      {(d.newborns || []).map((baby) => (
+                        <ClinicBaby key={baby.id} baby={baby} careLabels={careLabels} />
+                      ))}
+                      {na && (na.feeding || na.jaundice || (na.danger_signs || []).length > 0) && (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-ink-100 pt-2.5">
+                          <span className="text-[11px] font-semibold text-ink-400 uppercase tracking-wider mr-1">Newborn check</span>
+                          {na.feeding && (
+                            <span className="rounded-full bg-sky-50 border border-sky-100 px-2 py-0.5 text-xs text-sky-800">
+                              Feeding: {na.feeding.replace(/_/g, ' ')}
+                            </span>
+                          )}
+                          {na.jaundice && (
+                            <span className="rounded-full bg-amber-50 border border-amber-100 px-2 py-0.5 text-xs text-amber-800">
+                              Jaundice: {na.jaundice.replace(/_/g, ' ')}
+                            </span>
+                          )}
+                          {(na.danger_signs || []).map((code) => {
+                            const s = NEWBORN_DANGER_SIGNS.find((x) => x.code === code);
+                            return (
+                              <span key={code} className="rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-xs font-medium text-red-700">
+                                {s?.label || code.replace(/_/g, ' ')}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
           {(() => {
@@ -767,7 +953,7 @@ function ConsultationDetailModal({ consultation, onClose }) {
           <p className="text-sm text-ink-500">{formatDateTime(c.visit_date)}</p>
           <div className="flex items-center gap-1.5">
             {c.consultation_type && c.consultation_type !== 'normal' && (
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-primary-700 bg-primary-50 border border-primary-200 px-1.5 py-0.5 rounded">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-primary-700 bg-primary-50 border border-primary-200 px-1.5 py-0.5 rounded">
                 {c.consultation_type}
               </span>
             )}
@@ -778,7 +964,7 @@ function ConsultationDetailModal({ consultation, onClose }) {
         {/* PhilHealth package availed at this visit */}
         {c.philhealth_package && (
           <div className="rounded-lg border border-violet-200 bg-violet-50/50 px-4 py-2.5 flex items-center gap-2">
-            <span className="text-[10px] font-bold text-violet-700 uppercase tracking-wider">PhilHealth package:</span>
+            <span className="text-[11px] font-bold text-violet-700 uppercase tracking-wider">PhilHealth package:</span>
             <span className="text-sm font-semibold text-violet-800">{c.philhealth_package}</span>
           </div>
         )}
@@ -786,7 +972,7 @@ function ConsultationDetailModal({ consultation, onClose }) {
         {/* Chief complaint */}
         {!typedVisit && c.chief_complaint && (
           <div className="rounded-lg bg-ink-50 border border-ink-100 px-4 py-3">
-            <p className="text-[10px] font-bold text-ink-400 uppercase tracking-wider mb-0.5">Chief Complaint</p>
+            <p className="text-[11px] font-bold text-ink-400 uppercase tracking-wider mb-0.5">Chief Complaint</p>
             <p className="text-sm font-medium text-ink-900">{c.chief_complaint}</p>
           </div>
         )}
@@ -826,13 +1012,13 @@ function ConsultationDetailModal({ consultation, onClose }) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {c.diagnosis && (
             <div>
-              <p className="text-[10px] font-bold text-ink-400 uppercase tracking-wider mb-0.5">Diagnosis</p>
+              <p className="text-[11px] font-bold text-ink-400 uppercase tracking-wider mb-0.5">Diagnosis</p>
               <p className="text-sm text-ink-700 whitespace-pre-wrap">{c.diagnosis}</p>
             </div>
           )}
           {c.followUp && (
             <div>
-              <p className="text-[10px] font-bold text-ink-400 uppercase tracking-wider mb-0.5">Follow-up</p>
+              <p className="text-[11px] font-bold text-ink-400 uppercase tracking-wider mb-0.5">Follow-up</p>
               <p className="text-sm text-ink-700 whitespace-pre-wrap">{c.followUp}</p>
             </div>
           )}
@@ -892,7 +1078,7 @@ function PnField({ label, value }) {
   if (!value) return null;
   return (
     <div>
-      <p className="text-[10px] font-bold text-ink-400 uppercase tracking-wider">{label}</p>
+      <p className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">{label}</p>
       <p className="text-sm text-ink-700 whitespace-pre-wrap">{value}</p>
     </div>
   );
@@ -916,7 +1102,7 @@ function PostnatalDataView({ data }) {
       <p className="text-xs font-bold text-primary-700 uppercase tracking-wide">
         Postpartum Care Record — Visit #{data.visit_no || '—'}
       </p>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <PnField label="Visit Date" value={formatDate(data.visit_date)} />
         <PnField label="BP" value={data.bp} />
         <PnField label="Temperature" value={data.temperature ? `${data.temperature}°C` : ''} />
@@ -939,7 +1125,7 @@ function PrenatalDataView({ data }) {
   return (
     <div className="rounded-lg border border-primary-200 bg-primary-50/40 p-3 space-y-3">
       <p className="text-xs font-bold text-primary-700 uppercase tracking-wide">Prenatal Check-up</p>
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <PnField label="Visit Date" value={formatDate(data.visit_date)} />
         <PnField label="AOG by LMP" value={data.aog_lmp} />
         <PnField label="AOG by UTZ" value={data.aog_utz} />
@@ -957,14 +1143,14 @@ function PrenatalDataView({ data }) {
       <PnField label="Hemoglobin Count" value={data.lab_hemoglobin} />
       <PnField label="Urinalysis" value={data.lab_urinalysis} />
       <PnField label="STIs" value={data.lab_stis} />
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <PnField label="Swelling of face/hands" value={yn(data.swelling_face_hands)} />
         <PnField label="Vaginal Bleeding" value={yn(data.vaginal_bleeding)} />
         <PnField label="Vaginal Infection" value={yn(data.vaginal_infection)} />
       </div>
       {data.counseling?.length > 0 && (
         <div>
-          <p className="text-[10px] font-bold text-ink-400 uppercase tracking-wider">Counseling</p>
+          <p className="text-[11px] font-bold text-ink-400 uppercase tracking-wider">Counseling</p>
           <ul className="text-sm text-ink-700 list-disc list-inside">
             {data.counseling.map((c) => <li key={c}>{c}</li>)}
           </ul>
@@ -1029,7 +1215,7 @@ function ConsultationGroups({ consultations, pregnancies, onView }) {
                 <span className={`transition-transform ${open[gi] ? 'rotate-90' : ''}`}>▸</span>
                 {label}
                 {isOngoing && (
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
                     Current
                   </span>
                 )}
@@ -1052,7 +1238,7 @@ function ConsultationGroups({ consultations, pregnancies, onView }) {
                             {c.chief_complaint || 'Consultation'}
                           </p>
                           {c.consultation_type && c.consultation_type !== 'normal' && (
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-pink-700 bg-pink-50 border border-pink-200 px-1.5 py-0.5 rounded flex-shrink-0">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-pink-700 bg-pink-50 border border-pink-200 px-1.5 py-0.5 rounded flex-shrink-0">
                               {c.consultation_type}
                             </span>
                           )}
@@ -1060,7 +1246,7 @@ function ConsultationGroups({ consultations, pregnancies, onView }) {
                         <p className="text-xs text-ink-500 mt-0.5 flex items-center gap-2">
                           <span>{formatDateTime(c.visit_date)}</span>
                           {formatConsultDuration(c) && (
-                            <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-500 bg-ink-100 px-1.5 py-0.5 rounded">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500 bg-ink-100 px-1.5 py-0.5 rounded">
                               {formatConsultDuration(c)} consult
                             </span>
                           )}
@@ -1136,7 +1322,7 @@ function PersonalInfoCard({ patient }) {
     <Card>
       <CardHeader title="Emergency Contact" />
       {info?.emergency_contact?.name ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Field label="Name" value={info.emergency_contact.name} />
           <Field label="Relationship" value={info.emergency_contact.relationship} />
           <Field label="Phone" value={info.emergency_contact.phone} />
@@ -1565,7 +1751,7 @@ function PregnancyForm({ initialData, onSubmit, submitting, onCancel, draftPrefi
                   value={bmi}
                   readOnly
                   placeholder="auto"
-                  className="w-full px-3 py-2 rounded-lg border border-ink-200 bg-ink-50 text-sm text-ink-600 outline-none"
+                  className="w-full px-3 py-2 rounded-lg border border-ink-200 bg-ink-50 text-sm text-ink-600 outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                 />
               </div>
               <div>
@@ -1598,7 +1784,7 @@ function PregnancyForm({ initialData, onSubmit, submitting, onCancel, draftPrefi
                   placeholder="auto-filled from pregnancy #"
                   className="w-full px-3 py-2 rounded-lg border border-ink-200 bg-ink-50 text-sm text-ink-700 outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400 focus:bg-white"
                 />
-                <p className="text-[10px] text-ink-400 mt-0.5">Auto-filled — edit if needed (G-P-A-L format)</p>
+                <p className="text-[11px] text-ink-400 mt-0.5">Auto-filled — edit if needed (G-P-A-L format)</p>
               </div>
             </div>
             <div>

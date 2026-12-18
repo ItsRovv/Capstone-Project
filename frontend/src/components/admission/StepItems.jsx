@@ -5,6 +5,7 @@ import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
 import { Modal } from '../UI/Modal';
 import { Input, Select, Textarea } from '../UI/Input';
+import { LiquidCheck } from '../UI/LiquidCheck';
 import { Icon } from '../Icon';
 import { useToast } from '../UI/Toast';
 import { admissionService } from '../../services/admissionService';
@@ -73,7 +74,7 @@ function Stepper({ value, onChange, label, full = false }) {
       <button type="button" className="h-11 w-10 flex-shrink-0 text-lg text-ink-700 hover:bg-ink-50" onClick={() => onChange(Math.max(1, n - 1))} aria-label="Fewer">−</button>
       <input
         inputMode="numeric"
-        className={`${full ? 'flex-1 min-w-0' : 'w-14'} h-11 text-center text-sm font-semibold outline-none border-x border-ink-200`}
+        className={`${full ? 'flex-1 min-w-0' : 'w-14'} h-11 text-center text-sm font-semibold outline-none border-x border-ink-200 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500`}
         value={value}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, ''))}
         aria-label={`Quantity of ${label}`}
@@ -461,8 +462,8 @@ export function StepItems({
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm font-medium break-words ${isVoid ? 'text-ink-400 line-through' : 'text-ink-900'}`}>
                       {it.label} <span className="font-normal">× {Number(it.quantity)}{it.unit ? ` ${it.unit}` : ''}</span>
-                      {it.unlisted && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 no-underline">Unlisted</span>}
-                      {it.legacy && <span className="ml-2 rounded bg-ink-100 px-1.5 py-0.5 text-[10px] font-semibold text-ink-600">Earlier record</span>}
+                      {it.unlisted && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 no-underline">Unlisted</span>}
+                      {it.legacy && <span className="ml-2 rounded bg-ink-100 px-1.5 py-0.5 text-[11px] font-semibold text-ink-600">Earlier record</span>}
                     </p>
                     <p className="text-xs text-ink-500">
                       {babyStay ? 'Baby' : usedForLabel(it.used_for)} · {formatDateTime(it.given_at)}{it.given_by_name ? ` · ${it.given_by_name}` : ''}
@@ -546,9 +547,8 @@ export function StepItems({
                       key={p.code}
                       className={`flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm cursor-pointer transition-colors ${on ? 'border-primary-300 bg-primary-50/60' : 'border-ink-200 bg-white hover:border-primary-200'} ${savingPackages ? 'opacity-70' : ''}`}
                     >
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+                      <LiquidCheck
+                        className="mt-0.5"
                         checked={on}
                         disabled={savingPackages}
                         onChange={() => togglePackage(p.code)}

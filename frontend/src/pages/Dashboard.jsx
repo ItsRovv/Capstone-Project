@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useOutletContext, Link } from 'react-router-dom';
 import { Card, CardHeader } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
-import { Spinner, PageLoader } from '../components/UI/Spinner';
+import { Spinner } from '../components/UI/Spinner';
+import { Skeleton } from '../components/UI/Skeleton';
 import { Modal } from '../components/UI/Modal';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
@@ -41,7 +42,7 @@ function StatCard({ icon, label, value, hint, tone = 'primary' }) {
         {icon}
       </div>
       <p className="relative text-xs sm:text-sm text-ink-500 font-medium leading-snug">{label}</p>
-      <p className="relative text-2xl sm:text-3xl font-display font-bold text-ink-900 mt-0.5 sm:mt-1">{value}</p>
+      <p className="relative text-2xl sm:text-3xl font-display font-bold text-ink-900 mt-0.5 sm:mt-1 tabular-nums">{value}</p>
       {hint && <p className="text-xs text-ink-500 mt-1">{hint}</p>}
     </Card>
   );
@@ -166,7 +167,9 @@ export function Dashboard() {
   // Column counts follow how many widgets the account can actually see.
   const statCols = { 1: 'lg:grid-cols-1', 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3' }[statCards.length] || 'lg:grid-cols-4';
   const statMobileCols = statCards.length === 1 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2';
-  const actionCols = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2' }[quickActions.length] || 'sm:grid-cols-3';
+  // The sidebar eats ~270px at md/lg, so 3-up only pays off once the
+  // viewport is wide enough for real content width (xl).
+  const actionCols = { 1: 'sm:grid-cols-1', 2: 'sm:grid-cols-2' }[quickActions.length] || 'sm:grid-cols-2 xl:grid-cols-3';
 
 
   async function generateReport() {
@@ -189,7 +192,16 @@ export function Dashboard() {
       <div className="flex-1 overflow-y-auto pb-4 md:pb-8">
         <div className="w-full px-4 md:px-8 pt-4 md:pt-6 space-y-4 sm:space-y-5">
           {loading ? (
-            <PageLoader label="Loading dashboard…" />
+            <div className="space-y-4 sm:space-y-5" aria-hidden="true">
+              <Skeleton className="h-16 sm:h-20 rounded-lg" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-24 sm:h-28 rounded-xl" />
+                ))}
+              </div>
+              <Skeleton className="h-40 rounded-xl" />
+              <Skeleton className="h-56 rounded-xl" />
+            </div>
           ) : (
             <>
               {/* Profile banner */}

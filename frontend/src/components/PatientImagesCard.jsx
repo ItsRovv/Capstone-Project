@@ -181,7 +181,7 @@ export function PatientImagesCard({ patientId, canDelete, pregnancies = [] }) {
                     <span className={`transition-transform ${openGroups[gi] ? 'rotate-90' : ''}`}>▸</span>
                     {title}
                     {isOngoing && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
                         Current
                       </span>
                     )}
@@ -207,7 +207,7 @@ export function PatientImagesCard({ patientId, canDelete, pregnancies = [] }) {
                         </div>
                         <div className="px-2 py-1.5">
                           <p className="text-xs font-medium text-ink-800 truncate">{img.label}</p>
-                          <p className="text-[10px] text-ink-400">{formatDate(img.created_at)}</p>
+                          <p className="text-[11px] text-ink-400">{formatDate(img.created_at)}</p>
                         </div>
                       </button>
                     ))}

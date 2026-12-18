@@ -4,8 +4,10 @@ import { Topbar } from '../components/Topbar';
 import { Card } from '../components/UI/Card';
 import { Button } from '../components/UI/Button';
 import { Modal } from '../components/UI/Modal';
-import { PageLoader, Spinner } from '../components/UI/Spinner';
+import { Spinner } from '../components/UI/Spinner';
+import { Swap, Skeleton } from '../components/UI/Skeleton';
 import { EmptyState } from '../components/UI/EmptyState';
+import { Magnetic } from '../components/UI/Magnetic';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI/Toast';
 import { Input } from '../components/UI/Input';
@@ -28,6 +30,33 @@ function todayISO() {
   return new Date().toISOString().split('T')[0];
 }
 
+function ReportsSkeleton() {
+  return (
+    <div className="space-y-4" aria-hidden="true">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="rounded-xl border border-ink-100 bg-white p-3 sm:p-4 space-y-2">
+            <Skeleton className="h-3 w-2/5" />
+            <Skeleton className="h-6 w-1/3" />
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <Skeleton key={i} className="h-8 w-24 rounded-lg" />
+        ))}
+      </div>
+      {Array.from({ length: 3 }).map((_, i) => (
+        <div key={i} className="rounded-xl border border-ink-100 bg-white p-4 space-y-2.5">
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="h-3 w-2/3" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SummaryCard({ title, value, icon: IconComponent, accent = 'primary', className = '' }) {
   const styles = {
     primary: 'bg-primary-50 text-primary-700 border-primary-100',
@@ -39,7 +68,7 @@ function SummaryCard({ title, value, icon: IconComponent, accent = 'primary', cl
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[11px] sm:text-xs font-bold text-ink-400 uppercase tracking-wider leading-tight">{title}</p>
-          <p className="text-lg sm:text-2xl font-bold text-ink-900 mt-1 break-words leading-tight">{value}</p>
+          <p className="text-lg sm:text-2xl font-bold text-ink-900 mt-1 break-words leading-tight tabular-nums">{value}</p>
         </div>
         <div className={`w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0 rounded-lg border flex items-center justify-center ${styles[accent]}`}>
           <IconComponent width={20} height={20} />
@@ -66,7 +95,8 @@ export function Reports() {
   const [generating, setGenerating] = useState(false);
   const [generated, setGenerated] = useState(null);
   const [viewing, setViewing] = useState(null);
-  const [filter, setFilter] = useDraftState('reports:filter', 'all');
+  // Plain state — report searches start fresh on every visit.
+  const [search, setSearch] = useState('');
 
   async function load(silent = false) {
     if (!silent) setLoading(true);
@@ -100,7 +130,7 @@ export function Reports() {
   }
 
   async function generate() {
-    if ((modal.type === 'custom' || modal.type === 'trimester') && modal.startDate > modal.endDate) {
+    if (['custom', 'trimester', 'philhealth', 'items', 'revenue'].includes(modal.type) && modal.startDate > modal.endDate) {
       toast.error('Start date must be on or before the end date');
       return;
     }
@@ -126,14 +156,6 @@ export function Reports() {
     setViewing(r);
   }
 
-  const filteredReports = filter === 'all'
-    ? reports
-    : reports.filter((r) => {
-        const d = new Date(r.report_date);
-        const yearMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        return yearMonth === filter;
-      });
-
   function groupReportsByDate(items) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -154,21 +176,29 @@ export function Reports() {
     return groups;
   }
 
-  const groupedReports = groupReportsByDate(filteredReports);
+  const query = search.trim().toLowerCase();
+  const visibleReports = query
+    ? reports.filter((r) => {
+        const d = r.report_date ? new Date(r.report_date) : null;
+        const haystack = [
+          r.report_type,
+          r.report_date,                                    // 2026-12-18
+          d && formatDate(d),                               // Dec 18, 2026
+          d && d.toLocaleDateString('en-US', { month: 'long' }), // December
+          d && `${d.getFullYear()}`,
+          r.created_at && formatDate(r.created_at),         // generated date
+          r.total_patients != null && `${r.total_patients} patient`
+        ].filter(Boolean).join(' ').toLowerCase();
+        return haystack.includes(query);
+      })
+    : reports;
+  const groupedReports = groupReportsByDate(visibleReports);
 
-  const monthOptions = (() => {
-    const map = new Map();
-    for (const r of reports) {
-      const d = new Date(r.report_date);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const label = d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
-      if (!map.has(key)) map.set(key, { key, label, count: 0 });
-      map.get(key).count += 1;
-    }
-    return Array.from(map.values()).sort((a, b) => b.key.localeCompare(a.key));
-  })();
-
-  const todayReports = groupedReports.Today.length;
+  const todayReports = reports.filter((r) => {
+    const d = new Date(r.report_date);
+    const t = new Date();
+    return d.getFullYear() === t.getFullYear() && d.getMonth() === t.getMonth() && d.getDate() === t.getDate();
+  }).length;
   const latestReport = reports[0];
 
   return (
@@ -176,18 +206,21 @@ export function Reports() {
       <Topbar
         title="Reports"
         onMenuClick={onOpenMenu}
+        search={search}
+        onSearchChange={setSearch}
         right={
-          <Button onClick={openGenerateModal}>
-            <Icon.FileText width={16} height={16} /> <span className="sm:hidden">Generate</span><span className="hidden sm:inline">Generate report</span>
-          </Button>
+          <Magnetic>
+            <Button onClick={openGenerateModal}>
+              <Icon.FileText width={16} height={16} /> <span className="sm:hidden">Generate</span><span className="hidden sm:inline">Generate report</span>
+            </Button>
+          </Magnetic>
         }
       />
 
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-4 md:pb-8">
         <div className="w-full px-4 md:px-8 space-y-4">
-          {loading ? (
-            <PageLoader />
-          ) : reports.length === 0 ? (
+          <Swap loading={loading} skeleton={<ReportsSkeleton />}>
+          {reports.length === 0 ? (
             <Card>
               <EmptyState
                 icon={<Icon.FileText width={36} height={36} />}
@@ -203,7 +236,7 @@ export function Reports() {
           ) : (
             <>
               {/* Summary cards */}
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
                 <SummaryCard title="Total Reports" value={reports.length} icon={Icon.FileText} accent="primary" />
                 <SummaryCard title="Reports Today" value={todayReports} icon={Icon.Report} accent="emerald" />
                 <SummaryCard
@@ -213,42 +246,6 @@ export function Reports() {
                   accent="ink"
                   className="col-span-2 md:col-span-1"
                 />
-              </div>
-
-              {/* Month filter tabs */}
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => setFilter('all')}
-                  className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-sm font-medium transition-colors border ${
-                    filter === 'all'
-                      ? 'bg-primary-600 text-white border-primary-600'
-                      : 'bg-white text-ink-600 border-ink-200 hover:bg-ink-50'
-                  }`}
-                >
-                  All reports
-                  <span className={`ml-2 text-xs px-1.5 py-0.5 rounded-full ${filter === 'all' ? 'bg-primary-500 text-white' : 'bg-ink-100 text-ink-600'}`}>
-                    {reports.length}
-                  </span>
-                </button>
-                {monthOptions.map((m) => {
-                  const active = filter === m.key;
-                  return (
-                    <button
-                      key={m.key}
-                      onClick={() => setFilter(m.key)}
-                      className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-sm font-medium transition-colors border ${
-                        active
-                          ? 'bg-primary-600 text-white border-primary-600'
-                          : 'bg-white text-ink-600 border-ink-200 hover:bg-ink-50'
-                      }`}
-                    >
-                      {m.label}
-                      <span className={`ml-2 text-xs px-1.5 py-0.5 rounded-full ${active ? 'bg-primary-500 text-white' : 'bg-ink-100 text-ink-600'}`}>
-                        {m.count}
-                      </span>
-                    </button>
-                  );
-                })}
               </div>
 
               {/* Grouped report list */}
@@ -294,15 +291,17 @@ export function Reports() {
                 )}
               </div>
 
-              {filteredReports.length === 0 && (
+              {visibleReports.length === 0 && (
                 <Card>
                   <div className="p-8 text-center text-ink-500">
-                    <p>No {filter === 'all' ? '' : filter} reports found.</p>
+                    <p>No reports match “{search.trim()}”.</p>
+                    <p className="text-sm mt-1">Try a report type, month, or date — e.g. “weekly”, “december”, “2026-11”.</p>
                   </div>
                 </Card>
               )}
             </>
           )}
+          </Swap>
         </div>
       </div>
 
@@ -311,7 +310,7 @@ export function Reports() {
         open={modal.open}
         onClose={() => setModal((m) => ({ ...m, open: false }))}
         title="Generate report"
-        size="lg"
+        size="2xl"
         footer={
           <>
             <Button
@@ -354,9 +353,12 @@ export function Reports() {
               <option value="monthly">Monthly Census</option>
               <option value="custom">Custom date range</option>
               <option value="trimester">Trimester</option>
+              <option value="philhealth">PhilHealth billing</option>
+              <option value="items">Items &amp; supplies usage</option>
+              <option value="revenue">Revenue &amp; collections</option>
             </select>
           </div>
-          {modal.type === 'custom' || modal.type === 'trimester' ? (
+          {['custom', 'trimester', 'philhealth', 'items', 'revenue'].includes(modal.type) ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {modal.type === 'trimester' && (
                 <div>
@@ -421,7 +423,7 @@ export function Reports() {
         open={!!viewing}
         onClose={() => setViewing(null)}
         title={viewing ? `Report · ${formatDate(viewing.report_date)}` : ''}
-        size="lg"
+        size="2xl"
         footer={
           <>
             <Button variant="secondary" onClick={() => setViewing(null)}>

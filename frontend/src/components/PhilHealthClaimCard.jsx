@@ -243,7 +243,7 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
             <div className="flex items-center justify-between mb-2">
               <div>
                 <p className="text-xs font-semibold text-ink-800">{slot.title}</p>
-                <p className="text-[10px] text-ink-400">
+                <p className="text-[11px] text-ink-400">
                   {dragKind === slot.kind ? 'Drop to upload' : slot.hint}
                 </p>
               </div>
@@ -268,7 +268,7 @@ export function PhilHealthClaimCard({ admissionId, canEdit }) {
                         role="button"
                         tabIndex={-1}
                         onClick={(e) => { e.stopPropagation(); onRemove(img); }}
-                        className="absolute top-0.5 right-0.5 hidden group-hover:flex w-5 h-5 items-center justify-center rounded-full bg-ink-900/70 text-white text-[10px]"
+                        className="absolute top-0.5 right-0.5 hidden group-hover:flex w-5 h-5 items-center justify-center rounded-full bg-ink-900/70 text-white text-[11px]"
                       >×</span>
                     )}
                   </button>

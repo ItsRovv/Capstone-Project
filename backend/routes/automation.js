@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { generateDailyReport, generateWeeklyReport } = require('../services/reportService');
-const { runDailyReportJob } = require('../utils/scheduler');
+const { runDailyReportJob, runWeeklyReportJob } = require('../utils/scheduler');
 
 /**
  * Automation routes for n8n (or any external scheduler/orchestrator).
@@ -47,6 +47,20 @@ router.post('/daily-report', async (req, res) => {
   } catch (err) {
     console.error('[automation] daily-report error:', err.message);
     res.status(500).json({ message: 'Daily report job failed' });
+  }
+});
+
+/** Same weekly job the built-in scheduler runs — 7 days ending yesterday. */
+router.post('/weekly-report', async (req, res) => {
+  try {
+    const result = await runWeeklyReportJob();
+    if (!result) {
+      return res.status(500).json({ message: 'Weekly report job failed' });
+    }
+    res.json({ success: true, ...result });
+  } catch (err) {
+    console.error('[automation] weekly-report error:', err.message);
+    res.status(500).json({ message: 'Weekly report job failed' });
   }
 });
 

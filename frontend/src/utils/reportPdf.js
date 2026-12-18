@@ -2,8 +2,9 @@
 // page numbers) instead of screenshotting the web page. The same layout feeds
 // both the PDF and the PNG download, so they always match.
 
-const PW = 595.28;
-const PH = 841.89;
+// Landscape A4 — clinic reports are data-dense, so wide pages beat tall ones.
+const PW = 841.89;
+const PH = 595.28;
 const M = 42;
 const CW = PW - M * 2;
 const FOOT = 52;
@@ -19,6 +20,20 @@ const C = {
 
 const CLINIC = 'Jean Lying-in Maternity Clinic';
 const ADDRESS = 'Tughan, Juban, Sorsogon';
+
+const pesoFmt = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const shortDay = (iso) => {
+  const d = new Date(`${iso}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+const CLAIM_COLORS = {
+  not_submitted: '#D97706', submitted: '#0284C7', returned: '#EA580C',
+  paid: '#059669', denied: '#DC2626'
+};
+const STATUS_LABEL = {
+  not_submitted: 'Not submitted', submitted: 'Submitted', returned: 'Returned',
+  paid: 'Paid', denied: 'Denied'
+};
 
 // jsPDF's built-in fonts only cover Latin text; swap the few symbols we use.
 function clean(v) {
@@ -43,7 +58,8 @@ export function buildReportModel(metrics, date, type) {
   const {
     totalPatients = 0, totalConsultations = 0, uniquePatients = 0, newPatients = 0, returningPatients = 0,
     topComplaints = [], topDiagnoses = [], peakHour, trend, followUpAlerts = [], pregnancy = null,
-    admissions = null, monthly = false, monthYear
+    admissions = null, monthly = false, monthYear, dailySeries = [], operations = null,
+    philhealth = null, itemsReport = null, revenue = null
   } = metrics || {};
 
   const isMonthly = monthly || type === 'monthly';
@@ -51,6 +67,14 @@ export function buildReportModel(metrics, date, type) {
     ? new Date(`${monthYear}-01`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
     : fmtDate(date);
   const kind = isMonthly ? 'Monthly Census' : `${String(type || '').charAt(0).toUpperCase()}${String(type || '').slice(1)} Report`;
+
+  // Dedicated operations reports get their own layouts — the generic
+  // consultation sections don't apply to them.
+  const rangeLabel = metrics?.range ? `${fmtDate(metrics.range.start)} – ${fmtDate(metrics.range.end)}` : headerDate;
+  if (philhealth) return philhealthModel({ kind: 'PhilHealth Billing', headerDate: rangeLabel, m: philhealth });
+  if (itemsReport) return itemsModel({ kind: 'Items & Supplies Usage', headerDate: rangeLabel, m: itemsReport });
+  if (revenue) return revenueModel({ kind: 'Revenue & Collections', headerDate: rangeLabel, m: revenue, daily: dailySeries });
+
   const blocks = [];
 
   blocks.push({
@@ -213,6 +237,192 @@ export function buildReportModel(metrics, date, type) {
     blocks.push({
       kind: 'callout', tone: 'red',
       lines: followUpAlerts.map((a) => ({ text: `Patient #${a.patient_id}: ${a.instruction}` }))
+    });
+  }
+
+  // ── Consultations-by-day chart — the at-a-glance trend every report type
+  // shares. Only meaningful when the window spans more than one day. ──
+  if (dailySeries.length > 1) {
+    blocks.push({ kind: 'section', title: 'Consultations by Day' });
+    blocks.push({
+      kind: 'chart',
+      labels: dailySeries.map((d) => shortDay(d.date)),
+      series: [{ name: 'Consultations', values: dailySeries.map((d) => d.count), color: C.t600 }]
+    });
+  }
+
+  // ── Billing & claims snapshot — ties the clinical report to the money
+  // side of the clinic. ──
+  if (operations && (operations.transactions?.count > 0 || operations.claims)) {
+    blocks.push({ kind: 'section', title: 'Billing & PhilHealth Snapshot' });
+    const tx = operations.transactions || {};
+    blocks.push({
+      kind: 'stats', cols: 3, small: true,
+      items: [
+        { label: 'Transactions', value: tx.count || 0 },
+        { label: 'Collected (OOP)', value: pesoFmt(tx.oopTotal) },
+        { label: 'PhilHealth receivable', value: pesoFmt(tx.philhealthTotal) }
+      ]
+    });
+    const cs = operations.claims?.byStatus || {};
+    const segs = Object.entries(cs)
+      .filter(([, v]) => v.count > 0)
+      .map(([status, v]) => ({ label: STATUS_LABEL[status] || status, value: v.count, color: CLAIM_COLORS[status] || C.ink400 }));
+    if (segs.length) {
+      blocks.push({ kind: 'subhead', text: 'Claims by status (all time)' });
+      blocks.push({ kind: 'stackbar', segments: segs, total: segs.reduce((s, x) => s + x.value, 0) });
+    }
+  }
+
+  return { kind, headerDate, blocks };
+}
+
+/* ── Dedicated report builders ─────────────────────────────────────────────── */
+
+function philhealthModel({ kind, headerDate, m }) {
+  const blocks = [];
+  const t = m.totals || {};
+  blocks.push({
+    kind: 'stats', cols: 4,
+    items: [
+      { label: 'Claims on file', value: t.count || 0 },
+      { label: 'Package value', value: pesoFmt(t.packageTotal) },
+      { label: 'Amount received', value: pesoFmt(t.receivedTotal) },
+      { label: 'Outstanding', value: pesoFmt(t.outstanding) }
+    ]
+  });
+
+  blocks.push({ kind: 'section', title: 'Claims by Status' });
+  const segs = Object.entries(m.byStatus || {})
+    .filter(([, v]) => v.count > 0)
+    .map(([status, v]) => ({
+      label: `${STATUS_LABEL[status] || status} — ${v.count} (${pesoFmt(v.packageTotal)})`,
+      value: v.count,
+      color: CLAIM_COLORS[status] || C.ink400
+    }));
+  if (segs.length) {
+    blocks.push({ kind: 'stackbar', segments: segs, total: segs.reduce((s, x) => s + x.value, 0) });
+  }
+  const statusRows = Object.entries(m.byStatus || {}).map(([status, v]) => [
+    STATUS_LABEL[status] || status, v.count, pesoFmt(v.packageTotal), pesoFmt(v.receivedTotal)
+  ]);
+  if (statusRows.length) {
+    blocks.push({
+      kind: 'table', headers: ['Status', 'Claims', 'Package value', 'Received'],
+      widths: [0.3, 0.18, 0.26, 0.26], align: ['left', 'center', 'right', 'right'],
+      rows: statusRows
+    });
+  }
+
+  const ag = m.aging || {};
+  const agingTotal = (ag.under_30 || 0) + (ag.d30_44 || 0) + (ag.d45_59 || 0) + (ag.over_60 || 0);
+  if (agingTotal) {
+    blocks.push({ kind: 'section', title: 'Filing-Clock Risk' });
+    blocks.push({
+      kind: 'callout', tone: ag.over_60 > 0 || ag.d45_59 > 0 ? 'red' : 'amber',
+      lines: [
+        { text: `Unsubmitted, submitted or returned claims by days since discharge:`, bold: true },
+        `Under 30 days: ${ag.under_30 || 0}  ·  30–44 days: ${ag.d30_44 || 0}  ·  45–59 days: ${ag.d45_59 || 0}  ·  60+ days: ${ag.over_60 || 0}`,
+        'PhilHealth claims must be filed within 60 days of discharge — prioritize the oldest rows.'
+      ]
+    });
+  }
+
+  const types = m.byType || [];
+  if (types.length) {
+    blocks.push({ kind: 'section', title: 'By Claim Type' });
+    blocks.push({
+      kind: 'table', headers: ['Type', 'Claims', 'Package value'],
+      widths: [0.5, 0.2, 0.3], align: ['left', 'center', 'right'],
+      rows: types.map((x) => [x.type.replace(/_/g, ' '), x.count, pesoFmt(x.amount)])
+    });
+  }
+
+  const claims = (m.claims || []).slice(0, 25);
+  if (claims.length) {
+    blocks.push({ kind: 'section', title: `Claims in Period (${m.claims.length > 25 ? 'first 25 of ' + m.claims.length : claims.length})` });
+    blocks.push({
+      kind: 'table', headers: ['Patient', 'Status', 'Package', 'Received', 'Days'],
+      widths: [0.34, 0.18, 0.18, 0.18, 0.12], align: ['left', 'left', 'right', 'right', 'center'],
+      rows: claims.map((c) => [
+        c.name, (STATUS_LABEL[c.status] || c.status), pesoFmt(c.packageAmount),
+        c.amountReceived ? pesoFmt(c.amountReceived) : '—', c.daysSinceDischarge
+      ])
+    });
+  }
+
+  return { kind, headerDate, blocks };
+}
+
+function itemsModel({ kind, headerDate, m }) {
+  const blocks = [];
+  const t = m.totals || {};
+  blocks.push({
+    kind: 'stats', cols: 4,
+    items: [
+      { label: 'Distinct items', value: t.distinctItems || 0 },
+      { label: 'Stays using items', value: t.stays || 0 },
+      { label: 'Total quantity', value: Number(t.totalQuantity || 0).toLocaleString('en-PH') },
+      { label: 'Billable value', value: pesoFmt(t.totalAmount) }
+    ]
+  });
+
+  const cats = (m.byCategory || []).filter((c) => c.amount > 0 || c.qty > 0);
+  if (cats.length) {
+    blocks.push({ kind: 'section', title: 'Usage by Category' });
+    blocks.push({
+      kind: 'hbars',
+      items: cats.slice(0, 10).map((c) => ({
+        label: `${c.category} — ${c.items} item${c.items === 1 ? '' : 's'}`,
+        value: c.amount,
+        hint: `${Number(c.qty).toLocaleString('en-PH')} units · ${pesoFmt(c.amount)}`
+      }))
+    });
+  }
+
+  const rows = (m.rows || []).slice(0, 30);
+  if (rows.length) {
+    blocks.push({ kind: 'section', title: `Item Detail${m.rows.length > 30 ? ` (top 30 of ${m.rows.length})` : ''}` });
+    blocks.push({
+      kind: 'table', headers: ['Item', 'Unit', 'Qty', 'Amount', 'Stays'],
+      widths: [0.38, 0.1, 0.12, 0.2, 0.2], align: ['left', 'center', 'right', 'right', 'center'],
+      rows: rows.map((r) => [r.label, r.unit, Number(r.quantity).toLocaleString('en-PH'), pesoFmt(r.amount), r.stays])
+    });
+  }
+
+  return { kind, headerDate, blocks };
+}
+
+function revenueModel({ kind, headerDate, m, daily }) {
+  const blocks = [];
+  blocks.push({
+    kind: 'stats', cols: 4,
+    items: [
+      { label: 'Transactions', value: m.txCount || 0 },
+      { label: 'Patients billed', value: m.patients || 0 },
+      { label: 'Out-of-pocket', value: pesoFmt(m.oopTotal) },
+      { label: 'PhilHealth receivable', value: pesoFmt(m.philhealthTotal) }
+    ]
+  });
+  blocks.push({
+    kind: 'stats', cols: 3, small: true,
+    items: [
+      { label: 'Total billings', value: pesoFmt(m.total) },
+      { label: 'Ward stay txns', value: m.admissionTxs || 0 },
+      { label: 'Consultation txns', value: m.consultTxs || 0 }
+    ]
+  });
+
+  if (daily && daily.length > 1) {
+    blocks.push({ kind: 'section', title: 'Collections by Day' });
+    blocks.push({
+      kind: 'chart',
+      labels: daily.map((d) => shortDay(d.date)),
+      series: [
+        { name: 'Out-of-pocket', values: daily.map((d) => d.oop), color: C.t600 },
+        { name: 'PhilHealth', values: daily.map((d) => d.philhealth), color: C.t100 }
+      ],
+      money: true
     });
   }
 
@@ -379,6 +589,89 @@ export function layoutReport(model, width) {
       });
       line(M, y, PW - M, y, C.ink300, 1);
       y += 16;
+    } else if (b.kind === 'chart') {
+      // Grouped vertical bar chart. `money` formats axis values as pesos.
+      const plotH = 150, padB = 30, padT = 16;
+      const n = Math.max(b.labels.length, 1);
+      const maxV = Math.max(1, ...b.series.flatMap((s) => s.values));
+      const groupW = CW / n;
+      const barW = Math.min(14, (groupW - 8) / Math.max(b.series.length, 1));
+      const fmtV = b.money
+        ? (v) => (v >= 1000 ? `₱${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `₱${Math.round(v)}`)
+        : (v) => String(Math.round(v));
+      ensure(plotH + padB + 10);
+      // gridlines + y labels
+      for (let g = 0; g <= 3; g++) {
+        const gy = y + padT + plotH - (plotH * g) / 3;
+        line(M, gy, PW - M, gy, C.ink100, 0.5);
+        text(fmtV((maxV * g) / 3), M - 4, gy + 3, { size: 7, color: C.ink400, align: 'right' });
+      }
+      line(M, y + padT + plotH, PW - M, y + padT + plotH, C.ink300, 1);
+      // bars
+      const showVals = n <= 16;
+      b.labels.forEach((lab, i) => {
+        const gx = M + i * groupW + groupW / 2;
+        b.series.forEach((s, si) => {
+          const v = s.values[i] || 0;
+          const h = (v / maxV) * plotH;
+          const bx = gx - (barW * b.series.length) / 2 + si * barW;
+          if (h > 0) rect(bx, y + padT + plotH - h, barW - 1.5, h, { fill: s.color });
+          if (showVals && v > 0) {
+            text(fmtV(v), bx + barW / 2 - 0.75, y + padT + plotH - h - 3, { size: 6.5, color: C.ink600, align: 'center' });
+          }
+        });
+        // x labels — skip crowded ones
+        if (i % Math.ceil(n / 12) === 0 || i === n - 1) {
+          text(lab, gx, y + padT + plotH + 12, { size: 7, color: C.ink500, align: 'center' });
+        }
+      });
+      // legend
+      let lx = M;
+      const ly = y + padT + plotH + padB - 8;
+      b.series.forEach((s) => {
+        rect(lx, ly - 6, 8, 8, { fill: s.color, r: 2 });
+        text(s.name, lx + 12, ly, { size: 7.5, color: C.ink600 });
+        lx += 12 + width(s.name, 7.5, false) + 18;
+      });
+      y += plotH + padB + 10;
+    } else if (b.kind === 'hbars') {
+      // Horizontal bars for ranked lists — label, proportional bar, value hint.
+      const rowH = 20, labelW = 190, barX = M + labelW + 8, barWMax = CW - labelW - 8 - 80;
+      const maxV = Math.max(1, ...b.items.map((i) => i.value));
+      b.items.forEach((it) => {
+        ensure(rowH + 4);
+        text(clean(it.label).slice(0, 46), M + 2, y + 13, { size: 8.5, color: C.ink700 });
+        const w = Math.max(2, (it.value / maxV) * barWMax);
+        rect(barX, y + 5, barWMax, 10, { fill: C.ink100, r: 3 });
+        rect(barX, y + 5, w, 10, { fill: C.t500, r: 3 });
+        text(it.hint || String(it.value), barX + barWMax + 6, y + 13, { size: 8, bold: true, color: C.t800 });
+        y += rowH;
+      });
+      y += 8;
+    } else if (b.kind === 'stackbar') {
+      // One horizontal stacked bar + legend — part-to-whole at a glance.
+      const barH = 16, legendH = 18;
+      const total = Math.max(1, b.total || b.segments.reduce((s, x) => s + x.value, 0));
+      ensure(barH + legendH + 12);
+      let sx = M;
+      b.segments.forEach((s) => {
+        const w = (s.value / total) * CW;
+        if (w > 0) rect(sx, y, w, barH, { fill: s.color });
+        sx += w;
+      });
+      line(M, y + barH, PW - M, y + barH, C.ink200, 0.5);
+      // legend chips wrap
+      let lx = M;
+      let ly = y + barH + 10;
+      b.segments.forEach((s) => {
+        const txt = `${s.label}: ${s.value}`;
+        const w = width(txt, 7.5, false) + 18;
+        if (lx + w > PW - M) { lx = M; ly += 12; }
+        rect(lx, ly - 6, 8, 8, { fill: s.color, r: 2 });
+        text(txt, lx + 12, ly, { size: 7.5, color: C.ink600 });
+        lx += w + 10;
+      });
+      y += barH + legendH + 8;
     }
   }
 
@@ -396,7 +689,7 @@ export function layoutReport(model, width) {
 
 /* ── 3. Renderers ──────────────────────────────────────────────────────────── */
 function renderPdf(JsPDF, pages, title) {
-  const doc = new JsPDF({ unit: 'pt', format: 'a4' });
+  const doc = new JsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
   doc.setProperties({ title, author: CLINIC, subject: 'Clinic report' });
   pages.forEach((ops, i) => {
     if (i > 0) doc.addPage();

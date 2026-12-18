@@ -100,7 +100,7 @@ export function ConsultationTypeModal({ open, patient, loading, onClose, onSelec
                 }`}
               >
                 {t.label}
-                <span className="block text-[10px] font-normal text-ink-400">{t.hint}</span>
+                <span className="block text-[11px] font-normal text-ink-400">{t.hint}</span>
               </button>
             ))}
           </div>

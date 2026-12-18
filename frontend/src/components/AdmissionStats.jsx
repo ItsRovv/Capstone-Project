@@ -59,7 +59,7 @@ export function AdmissionStats() {
         <Button onClick={() => run()} loading={busy}>Show</Button>
       </div>
       {data && (
-        <dl className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <dl className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
           {ROWS.map(([key, label]) => (
             <div key={key} className="rounded-lg border border-ink-200 px-3 py-2">
               <dt className="text-xs text-ink-500">{label}</dt>

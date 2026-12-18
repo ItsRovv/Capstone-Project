@@ -1,6 +1,7 @@
 import { Card } from '../UI/Card';
 import { Button } from '../UI/Button';
 import { Input, Textarea, Select } from '../UI/Input';
+import { LiquidCheck } from '../UI/LiquidCheck';
 import { useEffect, useState } from 'react';
 import { Icon } from '../Icon';
 import { admissionService } from '../../services/admissionService';
@@ -160,7 +161,7 @@ export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave
           <div className="grid sm:grid-cols-2 gap-2">
             {staff.map((m) => (
               <label key={m.id} className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${draft.attendant_ids.includes(Number(m.id)) ? 'border-primary-300 bg-primary-50' : 'border-ink-200 bg-white'}`}>
-                <input type="checkbox" className="h-4 w-4 rounded border-ink-300 text-primary-600" checked={draft.attendant_ids.includes(Number(m.id))} onChange={() => toggle('attendant_ids', Number(m.id))} />
+                <LiquidCheck checked={draft.attendant_ids.includes(Number(m.id))} onChange={() => toggle('attendant_ids', Number(m.id))} />
                 <span>{m.name} <span className="text-ink-500">({String(m.role || '').replace(/_/g, ' ')})</span></span>
               </label>
             ))}
@@ -176,7 +177,7 @@ export function StepDelivery({ draft, setDraft, byGroup, canEdit, saving, onSave
             <div className="grid sm:grid-cols-2 gap-2">
               {PROBLEMS.map((pr) => (
                 <label key={pr.code} className={`flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm cursor-pointer ${draft.problems.includes(pr.code) ? 'border-red-300 bg-red-50 text-red-900' : 'border-ink-200 bg-white text-ink-700'}`}>
-                  <input type="checkbox" className="h-4 w-4 rounded border-ink-300 text-red-600" checked={draft.problems.includes(pr.code)} onChange={() => toggle('problems', pr.code)} />
+                  <LiquidCheck tone="danger" checked={draft.problems.includes(pr.code)} onChange={() => toggle('problems', pr.code)} />
                   <span>{pr.label}</span>
                 </label>
               ))}
@@ -418,9 +419,8 @@ export function StepBaby({ draft, setDraft, byGroup, canEdit, saving, onSave, re
                       disabled ? 'border-ink-200 bg-ink-50 text-ink-400 cursor-not-allowed' : 'cursor-pointer ' + (b.essential_care.includes(c.code) ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-ink-200 bg-white text-ink-700')
                     }`}
                   >
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 h-4 w-4 rounded border-ink-300 text-primary-600"
+                    <LiquidCheck
+                      className="mt-0.5"
                       checked={b.essential_care.includes(c.code)}
                       disabled={disabled}
                       onChange={() => toggleCare(i, c.code)}

@@ -6,12 +6,14 @@ import { Button } from '../components/UI/Button';
 import { Input, Select } from '../components/UI/Input';
 import { Modal } from '../components/UI/Modal';
 import { PageLoader } from '../components/UI/Spinner';
+import { ListSkeleton, Swap } from '../components/UI/Skeleton';
 import { useToast } from '../components/UI/Toast';
 import { useDraftState } from '../hooks/useFormDraft';
 import { admissionService } from '../services/admissionService';
 import api, { apiError } from '../services/api';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { KIND_META, feedSummary, EntryDetails } from '../components/admission/ChartingHistory';
+import { Tabs } from '../components/UI/Tabs';
 
 const TABS = [
   { key: 'charting-activity', label: 'Charting' }
@@ -70,6 +72,11 @@ export function Monitoring() {
   const [dayValue, setDayValue] = useDraftState('monitoring:day', toIso());
   const [weekValue, setWeekValue] = useDraftState('monitoring:week', toIso());
   const [monthValue, setMonthValue] = useDraftState('monitoring:month', lastMonths()[0].value);
+  // Plain state — searches start fresh on every visit, unless deep-linked
+  // with ?q= from the notification bell.
+  const [search, setSearch] = useState(() => searchParams.get('q') || '');
+  const qParam = searchParams.get('q');
+  useEffect(() => { if (qParam) setSearch(qParam); }, [qParam]);
   const [rows, setRows] = useState(null);
   const [viewing, setViewing] = useState(null);
 
@@ -105,21 +112,21 @@ export function Monitoring() {
   // Silent background refresh — monitoring lists stay live.
   useAutoRefresh(() => load(true), 3000);
 
+  const query = search.trim().toLowerCase().replace(/\s+/g, ' ');
+  const visibleRows = rows?.filter((r) =>
+    !query || `${r.first_name || ''} ${r.last_name || ''}`.toLowerCase().replace(/\s+/g, ' ').includes(query)
+  ) ?? null;
+
   return (
     <div className="h-full flex flex-col">
-      <Topbar title="Monitoring" onMenuClick={onOpenMenu} />
+      <Topbar title="Monitoring" onMenuClick={onOpenMenu} search={search} onSearchChange={setSearch} />
       <div className="flex-1 overflow-y-auto pt-3 md:pt-6 pb-6 md:pb-10">
         <div className="w-full px-4 md:px-8 space-y-4">
-          <div className="flex gap-1 border-b border-ink-100 overflow-x-auto">
-            {visibleTabs.map((t) => (
-              <button
-                key={t.key} type="button" onClick={() => setTab(t)}
-                className={`px-4 py-2.5 text-sm font-medium whitespace-nowrap border-b-2 ${tab.key === t.key ? 'border-primary-500 text-primary-700' : 'border-transparent text-ink-500 hover:text-ink-800'}`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            tabs={visibleTabs}
+            active={tab.key}
+            onChange={(key) => setTab(visibleTabs.find((t) => t.key === key))}
+          />
           <Card>
             <div className="flex flex-wrap items-end justify-start gap-3">
               {tab.key === 'charting-activity' ? (
@@ -158,9 +165,10 @@ export function Monitoring() {
               )}
             </div>
           </Card>
-          {!rows ? <PageLoader /> : rows.length === 0 ? (
-            <Card><p className="text-sm text-ink-500 text-center py-6">Nothing in this list.</p></Card>
-          ) : (
+          <Swap loading={!rows} skeleton={<ListSkeleton rows={8} />}>
+          {visibleRows && visibleRows.length === 0 ? (
+            <Card><p className="text-sm text-ink-500 text-center py-6">{query ? 'No patients match this search.' : 'Nothing in this list.'}</p></Card>
+          ) : visibleRows ? (
             <Card padding="p-0" className="overflow-hidden">
               <div className="overflow-x-auto">
                 {tab.key === 'charting-activity' ? (
@@ -176,11 +184,11 @@ export function Monitoring() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-ink-100">
-                      {rows.map((r) => (
+                      {visibleRows.map((r) => (
                         <tr key={`${r.kind}-${r.id}`}>
                           <td className="px-4 py-2.5 whitespace-nowrap">{dt(r.at)}</td>
                           <td className="px-4 py-2.5 whitespace-nowrap">
-                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${KIND_META[r.kind]?.cls || 'bg-ink-100 text-ink-600'}`}>
+                            <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${KIND_META[r.kind]?.cls || 'bg-ink-100 text-ink-600'}`}>
                               {KIND_META[r.kind]?.label || r.kind}
                             </span>
                           </td>
@@ -213,7 +221,7 @@ export function Monitoring() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-ink-100">
-                      {rows.map((r) => {
+                      {visibleRows.map((r, i) => {
                         const type = r.due_kind || 'normal';
                         const typeLabel = type === 'prenatal' ? 'Prenatal' : type === 'postnatal' ? 'Postnatal' : 'Normal';
                         const tone = type === 'prenatal'
@@ -227,7 +235,7 @@ export function Monitoring() {
                           returned: { label: 'Returned', cls: 'bg-emerald-100 text-emerald-800' }
                         }[r.status] || { label: r.status || '—', cls: 'bg-ink-100 text-ink-600' };
                         return (
-                          <tr key={`${r.patient_id}-${r.due_date}-${r.due_kind}`}>
+                          <tr key={`${r.patient_id}-${r.due_date}-${r.due_kind}-${i}`}>
                             <td className="px-4 py-2.5">
                               <Link className="font-medium text-primary-700 hover:underline" to={`/patients/${r.patient_id}`}>
                                 {r.first_name} {r.last_name}
@@ -237,12 +245,12 @@ export function Monitoring() {
                               )}
                             </td>
                             <td className="px-4 py-2.5 whitespace-nowrap">
-                              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${tone}`}>{typeLabel}</span>
+                              <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${tone}`}>{typeLabel}</span>
                             </td>
                             <td className="px-4 py-2.5 whitespace-nowrap">{day(r.due_date)}</td>
                             <td className="px-4 py-2.5 whitespace-nowrap">{r.returned_date ? day(r.returned_date) : '—'}</td>
                             <td className="px-4 py-2.5 whitespace-nowrap">
-                              <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${statusMeta.cls}`}>{statusMeta.label}</span>
+                              <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${statusMeta.cls}`}>{statusMeta.label}</span>
                             </td>
                           </tr>
                         );
@@ -252,7 +260,8 @@ export function Monitoring() {
                 )}
               </div>
             </Card>
-          )}
+          ) : null}
+          </Swap>
         </div>
       </div>
 

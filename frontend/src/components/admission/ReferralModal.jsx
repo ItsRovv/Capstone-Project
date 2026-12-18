@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal } from '../UI/Modal';
 import { Button } from '../UI/Button';
+import { HoldButton } from '../UI/HoldButton';
 import { Input, Textarea } from '../UI/Input';
 import { useToast } from '../UI/Toast';
 import { admissionService } from '../../services/admissionService';
@@ -59,7 +60,7 @@ export function ReferralModal({ open, onClose, admission, context = '', riskLabe
       footer={(
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button variant="danger" onClick={submit} loading={saving} disabled={!form.facility.trim()}>Refer patient</Button>
+          <HoldButton onConfirm={submit} disabled={!form.facility.trim()}>Refer patient</HoldButton>
         </div>
       )}
     >

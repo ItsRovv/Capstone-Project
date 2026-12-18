@@ -273,6 +273,15 @@ router.get('/patient/:patientId', async (req, res) => {
   } catch (err) { routeError(res, err); }
 });
 
+// All deliveries + babies on a patient's stays — the mother's pregnancy
+// history shows these under her record (normal-flow babies aren't patients).
+router.get('/patient/:patientId/deliveries', async (req, res) => {
+  try {
+    const deliveries = await Admission.findDeliveriesForPatient(req.params.patientId);
+    res.json(deliveries);
+  } catch (err) { routeError(res, err); }
+});
+
 // Latest delivery for a patient — used to prefill postpartum/postnatal care.
 router.get('/patient/:patientId/latest-delivery', async (req, res) => {
   try {
@@ -488,8 +497,8 @@ router.get('/:id', loadAdmission(), async (req, res) => {
       discharge, followups, referral, warnings, locked: !svc.isActiveStatus(a.status),
       transaction: stayTransactions[0] || null,
       progress: (await Admission.stepCounts(a.id, { newborn: a.stay_kind === 'newborn' })) || { notes: 0, completeVitals: 0, labor: 0 },
-      checklist: checklist || null, checklistDefinition: svc.CHECKLIST_DEFINITION, dischargeResults: svc.DISCHARGE_RESULTS,
-      checklistStatus: svc.checklistStatus({ checklist, hasDelivery: Boolean(delivery) }),
+      checklist: checklist || null, checklistDefinition: svc.checklistDefinitionFor(a.stay_kind), dischargeResults: svc.DISCHARGE_RESULTS,
+      checklistStatus: svc.checklistStatus({ checklist, hasDelivery: Boolean(delivery), newborn: a.stay_kind === 'newborn' }),
       birth
     };
     res.json(isFrontDesk(req) ? svc.redactBundle(bundle) : bundle);
@@ -788,7 +797,7 @@ router.put('/:id/checklist', requireAdmissionOps, loadAdmission(), async (req, r
     await Admission.saveChecklist(req.params.id, value, req.user.id);
     await audit(req, 'UPDATE', Number(req.params.id), undefined, { checklist: value }, 'discharge_checklists');
     const delivery = await Admission.getDelivery(req.params.id);
-    res.json({ message: 'Checklist saved', status: svc.checklistStatus({ checklist: value, hasDelivery: Boolean(delivery) }) });
+    res.json({ message: 'Checklist saved', status: svc.checklistStatus({ checklist: value, hasDelivery: Boolean(delivery), newborn: req.admission.stay_kind === 'newborn' }) });
   } catch (err) { routeError(res, err); }
 });
 
@@ -1159,7 +1168,7 @@ router.post('/:id/discharge', requireClinicalSigner, loadAdmission(), async (req
     if (conditionProblem) return res.status(400).json({ code: 'BAD_CONDITION', message: conditionProblem });
     const [delivery, settings] = await Promise.all([Admission.getDelivery(a.id), ClinicOption.getSettingsMap()]);
     if (!svc.CHECKLIST_EXEMPT_DISPOSITIONS.includes(value.disposition)) {
-      const check = svc.checklistStatus({ checklist: await Admission.getChecklist(a.id), hasDelivery: Boolean(delivery) });
+      const check = svc.checklistStatus({ checklist: await Admission.getChecklist(a.id), hasDelivery: Boolean(delivery), newborn: a.stay_kind === 'newborn' });
       if (check.dangerPresent.length) {
         return res.status(409).json({
           code: 'DANGER_SIGNS',

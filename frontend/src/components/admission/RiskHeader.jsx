@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import { Modal } from '../UI/Modal';
 import { Button } from '../UI/Button';
+import { HoldButton } from '../UI/HoldButton';
 import { Textarea } from '../UI/Input';
 import { useToast } from '../UI/Toast';
 import { admissionService } from '../../services/admissionService';
 import { apiError } from '../../services/api';
 import { REFERRAL_LEVEL_FLAGS } from '../../lib/admission';
 
-const hoursSince = (date) => Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 3600000));
+// Length of stay so far — hours matter during labor, days once she's settled in.
+const stayLength = (date) => {
+  const h = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 3600000));
+  if (h < 24) return `${h}h ${Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 60000) % 60)}m`;
+  const d = Math.floor(h / 24);
+  return `${d}d ${h % 24}h`;
+};
 
 // Always visible while a stay is open: who, which bed, allergies, active risk flags and the
 // Refer button, so the safety picture and the escape hatch are on every step.
@@ -42,7 +49,7 @@ export function RiskHeader({ admission, record, labelFor, canRecord, canReverse,
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
         <span className="font-semibold text-ink-900">{admission.first_name} {admission.last_name}</span>
         <span className="text-ink-600">{admission.bed_number ? `Bed ${admission.bed_number}` : 'No bed'}</span>
-        <span className="text-ink-600">{hoursSince(admission.admitted_at)} h since admission</span>
+        <span className="text-ink-600">{stayLength(admission.admitted_at)} since admission</span>
         {allergies && (
           <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-xs font-semibold text-red-800">
             Allergy: {allergies}
@@ -81,7 +88,7 @@ export function RiskHeader({ admission, record, labelFor, canRecord, canReverse,
         footer={(
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setReverseOpen(false)}>Cancel</Button>
-            <Button onClick={reverse} loading={busy} disabled={reason.trim().length < 3}>Reverse referral</Button>
+            <HoldButton onConfirm={reverse} disabled={reason.trim().length < 3}>Hold to reverse</HoldButton>
           </div>
         )}
       >

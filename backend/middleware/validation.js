@@ -1,5 +1,5 @@
 const Joi = require('joi');
-const { CHECKLIST_ITEMS, DANGER_SIGNS, DISCHARGE_RESULTS, ITEM_UNITS } = require('../services/admissionService');
+const { CHECKLIST_ITEMS, DANGER_SIGNS, NEWBORN_CHECKLIST_ITEMS, NEWBORN_DANGER_SIGNS, DISCHARGE_RESULTS, ITEM_UNITS } = require('../services/admissionService');
 const { sanitizeObject, sanitizeDeep } = require('../utils/sanitizer');
 const { REQUIRED_VITALS, VALID_RANGES } = require('../config/clinicalThresholds');
 
@@ -426,8 +426,8 @@ const midwifeNoteSchema = Joi.object({
 }).unknown(false);
 
 const checklistSchema = Joi.object({
-  items: Joi.object(Object.fromEntries(CHECKLIST_ITEMS.map((i) => [i.code, Joi.boolean()]))).unknown(false).default({}),
-  danger_signs: Joi.array().items(Joi.string().valid(...DANGER_SIGNS.map((d) => d.code))).unique().max(DANGER_SIGNS.length).default([])
+  items: Joi.object(Object.fromEntries([...CHECKLIST_ITEMS, ...NEWBORN_CHECKLIST_ITEMS].map((i) => [i.code, Joi.boolean()]))).unknown(false).default({}),
+  danger_signs: Joi.array().items(Joi.string().valid(...[...DANGER_SIGNS, ...NEWBORN_DANGER_SIGNS].map((d) => d.code))).unique().max(DANGER_SIGNS.length + NEWBORN_DANGER_SIGNS.length).default([])
 }).unknown(false);
 
 const MEMBRANES = ['not_checked', 'intact', 'ruptured_clear', 'ruptured_meconium', 'ruptured_bloody', 'unknown', 'ruptured'];

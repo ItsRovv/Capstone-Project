@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from './UI/Button';
 import { Textarea, Select } from './UI/Input';
+import { LiquidCheck } from './UI/LiquidCheck';
 import { PHILHEALTH_PACKAGES } from '../constants/philhealthPackages';
 import { VITAMINS } from '../constants/vitamins';
 import { clinicService } from '../services/admissionService';
@@ -229,7 +230,7 @@ export function TransactionForm({
       {/* Doctor's prescription from the linked consultation — guides the frontdesk */}
       {selectedConsultation && (selectedConsultation.prescription || selectedConsultation.diagnosis) && (
         <div className="rounded-lg bg-teal-50 border border-teal-200 px-4 py-3">
-          <p className="text-[10px] font-bold text-teal-600 uppercase tracking-wider mb-1">Doctor's Prescription (from consultation)</p>
+          <p className="text-[11px] font-bold text-teal-600 uppercase tracking-wider mb-1">Doctor's Prescription (from consultation)</p>
           {selectedConsultation.diagnosis && (
             <p className="text-sm text-ink-700 mb-1">
               <span className="font-semibold">Diagnosis:</span> {selectedConsultation.diagnosis}
@@ -259,11 +260,9 @@ export function TransactionForm({
                 className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-ink-50/60"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <input
-                    type="checkbox"
+                  <LiquidCheck
                     checked={selected}
                     onChange={() => toggleVitamin(v.id)}
-                    className="w-4 h-4 rounded border-ink-300 text-primary-600 focus:ring-primary-400"
                   />
                   <p className="text-sm font-medium text-ink-900 truncate">{v.label}</p>
                 </div>
@@ -368,11 +367,9 @@ export function TransactionForm({
               className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-ink-50/60 cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <input
-                  type="checkbox"
+                <LiquidCheck
                   checked={selectedCodes.has(pkg.code)}
                   onChange={() => togglePackage(pkg.code)}
-                  className="w-4 h-4 rounded border-ink-300 text-primary-600 focus:ring-primary-400"
                 />
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink-900 truncate">{pkg.label}</p>

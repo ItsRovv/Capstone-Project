@@ -250,7 +250,7 @@ export function ConsultationForm({
       {/* Pregnancy context banner */}
       {contextHint && (
         <div className="rounded-lg bg-primary-50 border border-primary-200 px-4 py-3">
-          <p className="text-[10px] font-bold text-primary-500 uppercase tracking-wider mb-0.5">Patient Context</p>
+          <p className="text-[11px] font-bold text-primary-500 uppercase tracking-wider mb-0.5">Patient Context</p>
           <p className="text-sm font-semibold text-primary-800">
             {contextHint}
           </p>

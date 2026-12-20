@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { JLMCLogo } from './JLMCLogo';
 import { peso, formatDateTime, formatDay } from '../lib/admission';
+import { useAuth } from '../contexts/AuthContext';
 
 // Print-only transaction receipt sized for an 80mm thermal roll
 // (hidden on screen, shown by @media print). Black and white so it copies
@@ -31,6 +32,11 @@ function ChargeLine({ label, qty, unit, amount, note }) {
 }
 
 export function ReceiptPrint({ transaction: t, patient, admission, consultation, settings = {} }) {
+  const { user } = useAuth();
+  // The receipt is dated and issued at the moment it's printed — mount time
+  // is the print press, captured once so re-renders don't drift it.
+  const printedAt = useRef(new Date()).current;
+  const staffName = user?.name || '';
   // While mounted (only ever during receipt printing), claim an 80mm roll
   // page size and flag <body> during the print dialog so print CSS can hide
   // everything except this receipt (it is portaled outside #root).
@@ -106,7 +112,7 @@ export function ReceiptPrint({ transaction: t, patient, admission, consultation,
         <p className="text-[11px] font-bold uppercase tracking-wide mt-1.5 border-y border-black py-[3px]">Transaction Receipt</p>
         <div className="flex justify-between text-[9px] mt-1">
           <span>No. R-{String(t.id).padStart(4, '0')}</span>
-          <span>{formatDateTime(t.transaction_date)}</span>
+          <span>{formatDateTime(printedAt)}</span>
         </div>
       </header>
 
@@ -203,8 +209,8 @@ export function ReceiptPrint({ transaction: t, patient, admission, consultation,
       <section className="mt-4 text-[9px] leading-snug">
         <p>Received by (patient / guardian): ______________________</p>
         <div className="flex gap-2 mt-1">
-          <p className="flex-1">Issued by (staff): ______________________</p>
-          <p className="shrink-0">Date: ____________</p>
+          <p className="flex-1">Issued by (staff): {staffName || '______________________'}</p>
+          <p className="shrink-0">Date: {printedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
         </div>
       </section>
 

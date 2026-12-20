@@ -673,12 +673,11 @@ export function DoctorConsultations() {
         });
       }
 
-      // 2. Mark queue done
+      // 2. Mark queue done — no auto-advance: the doctor presses "Serve
+      // patient" on the up-next card when they're ready for the next one.
       await queueService.updateStatus(currentServing.id, 'done');
-
-      // 3. Auto-advance next patient if available
       if (nextWaiting) {
-        await queueService.updateStatus(nextWaiting.id, 'serving');
+        toast.info('Queue paused — press "Serve patient" when ready for the next one');
       }
 
       // 4. Auto-create transaction — explicit items picked in the form win;

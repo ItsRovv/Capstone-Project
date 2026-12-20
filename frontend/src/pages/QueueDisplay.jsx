@@ -152,7 +152,6 @@ export function QueueDisplay() {
   const [keyInput, setKeyInput] = useState('');
   const [soundOn, setSoundOn] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [callFlash, setCallFlash] = useState(null);
   const servingRef = useRef({ id: null, callAt: null });
   const speakTimer = useRef(null);
   const armedRef = useRef(false);
@@ -177,18 +176,13 @@ export function QueueDisplay() {
         const isNewCall = serving && serving.id !== prev.id;
         const isRecall = serving && !isNewCall && callAt && callAt !== prev.callAt;
         servingRef.current = { id: serving ? serving.id : null, callAt };
-        if (serving && (isNewCall || isRecall)) {
-          // Flash shows a call was detected even before sound is armed —
-          // separates "detection works" from "audio blocked".
-          setCallFlash({ num: serving.queue_number, recall: isRecall, at: Date.now() });
-          if (armedRef.current) {
-            chime();
-            const msg = isRecall
-              ? `Attention please — number ${serving.queue_number}, proceed to the consultation room`
-              : `Now serving number ${serving.queue_number}`;
-            clearTimeout(speakTimer.current);
-            speakTimer.current = setTimeout(() => speak(msg), CHIME_MS);
-          }
+        if (serving && (isNewCall || isRecall) && armedRef.current) {
+          chime();
+          const msg = isRecall
+            ? `Attention please — number ${serving.queue_number}, proceed to the consultation room`
+            : `Now serving number ${serving.queue_number}`;
+          clearTimeout(speakTimer.current);
+          speakTimer.current = setTimeout(() => speak(msg), CHIME_MS);
         }
       } catch {
         if (alive) setError(true);
@@ -198,13 +192,6 @@ export function QueueDisplay() {
     const t = setInterval(load, POLL_MS);
     return () => { alive = false; clearInterval(t); clearTimeout(speakTimer.current); };
   }, [key]);
-
-  // Flash badge fades after a few seconds.
-  useEffect(() => {
-    if (!callFlash) return undefined;
-    const t = setTimeout(() => setCallFlash(null), 5000);
-    return () => clearTimeout(t);
-  }, [callFlash]);
 
   // Track fullscreen so the toggle icon reflects the current state.
   useEffect(() => {
@@ -355,12 +342,6 @@ export function QueueDisplay() {
           )}
         </section>
       </main>
-      )}
-
-      {callFlash && (
-        <div className="fixed bottom-16 left-1/2 -translate-x-1/2 rounded-full border border-amber-300/50 bg-amber-400/90 px-5 py-2 text-sm font-bold text-amber-950 shadow-lift animate-pulse">
-          ♪ Calling #{callFlash.num}{callFlash.recall ? ' again' : ''}
-        </div>
       )}
 
       <button

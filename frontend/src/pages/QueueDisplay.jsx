@@ -128,6 +128,7 @@ export function QueueDisplay() {
   const [needsKey, setNeedsKey] = useState(false);
   const [keyInput, setKeyInput] = useState('');
   const [soundOn, setSoundOn] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const servingRef = useRef({ id: null, callAt: null });
   const speakTimer = useRef(null);
   const armedRef = useRef(false);
@@ -169,6 +170,21 @@ export function QueueDisplay() {
     return () => { alive = false; clearInterval(t); clearTimeout(speakTimer.current); };
   }, [key]);
 
+  // Track fullscreen so the toggle icon reflects the current state.
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+
   // Warm the speech-voice list — getVoices() populates asynchronously.
   useEffect(() => {
     const warm = () => window.speechSynthesis?.getVoices();
@@ -207,7 +223,7 @@ export function QueueDisplay() {
           </div>
           <div className="min-w-0">
             <p className="font-display font-bold text-2xl leading-tight truncate text-white">Jean Lying-in Maternity Clinic</p>
-            <p className="text-sm text-primary-100">Please wait for your number — no need to approach the desk</p>
+            <p className="text-sm text-primary-100">Please wait for your number</p>
           </div>
         </div>
         <Clock />
@@ -300,6 +316,22 @@ export function QueueDisplay() {
         </section>
       </main>
       )}
+
+      <button
+        onClick={toggleFullscreen}
+        title={isFullscreen ? 'Exit fullscreen (F11)' : 'Fullscreen (F11)'}
+        aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+        className="fixed bottom-4 left-4 flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-2 text-sm text-white backdrop-blur hover:bg-white/25 transition-colors"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          {isFullscreen ? (
+            <><path d="M9 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4" /><path d="M15 11l6 6m0-6-6 6" /></>
+          ) : (
+            <><path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M21 8V5a2 2 0 0 0-2-2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" /><path d="M16 21h3a2 2 0 0 0 2-2v-3" /></>
+          )}
+        </svg>
+        {isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+      </button>
 
       {!soundOn && (
         <button

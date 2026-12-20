@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>JLMC Chime Lab</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f1ea; color: #123; max-width: 720px; margin: 40px auto; padding: 0 20px; }
+  h1 { font-size: 22px; }
+  .hint { color: #666; font-size: 14px; margin-bottom: 24px; }
+  .chime { display: flex; align-items: center; gap: 16px; background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+  .chime .num { font-size: 20px; font-weight: 800; color: #0A8990; width: 28px; }
+  .chime .name { flex: 1; font-weight: 600; }
+  .chime .desc { font-size: 12px; color: #888; }
+  button { background: #0A8990; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #077079; }
+</style>
+</head>
+<body>
+<h1>Queue chime candidates</h1>
+<p class="hint">Click Play on each — tell me the number you like best (e.g. "#3"). All are synthesized live with WebAudio, no files needed.</p>
+<div id="list"></div>
+<script>
+let ctx = null;
+function ac() { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; }
+
+// ── Building blocks ──────────────────────────────────────────────
+// Simple enveloped oscillator note
+function tone(freq, t, dur, vol = 0.2, type = 'sine') {
+  const c = ac(), o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+
+// FM bell — carrier + modulator gives a real bell timbre
+function fmBell(freq, t, dur = 1.6, vol = 0.25) {
+  const c = ac();
+  const car = c.createOscillator(), mod = c.createOscillator();
+  const mg = c.createGain(), g = c.createGain();
+  car.frequency.value = freq;
+  mod.frequency.value = freq * 3.01;         // inharmonic bell partial
+  mg.gain.setValueAtTime(freq * 1.8, t);
+  mg.gain.exponentialRampToValueAtTime(1, t + dur);
+  mod.connect(mg).connect(car.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  car.connect(g).connect(c.destination);
+  car.start(t); mod.start(t); car.stop(t + dur + 0.1); mod.stop(t + dur + 0.1);
+}
+
+// Current implementation: sine + partials, ascending motif
+function chimeCurrent() {
+  const c = ac();
+  const bell = (f, t, dur = 1.1, vol = 0.2) => {
+    [[1,1],[2.76,0.32],[5.4,0.1]].forEach(([r, gg]) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type='sine'; o.frequency.value = f*r;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(vol*gg, t+0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t+dur+0.05);
+    });
+  };
+  const motif = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+  motif.forEach((f,i) => bell(f, c.currentTime + i*0.17, i>=4?1.5:0.85));
+}
+
+// ── Candidates ───────────────────────────────────────────────────
+const candidates = [
+  { name: 'Current — ascending bell motif', desc: 'What the TV plays now', fn: chimeCurrent },
+  {
+    name: 'Classic ding-dong', desc: 'Two-note counter bell, repeated twice — the familiar shop/clinic call',
+    fn: () => { const c = ac(); const seq = [659.25, 523.25, 659.25, 523.25];
+      seq.forEach((f,i) => fmBell(f, c.currentTime + i*0.55, 1.2, 0.22)); }
+  },
+  {
+    name: 'Glockenspiel rise', desc: 'Light mallet arpeggio C-E-G-C, bright and short',
+    fn: () => { const c = ac(); const seq = [523.25, 659.25, 783.99, 1046.5];
+      seq.forEach((f,i) => { tone(f, c.currentTime+i*0.14, 0.7, 0.18); tone(f*2, c.currentTime+i*0.14, 0.4, 0.05); });
+      tone(1318.5, c.currentTime+0.56, 1.2, 0.15); }
+  },
+  {
+    name: 'FM church bell', desc: 'Deep FM-synthesized bell — richest, most "real bell" tone',
+    fn: () => { const c = ac(); const seq = [392, 523.25, 659.25, 783.99];
+      seq.forEach((f,i) => fmBell(f, c.currentTime+i*0.3, 2.2, 0.18)); }
+  },
+  {
+    name: 'Attention triple', desc: 'Three quick rising pairs — impossible to ignore',
+    fn: () => { const c = ac();
+      [0, 0.9, 1.8].forEach((base) => { fmBell(659.25, c.currentTime+base, 0.7, 0.2); fmBell(987.77, c.currentTime+base+0.22, 0.9, 0.2); }); }
+  },
+  {
+    name: 'Soft piano call', desc: 'Warm triangle-wave motif — gentle but clear',
+    fn: () => { const c = ac(); const seq = [523.25, 587.33, 659.25, 783.99];
+      seq.forEach((f,i) => { tone(f, c.currentTime+i*0.22, 0.9, 0.16, 'triangle'); tone(f/2, c.currentTime+i*0.22, 0.9, 0.05, 'sine'); }); }
+  },
+  {
+    name: 'Ding-dong-ding', desc: 'Bell pair + high resolve — clinic "number please" style',
+    fn: () => { const c = ac();
+      fmBell(783.99, c.currentTime, 1.0, 0.2); fmBell(659.25, c.currentTime+0.4, 1.0, 0.2);
+      fmBell(783.99, c.currentTime+0.8, 1.0, 0.2); fmBell(1046.5, c.currentTime+1.2, 1.6, 0.22); }
+  },
+  {
+    name: 'Two-bell harmony', desc: 'Perfect-fifth bells together — full, warm chord call',
+    fn: () => { const c = ac(); const seq = [[523.25,783.99],[659.25,987.77],[783.99,1174.7]];
+      seq.forEach(([a,b],i) => { fmBell(a, c.currentTime+i*0.5, 1.4, 0.14); fmBell(b, c.currentTime+i*0.5, 1.4, 0.1); });
+      fmBell(1046.5, c.currentTime+1.5, 2.0, 0.18); fmBell(1568, c.currentTime+1.5, 1.6, 0.08); }
+  },
+  {
+    name: 'Marimba run', desc: 'Warm wooden mallet — soft ascending run, organic feel',
+    fn: () => { const c = ac(); const seq = [392, 523.25, 659.25, 783.99, 1046.5];
+      seq.forEach((f,i) => { tone(f, c.currentTime+i*0.11, 0.5, 0.2, 'sine'); tone(f*4, c.currentTime+i*0.11, 0.12, 0.03, 'sine'); });
+      tone(1318.5, c.currentTime+0.55, 1.0, 0.16, 'sine'); }
+  },
+  {
+    name: 'Harp glissando', desc: 'Quick upward string sweep into a sustained high note',
+    fn: () => { const c = ac();
+      for (let i = 0; i < 14; i++) {
+        const f = 523.25 * Math.pow(2, i/12);
+        tone(f, c.currentTime + i*0.045, 0.35, 0.09, 'triangle');
+      }
+      fmBell(2093, c.currentTime + 0.7, 2.2, 0.14); }
+  },
+  {
+    name: 'Retro arcade', desc: 'Square-wave arpeggio — playful, game-show energy',
+    fn: () => { const c = ac(); const seq = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+      seq.forEach((f,i) => { tone(f, c.currentTime+i*0.13, 0.18, 0.12, 'square'); tone(f, c.currentTime+i*0.13, 0.3, 0.06, 'triangle'); });
+      tone(1318.5, c.currentTime+0.78, 0.5, 0.1, 'square'); }
+  },
+  {
+    name: 'Gong + chime', desc: 'Deep ceremonial gong underneath a bright bell — dignified',
+    fn: () => { const c = ac();
+      [98, 147, 196, 294].forEach((f,i) => { const o=c.createOscillator(),g=c.createGain();
+        o.type='sine'; o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.12/(i+1), c.currentTime+0.4);
+        g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime+3.5);
+        o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime+3.6); });
+      [523.25, 783.99, 1046.5].forEach((f,i) => fmBell(f, c.currentTime+0.5+i*0.35, 1.8, 0.16)); }
+  },
+  {
+    name: 'Celesta music box', desc: 'Soft music-box motif — calm, pretty, gentle',
+    fn: () => { const c = ac(); const seq = [1046.5, 1318.5, 1568, 2093];
+      seq.forEach((f,i) => { tone(f, c.currentTime+i*0.18, 1.2, 0.1, 'sine'); tone(f*2, c.currentTime+i*0.18, 0.5, 0.03, 'sine'); }); }
+  },
+  {
+    name: 'Triple ting', desc: 'Three bright "ting" strikes — urgent but polite',
+    fn: () => { const c = ac(); [0, 0.45, 0.9].forEach(t => {
+      fmBell(1568, c.currentTime+t, 0.9, 0.2); fmBell(2349, c.currentTime+t, 0.5, 0.06); }); }
+  },
+  {
+    name: 'Orchestral hit', desc: 'Bell chord stab with shimmer tail — dramatic entrance',
+    fn: () => { const c = ac();
+      [523.25, 659.25, 783.99, 1046.5].forEach(f => fmBell(f, c.currentTime, 2.5, 0.09));
+      [1568, 2093].forEach(f => { const o=c.createOscillator(),g=c.createGain(); o.type='sine';o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,c.currentTime+0.05); g.gain.exponentialRampToValueAtTime(0.05,c.currentTime+0.15);
+        g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+2.0); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime+2.1); }); }
+  },
+  {
+    name: 'Whistle chirp', desc: 'Rising sine glide — like a service whistle, very attention-grabbing',
+    fn: () => { const c = ac(); const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(700, c.currentTime);
+      o.frequency.exponentialRampToValueAtTime(1568, c.currentTime + 0.35);
+      g.gain.setValueAtTime(0.0001, c.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.22, c.currentTime + 0.05);
+      g.gain.setValueAtTime(0.22, c.currentTime + 0.3);
+      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.6);
+      o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.65);
+      fmBell(2093, c.currentTime + 0.45, 1.4, 0.12); }
+  },
+  {
+    name: 'Shave & a haircut', desc: 'Rhythmic knock pattern — instantly recognizable call',
+    fn: () => { const c = ac(); const knock = (t, v=0.25) => {
+      const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.setValueAtTime(180,t); o.frequency.exponentialRampToValueAtTime(90,t+0.08);
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+0.005); g.gain.exponentialRampToValueAtTime(0.0001,t+0.15);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t+0.2); };
+      knock(c.currentTime); knock(c.currentTime+0.18); knock(c.currentTime+0.36); knock(c.currentTime+0.54);
+      knock(c.currentTime+0.72, 0.28); knock(c.currentTime+0.9, 0.28); fmBell(1046.5, c.currentTime+1.0, 1.2, 0.1); }
+  },
+  {
+    name: 'Westminster chime', desc: 'Classic clock-tower quarter motif — formal, familiar',
+    fn: () => { const c = ac(); const seq = [[659.25,0],[523.25,0.4],[587.33,0.8],[523.25,1.2]];
+      seq.forEach(([f,t]) => { fmBell(f, c.currentTime+t, 1.4, 0.18); fmBell(f*2, c.currentTime+t, 0.7, 0.05); });
+      fmBell(783.99, c.currentTime+1.7, 1.8, 0.15); }
+  },
+  {
+    name: 'Sci-fi ping', desc: 'Clean digital ping with echo tail — modern, crisp',
+    fn: () => { const c = ac(); const ping = (f, t, v) => {
+      const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.5);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t+0.55); };
+      ping(880, c.currentTime, 0.2); ping(880, c.currentTime+0.28, 0.2);
+      // echo
+      [0.55, 1.1].forEach(d => ping(880, c.currentTime+d, 0.08));
+      ping(1320, c.currentTime+1.4, 0.15); }
+  },
+  {
+    name: 'Bass drop + bell', desc: 'Modern notification — deep thump resolves into a chime',
+    fn: () => { const c = ac();
+      const o=c.createOscillator(), g=c.createGain(); o.type='sine';
+      o.frequency.setValueAtTime(150, c.currentTime); o.frequency.exponentialRampToValueAtTime(55, c.currentTime+0.4);
+      g.gain.setValueAtTime(0.0001,c.currentTime); g.gain.exponentialRampToValueAtTime(0.3,c.currentTime+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+0.7);
+      o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime+0.75);
+      [523.25, 783.99, 1046.5].forEach((f,i) => fmBell(f, c.currentTime+0.45+i*0.22, 1.4, 0.14)); }
+  },
+  {
+    name: 'Taiko + bell', desc: 'Deep drum hit followed by a bright bell — ceremonial',
+    fn: () => { const c = ac();
+      const drum=(t)=>{const o=c.createOscillator(),g=c.createGain();o.type='sine';
+        o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(50,t+0.25);
+        g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.35,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+0.6);
+        o.connect(g).connect(c.destination);o.start(t);o.stop(t+0.65);};
+      drum(c.currentTime); drum(c.currentTime+0.7);
+      fmBell(783.99, c.currentTime+1.3, 1.6, 0.18); fmBell(1174.7, c.currentTime+1.55, 1.6, 0.12); }
+  },
+  {
+    name: 'Rain + bell', desc: 'Soft rain noise bed under a single clear bell — calming but noticeable',
+    fn: () => { const c = ac();
+      const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+      for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * 0.15;
+      const src = c.createBufferSource(); src.buffer = buf;
+      const f = c.createBiquadFilter(); f.type='highpass'; f.frequency.value=3000;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001,c.currentTime); g.gain.linearRampToValueAtTime(0.05,c.currentTime+0.3);
+      g.gain.setValueAtTime(0.05,c.currentTime+1.6); g.gain.linearRampToValueAtTime(0.0001,c.currentTime+2.2);
+      src.connect(f).connect(g).connect(c.destination); src.start(); src.stop(c.currentTime+2.3);
+      fmBell(1046.5, c.currentTime+0.8, 1.8, 0.16); }
+  },
+  // ── Clinic-appropriate batch ────────────────────────────────────
+  {
+    name: 'Reception bell ×3', desc: 'Classic counter-service bell — one bright ding, three times',
+    fn: () => { const c = ac(); [0, 0.7, 1.4].forEach(t => fmBell(2093, c.currentTime+t, 1.1, 0.2)); }
+  },
+  {
+    name: 'Pharmacy counter', desc: 'Two quick dings then a longer ring — shop counter style',
+    fn: () => { const c = ac();
+      fmBell(1568, c.currentTime, 0.6, 0.18); fmBell(1568, c.currentTime+0.3, 0.6, 0.18);
+      fmBell(2093, c.currentTime+0.7, 1.6, 0.2); }
+  },
+  {
+    name: 'Nurse call beeps', desc: 'Three soft intercom beeps — clinical, non-startling',
+    fn: () => { const c = ac(); const beep = (t, f=880) => {
+      const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.18,t+0.02);
+      g.gain.setValueAtTime(0.18,t+0.15); g.gain.exponentialRampToValueAtTime(0.0001,t+0.3);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t+0.35); };
+      beep(c.currentTime); beep(c.currentTime+0.45); beep(c.currentTime+0.9); }
+  },
+  {
+    name: 'Ticket window motif', desc: 'Short pleasant 5-note call — like clinic queue displays',
+    fn: () => { const c = ac(); const seq = [659.25, 783.99, 987.77, 783.99, 1046.5];
+      seq.forEach((f,i) => { fmBell(f, c.currentTime+i*0.22, i===4?1.6:0.8, i===4?0.2:0.14); }); }
+  },
+  {
+    name: 'Wind chimes', desc: 'Gentle pentatonic sparkle — calming clinic ambience',
+    fn: () => { const c = ac(); const notes = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+      [0, 0.3, 0.65, 1.0, 1.4].forEach((t,i) => fmBell(notes[(i*2+1)%notes.length], c.currentTime+t, 1.8, 0.1)); }
+  },
+  {
+    name: "Doctor's office tink", desc: 'Soft mallet "tink" twice, warm resolve — private practice feel',
+    fn: () => { const c = ac();
+      tone(1568, c.currentTime, 0.8, 0.12, 'sine'); tone(3136, c.currentTime, 0.4, 0.03, 'sine');
+      tone(1568, c.currentTime+0.5, 0.8, 0.12, 'sine'); tone(3136, c.currentTime+0.5, 0.4, 0.03, 'sine');
+      fmBell(2093, c.currentTime+1.1, 1.8, 0.12); }
+  },
+  {
+    name: 'Hospital speaker chime', desc: 'Mid-pitched professional chime — PA system style',
+    fn: () => { const c = ac(); const seq = [440, 554.37, 659.25];
+      seq.forEach((f,i) => { const o=c.createOscillator(),g=c.createGain(); o.type='triangle'; o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,c.currentTime+i*0.3); g.gain.exponentialRampToValueAtTime(0.15,c.currentTime+i*0.3+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+i*0.3+0.8);
+        o.connect(g).connect(c.destination); o.start(c.currentTime+i*0.3); o.stop(c.currentTime+i*0.3+0.85); });
+      fmBell(880, c.currentTime+0.9, 1.4, 0.12); }
+  },
+  {
+    name: 'Call bell answer', desc: 'Single elegant bell — like a hand call-bell at reception',
+    fn: () => { const c = ac(); fmBell(1174.7, c.currentTime, 2.5, 0.22); fmBell(1760, c.currentTime+0.02, 1.8, 0.08); }
+  },
+  {
+    name: 'Motif → call bell', desc: 'Ascending bell motif resolving into a harmonized call-bell chord',
+    fn: () => { const c = ac();
+      // Ascending motif (same as the current TV chime)
+      const motif = [523.25, 659.25, 783.99, 1046.5];
+      motif.forEach((f,i) => fmBell(f, c.currentTime+i*0.22, i===3?1.2:0.7, 0.16));
+      // Resolve: call-bell D6 + harmonizing C6/G6/E6 shimmer — one chord
+      [1046.5, 1174.66, 1318.5, 1568].forEach((f,i) =>
+        fmBell(f, c.currentTime+0.95, 2.6, [0.14, 0.2, 0.1, 0.12][i]));
+      fmBell(1760, c.currentTime+0.97, 2.0, 0.07);
+    }
+  },
+];
+
+const list = document.getElementById('list');
+candidates.forEach((ch, i) => {
+  const row = document.createElement('div');
+  row.className = 'chime';
+  row.innerHTML = `<span class="num">${i+1}</span><span class="name">${ch.name}<br><span class="desc">${ch.desc}</span></span>`;
+  const btn = document.createElement('button');
+  btn.textContent = '▶ Play';
+  btn.onclick = () => { ac(); ch.fn(); };
+  row.appendChild(btn);
+  list.appendChild(row);
+});
+</script>
+</body>
+</html>

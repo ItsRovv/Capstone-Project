@@ -25,14 +25,27 @@ const typeMeta = (t) => TYPE_META[t] || TYPE_META.normal;
 // motif's last note rings ~2.35s, so the voice waits for the bell to end.
 const CHIME_MS = 2400;
 
+// One shared AudioContext for the whole page. Browsers only let it run
+// after a user gesture — the arm tap resumes it; chime() reuses it so it
+// never schedules on a suspended context.
+let sharedCtx = null;
+function getCtx() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  if (!sharedCtx || sharedCtx.state === 'closed') {
+    try { sharedCtx = new Ctx(); } catch { return null; }
+  }
+  return sharedCtx;
+}
+
 // Service-bell voice: each note is a fundamental plus inharmonic bell
 // partials with a long decay — reads as a real counter bell, not a beep.
 // The motif ascends to a high resolution note so it grabs attention.
 function chime() {
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
+    const ctx = getCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const bell = (freq, t, dur = 1.1, vol = 0.2) => {
       [[1, 1], [2.76, 0.32], [5.4, 0.1]].forEach(([ratio, g]) => {
         const osc = ctx.createOscillator();
@@ -50,7 +63,6 @@ function chime() {
     // Ascending call motif resolving on high C — played through twice.
     const motif = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
     motif.forEach((f, i) => bell(f, ctx.currentTime + i * 0.17, i >= 4 ? 1.5 : 0.85));
-    setTimeout(() => ctx.close().catch(() => {}), 2400);
   } catch { /* audio unavailable — visual update still works */ }
 }
 
@@ -129,6 +141,7 @@ export function QueueDisplay() {
   const [keyInput, setKeyInput] = useState('');
   const [soundOn, setSoundOn] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [callFlash, setCallFlash] = useState(null);
   const servingRef = useRef({ id: null, callAt: null });
   const speakTimer = useRef(null);
   const armedRef = useRef(false);
@@ -153,13 +166,18 @@ export function QueueDisplay() {
         const isNewCall = serving && serving.id !== prev.id;
         const isRecall = serving && !isNewCall && callAt && callAt !== prev.callAt;
         servingRef.current = { id: serving ? serving.id : null, callAt };
-        if (serving && (isNewCall || isRecall) && armedRef.current) {
-          chime();
-          const msg = isRecall
-            ? `Attention please — number ${serving.queue_number}, proceed to the consultation room`
-            : `Now serving number ${serving.queue_number}`;
-          clearTimeout(speakTimer.current);
-          speakTimer.current = setTimeout(() => speak(msg), CHIME_MS);
+        if (serving && (isNewCall || isRecall)) {
+          // Flash shows a call was detected even before sound is armed —
+          // separates "detection works" from "audio blocked".
+          setCallFlash({ num: serving.queue_number, recall: isRecall, at: Date.now() });
+          if (armedRef.current) {
+            chime();
+            const msg = isRecall
+              ? `Attention please — number ${serving.queue_number}, proceed to the consultation room`
+              : `Now serving number ${serving.queue_number}`;
+            clearTimeout(speakTimer.current);
+            speakTimer.current = setTimeout(() => speak(msg), CHIME_MS);
+          }
         }
       } catch {
         if (alive) setError(true);
@@ -169,6 +187,13 @@ export function QueueDisplay() {
     const t = setInterval(load, POLL_MS);
     return () => { alive = false; clearInterval(t); clearTimeout(speakTimer.current); };
   }, [key]);
+
+  // Flash badge fades after a few seconds.
+  useEffect(() => {
+    if (!callFlash) return undefined;
+    const t = setTimeout(() => setCallFlash(null), 5000);
+    return () => clearTimeout(t);
+  }, [callFlash]);
 
   // Track fullscreen so the toggle icon reflects the current state.
   useEffect(() => {
@@ -198,6 +223,10 @@ export function QueueDisplay() {
     const arm = () => {
       armedRef.current = true;
       setSoundOn(true);
+      // Create + resume the shared AudioContext inside the gesture — this
+      // is what actually unlocks sound in the browser.
+      const c = getCtx();
+      if (c && c.state === 'suspended') c.resume().catch(() => {});
       window.speechSynthesis?.cancel();
     };
     window.addEventListener('pointerdown', arm, { once: true });
@@ -316,6 +345,20 @@ export function QueueDisplay() {
         </section>
       </main>
       )}
+
+      {callFlash && (
+        <div className="fixed bottom-16 left-1/2 -translate-x-1/2 rounded-full border border-amber-300/50 bg-amber-400/90 px-5 py-2 text-sm font-bold text-amber-950 shadow-lift animate-pulse">
+          ♪ Calling #{callFlash.num}{callFlash.recall ? ' again' : ''}
+        </div>
+      )}
+
+      <button
+        onClick={() => { armedRef.current = true; setSoundOn(true); const c = getCtx(); if (c && c.state === 'suspended') c.resume().catch(() => {}); chime(); }}
+        title="Play the call chime now — verifies TV audio"
+        className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-white/25 bg-white/15 px-4 py-2 text-sm text-white backdrop-blur hover:bg-white/25 transition-colors"
+      >
+        Test chime
+      </button>
 
       <button
         onClick={toggleFullscreen}

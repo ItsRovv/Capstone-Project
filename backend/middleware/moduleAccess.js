@@ -40,8 +40,8 @@ const LABELS = {
 const ROLE_MODULES = {
   clinical_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', admissions: 'edit',
-    transactions: 'off', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
-    'clinic-settings': 'view'
+    transactions: 'edit', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
+    'clinic-settings': 'view', 'philhealth-claims': 'view'
   },
   clinical_consultant: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',
@@ -49,9 +49,9 @@ const ROLE_MODULES = {
     'clinic-settings': 'view', 'philhealth-claims': 'view'
   },
   admission_staff: {
-    dashboard: 'edit', patients: 'edit', consultations: 'view', transactions: 'view',
+    dashboard: 'edit', patients: 'edit', consultations: 'view', transactions: 'edit',
     admissions: 'edit', reports: 'off', 'pregnancy-tracking': 'off', monitoring: 'off',
-    'clinic-settings': 'view'
+    'clinic-settings': 'view', 'philhealth-claims': 'view'
   },
   midwife_staff: {
     dashboard: 'edit', patients: 'edit', consultations: 'edit', transactions: 'edit',

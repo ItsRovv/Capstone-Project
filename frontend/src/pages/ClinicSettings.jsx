@@ -212,6 +212,90 @@ function RulesCard({ settings, onSaved }) {
   );
 }
 
+function LetterheadCard({ settings, onSaved }) {
+  const toast = useToast();
+  const [form, setForm] = useDraftState('settings:letterhead', {
+    clinic_address: settings.clinic_address || '',
+    clinic_tin: settings.clinic_tin || '',
+    clinic_phone: settings.clinic_phone || ''
+  });
+  const [busy, setBusy] = useState(false);
+  const [saved, flashSaved] = useButtonSuccess();
+
+  async function save() {
+    setBusy(true);
+    try {
+      await clinicService.saveSettings({
+        clinic_address: form.clinic_address.trim(),
+        clinic_tin: form.clinic_tin.trim(),
+        clinic_phone: form.clinic_phone.trim()
+      });
+      toast.success('Letterhead saved');
+      flashSaved();
+      await onSaved();
+    } catch (err) {
+      toast.error(apiError(err, 'Could not save'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <h3 className="text-base sm:text-lg font-semibold text-ink-900">Receipt letterhead</h3>
+      <p className="text-sm text-ink-500 mb-4">Printed at the top of transaction receipts so patients know where the charge comes from. Leave blank to hide.</p>
+      <div className="grid sm:grid-cols-3 gap-4">
+        <Input label="Address" placeholder="Street, barangay, city" value={form.clinic_address} onChange={(e) => setForm((f) => ({ ...f, clinic_address: e.target.value }))} />
+        <Input label="TIN" placeholder="000-000-000-000" value={form.clinic_tin} onChange={(e) => setForm((f) => ({ ...f, clinic_tin: e.target.value }))} />
+        <Input label="Phone" placeholder="(02) 8xxx-xxxx" value={form.clinic_phone} onChange={(e) => setForm((f) => ({ ...f, clinic_phone: e.target.value }))} />
+      </div>
+      <div className="mt-5 flex justify-end"><Button onClick={save} loading={busy} success={saved}>Save</Button></div>
+    </Card>
+  );
+}
+
+function QueueDisplayCard({ settings, onSaved }) {
+  const toast = useToast();
+  const [form, setForm] = useDraftState('settings:queue-display', {
+    queue_display_key: settings.queue_display_key || ''
+  });
+  const [busy, setBusy] = useState(false);
+  const [saved, flashSaved] = useButtonSuccess();
+
+  async function save() {
+    setBusy(true);
+    try {
+      await clinicService.saveSettings({ queue_display_key: form.queue_display_key.trim() });
+      toast.success('Display key saved');
+      flashSaved();
+      await onSaved();
+    } catch (err) {
+      toast.error(apiError(err, 'Could not save'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+
+  return (
+    <Card>
+      <h3 className="text-base sm:text-lg font-semibold text-ink-900">Queue TV display</h3>
+      <p className="text-sm text-ink-500 mb-4">
+        The waiting-area screen lives at <code className="rounded bg-ink-100 px-1.5 py-0.5 text-xs">{origin}/display</code> — no login needed.
+        Set a key to keep it private: the TV address becomes <code className="rounded bg-ink-100 px-1.5 py-0.5 text-xs">/display?key=YOUR-KEY</code>. Leave blank for open access.
+      </p>
+      <Input
+        label="Display key"
+        placeholder="e.g. jlmc-tv-2026"
+        value={form.queue_display_key}
+        onChange={(e) => setForm((f) => ({ ...f, queue_display_key: e.target.value }))}
+      />
+      <div className="mt-5 flex justify-end"><Button onClick={save} loading={busy} success={saved}>Save</Button></div>
+    </Card>
+  );
+}
+
 export function ClinicSettings() {
   const { onOpenMenu } = useOutletContext();
   const { options, settings, loading, reload } = useClinicOptions();
@@ -243,7 +327,11 @@ export function ClinicSettings() {
               <Skeleton className="h-56 rounded-xl" />
             </div>
           ) : tab === 'rules' ? (
-            <RulesCard settings={settings} onSaved={reload} />
+            <>
+              <RulesCard settings={settings} onSaved={reload} />
+              <LetterheadCard settings={settings} onSaved={reload} />
+              <QueueDisplayCard settings={settings} onSaved={reload} />
+            </>
           ) : (
             <>
               <div className="rounded-lg border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-sm text-sky-900">

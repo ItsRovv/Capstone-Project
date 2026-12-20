@@ -1,0 +1,265 @@
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { JLMCLogo } from '../components/JLMCLogo';
+
+// Public waiting-area TV display — no login. Mirrors today's queue: who is
+// being seen now, who is up next, and the full waiting list. Polls every few
+// seconds; when a new patient is called it chimes and speaks the queue number
+// (browsers need one tap on the page before they allow sound — the hint at
+// the bottom disappears after that). Background is the clinic's signature
+// teal gradient — the same one as the login screen.
+
+const API_BASE = import.meta.env.PROD ? '/api/v1' : (import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1');
+const POLL_MS = 5000;
+
+// Same consultation-type colors as the rest of the app: sky / violet / teal.
+const TYPE_META = {
+  normal: { label: 'Consultation', cls: 'bg-sky-100 text-sky-800 ring-sky-200' },
+  prenatal: { label: 'Pre-natal', cls: 'bg-violet-100 text-violet-800 ring-violet-200' },
+  postnatal: { label: 'Post-natal', cls: 'bg-teal-100 text-teal-800 ring-teal-200' }
+};
+
+const typeMeta = (t) => TYPE_META[t] || TYPE_META.normal;
+
+function chime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const notes = [523.25, 659.25, 783.99]; // C5 E5 G5 — a bright "call" triad
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t = ctx.currentTime + i * 0.18;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.55);
+    });
+    setTimeout(() => ctx.close().catch(() => {}), 1600);
+  } catch { /* audio unavailable — visual update still works */ }
+}
+
+function speak(text) {
+  try {
+    if (!window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.95;
+    u.pitch = 1;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch { /* no speech engine on this browser */ }
+}
+
+function Clock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className="text-right">
+      <p className="text-2xl font-bold tabular-nums text-white">{now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</p>
+      <p className="text-sm text-primary-200">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+    </div>
+  );
+}
+
+function PatientLine({ q, big = false }) {
+  const meta = typeMeta(q.consultation_type);
+  return (
+    <div className={`flex items-center gap-4 rounded-2xl bg-white shadow-card ${big ? 'border-2 border-primary-400 px-6 py-5' : 'border border-ink-200 px-5 py-3'}`}>
+      <span className={`flex-shrink-0 font-black tabular-nums text-primary-600 ${big ? 'text-8xl' : 'text-4xl'}`}>#{q.queue_number}</span>
+      <div className="min-w-0 flex-1">
+        <p className={`font-bold truncate text-ink-900 ${big ? 'text-4xl' : 'text-xl'}`}>{q.last_name}</p>
+        <span className={`mt-1 inline-block rounded-full px-3 py-0.5 text-xs font-bold uppercase tracking-wider ring-1 ${meta.cls}`}>
+          {meta.label}
+        </span>
+        {q.priority === 'priority' && (
+          <span className="ml-2 inline-block rounded-full bg-amber-100 px-3 py-0.5 text-xs font-bold uppercase tracking-wider text-amber-800 ring-1 ring-amber-200">Priority</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function QueueDisplay() {
+  const [params, setParams] = useSearchParams();
+  const key = params.get('key') || '';
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState(false);
+  const [needsKey, setNeedsKey] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
+  const [soundOn, setSoundOn] = useState(false);
+  const servingRef = useRef(null);
+  const armedRef = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/display/queue${key ? `?key=${encodeURIComponent(key)}` : ''}`, { cache: 'no-store' });
+        if (res.status === 403) { if (alive) { setNeedsKey(true); setError(false); } return; }
+        if (!res.ok) throw new Error(String(res.status));
+        const data = await res.json();
+        if (!alive) return;
+        setRows(data);
+        setError(false);
+        setNeedsKey(false);
+        const serving = data.find((r) => r.status === 'serving') || null;
+        const prev = servingRef.current;
+        servingRef.current = serving ? serving.id : null;
+        if (serving && serving.id !== prev && armedRef.current) {
+          chime();
+          speak(`Now serving number ${serving.queue_number}`);
+        }
+      } catch {
+        if (alive) setError(true);
+      }
+    };
+    load();
+    const t = setInterval(load, POLL_MS);
+    return () => { alive = false; clearInterval(t); };
+  }, [key]);
+
+  // Browsers only allow audio after a user gesture — one tap anywhere arms it.
+  useEffect(() => {
+    const arm = () => {
+      armedRef.current = true;
+      setSoundOn(true);
+      window.speechSynthesis?.cancel();
+    };
+    window.addEventListener('pointerdown', arm, { once: true });
+    window.addEventListener('keydown', arm, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', arm);
+      window.removeEventListener('keydown', arm);
+    };
+  }, []);
+
+  const serving = (rows || []).find((r) => r.status === 'serving') || null;
+  const waiting = (rows || []).filter((r) => r.status === 'waiting');
+  const upNext = waiting.slice(0, 3);
+  const servedToday = (rows || []).filter((r) => r.status === 'done' || r.status === 'skipped').length;
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-primary-800 via-primary-700 to-primary-600 text-white flex flex-col">
+      {/* Header */}
+      <header className="flex items-center justify-between gap-6 px-8 py-5 bg-white/10 backdrop-blur border-b border-white/15">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="bg-white/15 backdrop-blur-sm rounded-xl p-1.5 border border-white/25 flex-shrink-0">
+            <JLMCLogo size={48} />
+          </div>
+          <div className="min-w-0">
+            <p className="font-display font-bold text-2xl leading-tight truncate text-white">Jean Lying-in Maternity Clinic</p>
+            <p className="text-sm text-primary-100">Please wait for your number — no need to approach the desk</p>
+          </div>
+        </div>
+        <Clock />
+      </header>
+
+      {error && (
+        <div className="mx-8 mt-4 rounded-xl border border-amber-300/40 bg-amber-400/15 px-5 py-3 text-amber-100 text-sm">
+          Cannot reach the clinic server — the display will keep retrying.
+        </div>
+      )}
+
+      {needsKey && (
+        <div className="flex-1 flex items-center justify-center p-8">
+          <form
+            className="w-full max-w-md rounded-3xl bg-white p-10 text-center shadow-lift"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const k = keyInput.trim();
+              if (!k) return;
+              const next = new URLSearchParams(params);
+              next.set('key', k);
+              setParams(next, { replace: true });
+            }}
+          >
+            <p className="text-sm font-bold uppercase tracking-[0.3em] text-primary-700 mb-2">Display key required</p>
+            <p className="text-lg text-ink-600 mb-6">Enter the key set in Clinic Settings to show the queue.</p>
+            <input
+              type="password"
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              placeholder="Display key"
+              autoFocus
+              className="w-full rounded-xl border border-ink-300 bg-white px-5 py-4 text-xl text-ink-900 placeholder:text-ink-400 outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-400"
+            />
+            <button type="submit" className="mt-4 w-full rounded-xl bg-primary-600 px-5 py-4 text-lg font-bold text-white hover:bg-primary-700 transition-colors">
+              Show queue
+            </button>
+          </form>
+        </div>
+      )}
+
+      {!needsKey && (
+      <main className="flex-1 grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-6 p-8">
+        {/* Now serving */}
+        <section className="flex flex-col justify-center">
+          {!rows ? (
+            <div className="h-64 rounded-3xl border border-white/15 bg-white/10 animate-pulse" />
+          ) : serving ? (
+            <div className="rounded-3xl border-2 border-primary-300 bg-white shadow-lift p-10">
+              <p className="text-sm font-bold uppercase tracking-[0.3em] text-primary-700 mb-4">Now serving</p>
+              <PatientLine q={serving} big />
+              <p className="mt-6 text-lg text-ink-600">Please proceed to the consultation room</p>
+            </div>
+          ) : (
+            <div className="rounded-3xl border border-ink-200 bg-white shadow-card p-10">
+              <p className="text-sm font-bold uppercase tracking-[0.3em] text-primary-700 mb-4">Now serving</p>
+              <p className="text-4xl font-bold text-ink-700">
+                {waiting.length ? 'Please wait for your number' : 'No one is waiting — thank you!'}
+              </p>
+            </div>
+          )}
+
+          {upNext.length > 0 && (
+            <div className="mt-6">
+              <p className="text-sm font-bold uppercase tracking-[0.25em] text-primary-200 mb-3">Up next</p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {upNext.map((q) => <PatientLine key={q.id} q={q} />)}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* Waiting list */}
+        <section className="rounded-3xl border border-white/15 bg-white/95 backdrop-blur shadow-card p-6 flex flex-col min-h-0">
+          <div className="flex items-baseline justify-between mb-4">
+            <h2 className="text-xl font-bold text-ink-900">Waiting</h2>
+            <p className="text-sm text-ink-500">{waiting.length} in line{servedToday ? ` · ${servedToday} seen today` : ''}</p>
+          </div>
+          {waiting.length === 0 ? (
+            <p className="text-ink-400 text-lg py-8 text-center">The queue is empty.</p>
+          ) : (
+            <ul className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {waiting.map((q) => (
+                <li key={q.id}>
+                  <PatientLine q={q} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </main>
+      )}
+
+      {!soundOn && (
+        <button
+          onClick={() => { armedRef.current = true; setSoundOn(true); }}
+          className="fixed bottom-4 right-4 rounded-full border border-white/25 bg-white/15 px-4 py-2 text-sm text-white backdrop-blur hover:bg-white/25 transition-colors"
+        >
+          Tap for call sound
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default QueueDisplay;

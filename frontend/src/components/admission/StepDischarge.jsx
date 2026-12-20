@@ -291,7 +291,154 @@ function BabyStayCard({ admission, delivery, canEdit, onChanged }) {
   );
 }
 
-export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onChanged, onPrint }) {
+const errData = (err) => err?.response?.data || {};
+
+// The stay's items and medicines, sent to Transactions for billing — the same
+// statement of account the Items step produces, available right where staff
+// finish the stay. After a successful send it offers the receipt print
+// (skippable — the cashier can always print it later from Transactions).
+function ItemsBillingCard({ admission, items, bed, packages, philhealthTotal, grandTotal, transaction, canEdit, onChanged, onPrintReceipt }) {
+  const toast = useToast();
+  const [sending, setSending] = useState(false);
+  const [waiveOpen, setWaiveOpen] = useState(false);
+  const [waiveReason, setWaiveReason] = useState('');
+  const [printPrompt, setPrintPrompt] = useState(false);
+  const live = (items || []).filter((i) => !i.voided_at);
+  const canSend = live.length > 0 || (packages || []).length > 0 || (bed?.amount || 0) > 0;
+
+  async function send(extra = {}) {
+    setSending(true);
+    try {
+      const res = await admissionService.sendToTransactions(admission.id, extra);
+      setWaiveOpen(false);
+      setWaiveReason('');
+      toast.success(res.message);
+      await onChanged?.();
+      setPrintPrompt(true);
+    } catch (err) {
+      const data = errData(err);
+      if (data.code === 'INCOMPLETE_TOTAL') {
+        const what = [...(data.unpriced || []), ...(data.bedUnpriced ? ['the bed'] : [])].join(', ');
+        if (window.confirm(`${data.message}\n\nNo price yet: ${what}.`)) { await send({ ...extra, confirm_incomplete: true }); return; }
+      } else if (data.code === 'ZERO_TOTAL') {
+        setWaiveOpen(true);
+      } else {
+        toast.error(apiError(err, 'Could not send to Transactions'));
+      }
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <Card>
+      <h3 className="text-base sm:text-lg font-semibold text-ink-900">Items &amp; medications used</h3>
+      <p className="text-sm text-ink-500 mt-1">
+        Everything used during this stay, sent to <span className="font-medium">Transactions</span> for the cashier.
+        {transaction ? ' The transaction is already there — sending again updates it with the latest items.' : ' You can send again after adding more items.'}
+      </p>
+
+      {live.length === 0 && (packages || []).length === 0 && !(bed?.amount > 0) ? (
+        <p className="text-sm text-ink-500 mt-4">Nothing used yet — record items on the Items step first.</p>
+      ) : (
+        <ul className="mt-4 divide-y divide-ink-100">
+          {live.map((i) => {
+            const unpriced = i.charged === false ? 'Not charged' : i.price_missing ? 'no price' : null;
+            const amount = unpriced ? null : Number(i.unit_price || 0) * Number(i.quantity || 1);
+            return (
+              <li key={i.id} className="py-2 flex items-start justify-between gap-3 text-sm">
+                <div className="min-w-0">
+                  <p className="text-ink-800 font-medium break-words">
+                    {i.label}
+                    <span className="text-ink-500 font-normal"> ×{Number(i.quantity) || 1}{i.unit ? ` ${i.unit}` : ''}</span>
+                    {i.med_dose ? <span className="text-ink-500 font-normal"> · {i.med_dose}{i.med_route ? ` ${i.med_route}` : ''}</span> : null}
+                  </p>
+                  {i.used_for && i.used_for !== 'mother' && <p className="text-xs text-ink-400">For {i.used_for.replace('baby_', 'baby ')}</p>}
+                </div>
+                <span className={`flex-shrink-0 font-medium ${unpriced ? 'text-amber-700' : 'text-ink-800'}`}>
+                  {unpriced || peso(amount)}
+                </span>
+              </li>
+            );
+          })}
+          {(packages || []).length > 0 && (
+            <li className="py-2 flex items-start justify-between gap-3 text-sm">
+              <div className="min-w-0">
+                <p className="text-ink-800 font-medium">PhilHealth packages ({packages.length})</p>
+                <p className="text-xs text-ink-400">Billed to PhilHealth — {peso(philhealthTotal || 0)}</p>
+              </div>
+              <span className="flex-shrink-0 font-medium text-violet-700">{peso(philhealthTotal || 0)}</span>
+            </li>
+          )}
+          {bed?.amount > 0 && (
+            <li className="py-2 flex items-start justify-between gap-3 text-sm">
+              <div className="min-w-0">
+                <p className="text-ink-800 font-medium">Bed{bed.number ? ` ${bed.number}` : ''} · {bed.nights} night{bed.nights === 1 ? '' : 's'}</p>
+              </div>
+              <span className="flex-shrink-0 font-medium text-ink-800">{peso(bed.amount)}</span>
+            </li>
+          )}
+          <li className="py-2 flex items-center justify-between gap-3 text-sm">
+            <span className="font-semibold text-ink-700">Total for reference</span>
+            <span className="font-bold text-ink-900">{peso(grandTotal)}</span>
+          </li>
+        </ul>
+      )}
+
+      {transaction && (
+        <p className="mt-3 text-xs text-ink-500">
+          In Transactions: patient pays <span className="font-semibold text-ink-700">{peso(transaction.total_amount)}</span>
+          {Number(transaction.philhealth_total) > 0 && <> · PhilHealth share <span className="font-semibold text-ink-700">{peso(transaction.philhealth_total)}</span></>}
+        </p>
+      )}
+
+      {canEdit && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button onClick={() => send()} loading={sending} disabled={!canSend}>
+            <Icon.Receipt width={16} height={16} /> {transaction ? 'Update Transactions' : 'Send to Transactions'}
+          </Button>
+        </div>
+      )}
+
+      <Modal
+        open={waiveOpen}
+        onClose={() => setWaiveOpen(false)}
+        size="sm"
+        title="The total is 0"
+        footer={(
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setWaiveOpen(false)}>Cancel</Button>
+            <Button loading={sending} disabled={waiveReason.trim().length < 3} onClick={() => send({ waived_reason: waiveReason.trim() })}>Send with reason</Button>
+          </div>
+        )}
+      >
+        <p className="text-sm text-ink-600 mb-3">There is nothing to charge. Confirm with a reason (for example free of charge or waived) to send it.</p>
+        <Textarea label="Reason" rows={3} value={waiveReason} onChange={(e) => setWaiveReason(e.target.value)} autoFocus />
+      </Modal>
+
+      <Modal
+        open={printPrompt}
+        onClose={() => setPrintPrompt(false)}
+        size="sm"
+        title="Print receipt?"
+        footer={(
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setPrintPrompt(false)}>Not now</Button>
+            <Button onClick={() => { setPrintPrompt(false); onPrintReceipt?.(); }} disabled={!onPrintReceipt}>
+              <Icon.Printer width={14} height={14} /> Print receipt
+            </Button>
+          </div>
+        )}
+      >
+        <p className="text-sm text-ink-600">
+          The statement of account is in Transactions. Print the patient's receipt now, or skip — it can be printed any time from the Transactions page.
+        </p>
+      </Modal>
+    </Card>
+  );
+}
+
+export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onChanged, onPrint, onPrintReceipt }) {
   const toast = useToast();
   const navigate = useNavigate();
   const { admission, delivery, items, grandTotal, bed, discharge, followups, referral } = detail;
@@ -505,10 +652,17 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
             />
           </ul>
           {detail.transaction && (
-            <p className="mt-3 text-xs text-ink-600 rounded-lg bg-ink-50 border border-ink-200 px-3 py-2">
-              Statement of account sent to the cashier: patient pays <span className="font-semibold">{peso(detail.transaction.total_amount)}</span>
-              {' · '}PhilHealth share <span className="font-semibold">{peso(detail.transaction.philhealth_total)}</span>
-            </p>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ink-50 border border-ink-200 px-3 py-2">
+              <p className="text-xs text-ink-600">
+                Statement of account sent to the cashier: patient pays <span className="font-semibold">{peso(detail.transaction.total_amount)}</span>
+                {' · '}PhilHealth share <span className="font-semibold">{peso(detail.transaction.philhealth_total)}</span>
+              </p>
+              {onPrintReceipt && (
+                <Button variant="secondary" size="sm" onClick={onPrintReceipt}>
+                  <Icon.Printer width={14} height={14} /> Print receipt
+                </Button>
+              )}
+            </div>
           )}
           <p className="mt-4 text-xs text-ink-500">
             Missing items do not block discharge. After discharge, use the <span className="font-medium text-ink-700">PhilHealth claim</span> card below to attach the claim form photo and record the filing.
@@ -599,6 +753,19 @@ export function StepDischarge({ detail, byGroup, labelFor, canEdit, isAdmin, onC
           </div>
         )}
       </Card>
+
+      <ItemsBillingCard
+        admission={admission}
+        items={items}
+        bed={bed}
+        packages={detail.packages}
+        philhealthTotal={detail.philhealthTotal}
+        grandTotal={grandTotal}
+        transaction={detail.transaction}
+        canEdit={canEdit}
+        onChanged={onChanged}
+        onPrintReceipt={onPrintReceipt}
+      />
 
       {canEdit && ['admitted', 'in_labor'].includes(admission.status) && (
         <Card>

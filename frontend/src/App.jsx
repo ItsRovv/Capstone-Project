@@ -19,6 +19,7 @@ import { ClinicSettings } from './pages/ClinicSettings';
 import { Monitoring } from './pages/Monitoring';
 import { PhilHealthClaims } from './pages/PhilHealthClaims';
 import { PartographPrint } from './pages/PartographPrint';
+import { QueueDisplay } from './pages/QueueDisplay';
 import { NotFound } from './pages/NotFound';
 
 export default function App() {
@@ -66,7 +67,7 @@ export default function App() {
         <Route path="patients/:id" element={<ProtectedRoute roles={STAFF_ROLES}><PatientDetail /></ProtectedRoute>} />
         <Route path="consultations" element={<ProtectedRoute roles={['clinical_staff', 'clinical_consultant', 'midwife_staff']}><DoctorConsultations /></ProtectedRoute>} />
         <Route path="doctor/consultations" element={<Navigate to="/consultations" replace />} />
-        <Route path="transactions" element={<ProtectedRoute roles={[...CLINICAL_ROLES, 'admission_staff']}><ConsultationTransactions /></ProtectedRoute>} />
+        <Route path="transactions" element={<ProtectedRoute roles={[...CLINICAL_ROLES, 'clinical_staff', 'admission_staff']}><ConsultationTransactions /></ProtectedRoute>} />
         <Route path="philhealth-claims" element={<ProtectedRoute roles={[...STAFF_ROLES, 'philhealth_it']}><PhilHealthClaims /></ProtectedRoute>} />
         <Route path="consultation-transactions" element={<Navigate to="/transactions" replace />} />
         <Route
@@ -99,6 +100,9 @@ export default function App() {
           }
         />
       </Route>
+
+      {/* ── Public waiting-area TV queue display (no login) ── */}
+      <Route path="/display" element={<QueueDisplay />} />
 
       <Route path="/404" element={<NotFound />} />
       <Route path="*" element={<Navigate to="/404" replace />} />

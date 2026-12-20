@@ -1016,7 +1016,8 @@ router.post('/:id/transaction', requireClinical, loadAdmission({ allowLockedFor:
     let transactionId;
     if (existing) {
       await ConsultationTransaction.update(existing.id, {
-        patient_id: a.patient_id, transaction_date: existing.transaction_date, recommendations: existing.recommendations, ...payload
+        patient_id: a.patient_id, admission_id: a.id, consultation_id: existing.consultation_id,
+        transaction_date: existing.transaction_date, recommendations: existing.recommendations, ...payload
       });
       transactionId = existing.id;
     } else {

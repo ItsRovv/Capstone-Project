@@ -7,8 +7,9 @@ import { useToast } from './UI/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { pregnancyService } from '../services/pregnancyService';
 import { consultationService } from '../services/consultationService';
-import { vitalAlerts } from '../lib/vitals';
+import { vitalAlerts, parseIntakeVitals, intakeToVisitFields } from '../lib/vitals';
 import { ConsultItemsPicker } from './ConsultItemsPicker';
+import { IntakeVitalsNote } from './IntakeVitalsNote';
 import { NextVisitField } from './NextVisitField';
 
 const BLOOD_TYPES = ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'];
@@ -115,7 +116,7 @@ const blankVisit = {
   ie_remarks: ''
 };
 
-export function PrenatalConsultationForm({ patientId, initial, submitting, onCancel, onSubmit, pregnancyContext, trimester: queueTrimester }) {
+export function PrenatalConsultationForm({ patientId, initial, submitting, onCancel, onSubmit, pregnancyContext, trimester: queueTrimester, intakeVitals, intakeFlagged, intakeAt }) {
   const toast = useToast();
   const { user } = useAuth();
   const providerName = user?.name || '';
@@ -245,6 +246,30 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patientId]);
+
+  // Desk intake vitals (taken at queue time) are today's readings — they take
+  // precedence over last-visit carry-forward, so this runs on mount before the
+  // async prior-visit fetch resolves. Only fills empty fields; drafts and
+  // editing are untouched.
+  useEffect(() => {
+    if (initial?.id) return;
+    const vitals = parseIntakeVitals(intakeVitals);
+    if (!vitals) return;
+    const fields = intakeToVisitFields(vitals);
+    if (Object.keys(fields).length) {
+      setVisit((v) => {
+        const next = { ...v };
+        for (const [k, val] of Object.entries(fields)) {
+          if (next[k] === undefined || next[k] === null || next[k] === '') next[k] = val;
+        }
+        return next;
+      });
+    }
+    if (vitals.height_cm) {
+      setBaseline((b) => (b.height_cm ? b : { ...b, height_cm: vitals.height_cm }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patientId]);
 
@@ -533,6 +558,7 @@ export function PrenatalConsultationForm({ patientId, initial, submitting, onCan
       {/* Vitals & exam */}
       <div className="rounded-lg border border-ink-200 p-4 space-y-4">
         <p className="text-xs font-bold text-ink-700 uppercase tracking-wider">Vitals &amp; exam</p>
+        <IntakeVitalsNote raw={intakeVitals} flagged={intakeFlagged} at={intakeAt} />
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <Input label="Blood Pressure" value={visit.bp} onChange={updateVisit('bp')} placeholder="e.g. 110/70" />
           <Input type="number" label="Temperature (°C)" value={visit.temperature} onChange={updateVisit('temperature')} step="0.1" min="30" max="45" />

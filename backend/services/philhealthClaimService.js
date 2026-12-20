@@ -8,6 +8,21 @@ const svc = require('./admissionService');
 
 const pesoFmt = (n) => `₱${Number(n || 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
 
+// Derived "what PhilHealth still owes" state, shared by the claims worklist
+// and the Transactions module so both tell the same story. Works for stay
+// claims (package_amount / step-up benefit_amount) and consult package claims
+// (package_rate) — whichever amount field the row carries wins.
+function reimbursementState({ status, claim_type, benefit_amount, package_amount, package_rate, amount_received, filed_at } = {}) {
+  const expected = claim_type === 'step_up_referral' && benefit_amount !== null && benefit_amount !== undefined
+    ? Number(benefit_amount)
+    : Number(package_rate ?? package_amount ?? 0);
+  const received = amount_received === null || amount_received === undefined ? null : Number(amount_received);
+  const label = received !== null
+    ? ((expected <= 0 ? received > 0 : received >= expected) ? 'reimbursed' : 'partially_paid')
+    : (filed_at || status === 'submitted' || status === 'returned' ? 'awaiting_payment' : 'awaiting_filing');
+  return { label, expected, received };
+}
+
 // Write ledger entries for what actually changed: status moves and money.
 // Shared by the claims worklist routes and the per-stay claim card so every
 // write path lands in the History tab. Best-effort — never throws.
@@ -207,4 +222,4 @@ async function ensureNewbornCareClaim(admission, { dischargedAt = null, userId }
   }
 }
 
-module.exports = { ensureClaimForAdmission, markStepUpClaim, resetStepUpClaim, ensureNewbornCareClaim, logReimbursementEvents, STEP_UP_BENEFITS };
+module.exports = { ensureClaimForAdmission, markStepUpClaim, resetStepUpClaim, ensureNewbornCareClaim, logReimbursementEvents, reimbursementState, STEP_UP_BENEFITS };

@@ -414,7 +414,11 @@ const SETTING_RULES = {
   require_consent: Joi.boolean().required(),
   ward_name: Joi.string().trim().min(1).max(40).required(),
   ward_beds: Joi.number().integer().min(1).max(50).required(),
-  bed_price_per_night: Joi.alternatives(Joi.number().min(0).max(100000), Joi.string().valid('')).required()
+  bed_price_per_night: Joi.alternatives(Joi.number().min(0).max(100000), Joi.string().valid('')).required(),
+  clinic_address: Joi.string().trim().max(200).allow('').required(),
+  clinic_tin: Joi.string().trim().max(30).allow('').required(),
+  clinic_phone: Joi.string().trim().max(40).allow('').required(),
+  queue_display_key: Joi.string().trim().max(60).allow('').required()
 };
 
 const ADMISSION_TEXT = ['chief_complaint', 'admitting_diagnosis', 'labor_notes', 'consent_by', 'consent_witness', 'notes', 'bp', 'attending_physician',

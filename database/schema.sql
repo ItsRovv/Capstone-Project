@@ -320,6 +320,14 @@ CREATE INDEX IF NOT EXISTS idx_queue_entries_patient ON queue_entries (patient_i
 
 ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS consultation_type VARCHAR(20) NOT NULL DEFAULT 'normal';
 
+-- Pre-queue intake: optional baseline vitals taken at the desk, plus the
+-- consultant-set priority flag that floats a waiting patient to the top.
+ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS intake_vitals JSONB;
+ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS intake_by BIGINT REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS intake_at TIMESTAMPTZ;
+ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS priority VARCHAR(10) NOT NULL DEFAULT 'routine';
+ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS vitals_flagged BOOLEAN NOT NULL DEFAULT FALSE;
+
 -- ── Admission, delivery & discharge ───────────────────────────────────────────
 -- Clinic-editable lists (discharge reasons, risk checklist, items used, packages).
 -- Seeded below with ON CONFLICT DO NOTHING so admin edits are never overwritten.
@@ -874,7 +882,10 @@ INSERT INTO clinic_settings (setting_key, setting_value, description) VALUES
   ('require_consent', 'true', 'Remind staff when informed consent is not yet recorded'),
   ('ward_name', 'Ward', 'What the clinic calls the room with the beds'),
   ('ward_beds', '3', 'Number of beds in the ward'),
-  ('bed_price_per_night', '', 'Charge per bed per night (leave empty until the price is set)')
+  ('bed_price_per_night', '', 'Charge per bed per night (leave empty until the price is set)'),
+  ('clinic_address', '', 'Street address shown on printed transaction receipts'),
+  ('clinic_tin', '', 'TIN shown on printed transaction receipts'),
+  ('clinic_phone', '', 'Phone number shown on printed transaction receipts')
 ON CONFLICT (setting_key) DO NOTHING;
 
 -- One-time: the bed is now charged automatically per night, so hide the old

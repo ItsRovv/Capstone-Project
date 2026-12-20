@@ -3,8 +3,10 @@ const db = require('../config/db');
 const CONSULTATION_TYPES = ['normal', 'prenatal', 'postnatal'];
 
 class Queue {
-  // Add a patient to today's queue — assigns next available number
-  static async add(patientId, consultationType = 'normal', trimester = null) {
+  // Add a patient to today's queue — assigns next available number.
+  // `opts.intakeVitals` carries optional desk-taken baseline readings
+  // ({ bp, pulse, temperature, weight_kg, height_cm }) into the consult form.
+  static async add(patientId, consultationType = 'normal', trimester = null, opts = {}) {
     const today = new Date().toISOString().split('T')[0];
     const [maxRow] = await db.execute(
       'SELECT COALESCE(MAX(queue_number), 0) AS max_num FROM queue_entries WHERE entry_date = ?',
@@ -14,12 +16,32 @@ class Queue {
 
     const type = CONSULTATION_TYPES.includes(consultationType) ? consultationType : 'normal';
     const tri = ['1', '2', '3'].includes(String(trimester)) ? String(trimester) : null;
+    const vitals = opts.intakeVitals && typeof opts.intakeVitals === 'object' && !Array.isArray(opts.intakeVitals)
+      ? opts.intakeVitals
+      : null;
     const query = `
-      INSERT INTO queue_entries (patient_id, queue_number, entry_date, status, consultation_type, trimester)
-      VALUES (?, ?, ?, 'waiting', ?, ?)
+      INSERT INTO queue_entries (patient_id, queue_number, entry_date, status, consultation_type, trimester, intake_vitals, intake_by, intake_at, vitals_flagged)
+      VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?, ?)
     `;
-    const [result] = await db.execute(query, [patientId, nextNumber, today, type, type === 'prenatal' ? tri : null]);
+    const [result] = await db.execute(query, [
+      patientId, nextNumber, today, type, type === 'prenatal' ? tri : null,
+      vitals ? JSON.stringify(vitals) : null,
+      vitals ? opts.intakeBy ?? null : null,
+      vitals ? new Date() : null,
+      vitals ? Boolean(opts.vitalsFlagged) : false
+    ]);
     return { id: result.insertId, queue_number: nextNumber, consultation_type: type };
+  }
+
+  // Consultant-set triage flag — 'priority' floats the entry to the top of
+  // the waiting list; 'routine' restores FIFO order.
+  static async setPriority(id, priority) {
+    const p = priority === 'priority' ? 'priority' : 'routine';
+    const [result] = await db.execute(
+      'UPDATE queue_entries SET priority = ? WHERE id = ?',
+      [p, id]
+    );
+    return result.affectedRows > 0;
   }
 
   // Find queue entry by ID
@@ -37,7 +59,8 @@ class Queue {
       FROM queue_entries q
       JOIN patients p ON p.id = q.patient_id
       WHERE q.entry_date = ?
-      ORDER BY q.queue_number ASC
+      ORDER BY CASE WHEN q.status = 'waiting' AND q.priority = 'priority' THEN 0 ELSE 1 END,
+               q.queue_number ASC
     `;
     const [rows] = await db.execute(query, [today]);
     return rows;
@@ -98,7 +121,8 @@ class Queue {
       FROM queue_entries q
       JOIN patients p ON p.id = q.patient_id
       WHERE q.entry_date = ? AND q.status = 'waiting'
-      ORDER BY q.queue_number ASC
+      ORDER BY CASE WHEN q.priority = 'priority' THEN 0 ELSE 1 END,
+               q.queue_number ASC
       LIMIT 1
     `;
     const [rows] = await db.execute(query, [today]);

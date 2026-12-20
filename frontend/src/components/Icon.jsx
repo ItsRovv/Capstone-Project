@@ -154,10 +154,45 @@ export const Icon = {
       <path d="M9 12h6M9 16h6" />
     </svg>
   ),
+  Flag: (p) => (
+    <svg {...base} {...p}>
+      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+      <path d="M4 22v-7" />
+    </svg>
+  ),
+  Star: (p) => (
+    <svg {...base} {...p}>
+      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+    </svg>
+  ),
+  Activity: (p) => (
+    <svg {...base} {...p}>
+      <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+    </svg>
+  ),
+  Gauge: (p) => (
+    <svg {...base} {...p}>
+      <path d="m12 14 4-4" />
+      <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+    </svg>
+  ),
+  AlertTriangle: (p) => (
+    <svg {...base} {...p}>
+      <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+      <path d="M12 9v4M12 17h.01" />
+    </svg>
+  ),
   Receipt: (p) => (
     <svg {...base} {...p}>
       <path d="M4 2v20l4-2 4 2 4-2 4 2V2" />
       <path d="M8 7h8M8 11h8M8 15h5" />
+    </svg>
+  ),
+  Printer: (p) => (
+    <svg {...base} {...p}>
+      <polyline points="6 9 6 2 18 2 18 9" />
+      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+      <rect x="6" y="14" width="12" height="8" />
     </svg>
   )
 };

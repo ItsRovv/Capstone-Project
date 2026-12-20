@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from './UI/Button';
-import { Textarea, Select } from './UI/Input';
+import { Select } from './UI/Input';
 import { LiquidCheck } from './UI/LiquidCheck';
 import { PHILHEALTH_PACKAGES } from '../constants/philhealthPackages';
 import { VITAMINS } from '../constants/vitamins';
@@ -30,7 +30,7 @@ export function TransactionForm({
   const [selectedCodes, setSelectedCodes] = useState(
     () => new Set((savedDraft?.selectedCodes || initial?.packages || []).map((p) => (typeof p === 'string' ? p : p.code)))
   );
-  const [recommendations, setRecommendations] = useState(savedDraft?.recommendations ?? initial?.recommendations ?? '');
+  const [recommendations] = useState(savedDraft?.recommendations ?? initial?.recommendations ?? '');
 
   // Vitamins: selected predefined + custom entries (with quantity)
   const initialVitamins = (initial?.vitamins || []);
@@ -67,7 +67,15 @@ export function TransactionForm({
   // Vitamin and PhilHealth lists are managed in Clinic Settings; the constants
   // stay as a fallback so the form still works if the lists can't be loaded.
   const [vitamins, setVitamins] = useState(VITAMINS);
-  const [packages, setPackages] = useState(PHILHEALTH_PACKAGES);
+  // PHILHEALTH_PACKAGES is a code-keyed catalog ({ANV01: {...rate...}}), not a
+  // list — normalize it to the {code,label,amount} shape the picker expects.
+  const [packages, setPackages] = useState(() =>
+    Object.values(PHILHEALTH_PACKAGES).map((p) => ({
+      code: p.code,
+      label: p.label,
+      amount: Number(p.rate ?? p.amount ?? 0)
+    }))
+  );
   useEffect(() => {
     let cancelled = false;
     Promise.all([
@@ -398,14 +406,6 @@ export function TransactionForm({
           Only vitamins &amp; supplements are charged. PhilHealth packages are availed separately through PhilHealth.
         </p>
       </div>
-
-      <Textarea
-        label="Doctor's recommendations"
-        rows={4}
-        value={recommendations}
-        onChange={(e) => setRecommendations(e.target.value)}
-        placeholder="e.g. Ferrous Sulfate 325mg once daily, Folic Acid 400mcg, Calcium Carbonate — take with meals"
-      />
 
       <div className="flex items-center justify-end gap-2 pt-2">
         {onCancel && (

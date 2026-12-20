@@ -175,7 +175,14 @@ const nameQuery = (s) => {
 function alertLink(a) {
   const name = a.patient_name && a.patient_name !== 'A patient' ? nameQuery(a.patient_name) : '';
   if (a.kind === 'claim') return `/philhealth-claims${name}`;
-  if (a.kind === 'followup') return `/monitoring${name}`;
+  // Missed/due visits land on Consultations — that's where the patient gets queued.
+  if (a.kind === 'followup') {
+    const params = new URLSearchParams();
+    if (a.patient_name && a.patient_name !== 'A patient') params.set('q', cleanName(a.patient_name));
+    if (a.at) params.set('m', String(a.at).slice(0, 7));
+    const qs = params.toString();
+    return `/consultations${qs ? `?${qs}` : ''}`;
+  }
   if (a.kind === 'edd') return `/pregnancy-tracking${name}`;
   if (a.kind === 'danger') {
     return a.admission_id ? `/admissions/${a.admission_id}` : `/monitoring${name}`;
@@ -328,7 +335,12 @@ export function NotificationBell() {
 
   function openVisit(row) {
     setOpen(false);
-    navigate(`/pregnancy-tracking${nameQuery(`${row.first_name || ''} ${row.last_name || ''}`)}`);
+    const params = new URLSearchParams();
+    const n = cleanName(`${row.first_name || ''} ${row.last_name || ''}`);
+    if (n) params.set('q', n);
+    if (row.due_date) params.set('m', String(row.due_date).slice(0, 7));
+    const qs = params.toString();
+    navigate(`/consultations${qs ? `?${qs}` : ''}`);
   }
 
   function openLink(to) {
@@ -440,21 +452,29 @@ export function NotificationBell() {
             )}
             {rows.slice(0, VISITS_SHOWN).map((r) => {
               const d = dueText(r);
+              // Same row anatomy as activity/alerts: status dot, two-line
+              // content, chevron — only the contents differ.
+              const dot = r.returned_today ? 'bg-emerald-500'
+                : !r.due_date ? 'bg-sky-400'
+                : r.days_until <= 0 ? 'bg-red-500'
+                : r.days_until <= 7 ? 'bg-amber-500'
+                : 'bg-emerald-500';
               return (
                 <button
                   key={r.patient_id}
                   type="button"
                   onClick={() => openVisit(r)}
-                  className="w-full text-left px-3 py-2 hover:bg-ink-50 border-b border-ink-50 last:border-0"
+                  className="w-full text-left flex items-start gap-2.5 px-3 py-1.5 border-b border-ink-50 last:border-0 hover:bg-ink-50"
                 >
-                  <p className="text-xs font-medium text-ink-900">
-                    {r.first_name} {r.last_name}
-                  </p>
-                  <p className="text-[11px] text-ink-500">
-                    {visitTypeLabel(r)}
-                    {r.trimester ? ` · ${r.trimester}` : ''}
-                  </p>
-                  <p className={`text-[11px] mt-0.5 ${d.cls}`}>{d.text}</p>
+                  <span className={`mt-1.5 w-2 h-2 rounded-full flex-shrink-0 ${dot}`} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs text-ink-800 leading-snug">
+                      <span className="font-medium text-ink-900">{r.first_name} {r.last_name}</span>
+                      <span className="text-ink-400"> · {visitTypeLabel(r)}{r.trimester ? ` · ${r.trimester}` : ''}</span>
+                    </p>
+                    <p className={`text-[11px] mt-0.5 ${d.cls}`}>{d.text}</p>
+                  </div>
+                  <Icon.Chevron width={14} height={14} className="mt-1 text-ink-300 flex-shrink-0" />
                 </button>
               );
             })}

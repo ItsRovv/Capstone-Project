@@ -22,6 +22,7 @@ const claimsRoutes = require('./routes/claims');
 const monitoringRoutes = require('./routes/monitoring');
 const moduleAccess = require('./middleware/moduleAccess');
 const clinicOptionRoutes = require('./routes/clinicOptions');
+const displayRoutes = require('./routes/display');
 const { authLimiter, apiLimiter } = require('./middleware/rateLimit');
 const { csrfProtection } = require('./middleware/csrf');
 const { mapErrorToClientMessage } = require('./utils/dbErrorMapper');
@@ -216,6 +217,8 @@ mountV1('/admissions', admissionRoutes);
 mountV1('/claims', claimsRoutes);
 mountV1('/monitoring', monitoringRoutes);
 mountV1('/clinic', clinicOptionRoutes);
+// Public waiting-area TV queue display (no auth — see routes/display.js).
+mountV1('/display', displayRoutes);
 // n8n / external automation (token-protected via x-automation-token header).
 mountV1('/automation', automationRoutes);
 

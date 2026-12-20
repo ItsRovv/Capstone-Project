@@ -43,11 +43,29 @@ const pkgText = (codes) => (Array.isArray(codes) ? codes : []).map((c) => PACKAG
 // Worklist groups mirror the revenue-cycle pattern: actionable buckets first,
 // oldest-at-risk on top inside each, settled claims last and newest first.
 const FILING_DAYS = 60;
+
+// The stored status and the money can disagree — reimbursement is often
+// recorded without flipping status to 'paid'. Derive the effective state from
+// both so a claim never shows "Not submitted" next to "Reimbursed".
+function effectiveStatus(c) {
+  if (['returned', 'denied'].includes(c.status)) return c.status;
+  if (c.label === 'reimbursed') return 'paid';
+  if (c.label === 'partially_paid' || c.label === 'awaiting_payment') return 'submitted';
+  return 'not_submitted';
+}
+
+function claimBucket(c) {
+  if (['returned', 'denied'].includes(c.status)) return 'attention';
+  if (c.label === 'reimbursed') return 'paid';
+  if (c.label === 'awaiting_filing') return 'file';
+  return 'pay';
+}
+
 const CLAIM_GROUPS = [
-  { key: 'file', label: 'Needs filing', statuses: ['not_submitted'], oldestFirst: true },
-  { key: 'pay', label: 'Awaiting payment', statuses: ['submitted'], oldestFirst: true },
-  { key: 'attention', label: 'Needs attention', statuses: ['returned', 'denied'], oldestFirst: true },
-  { key: 'paid', label: 'Paid / settled', statuses: ['paid'], oldestFirst: false }
+  { key: 'file', label: 'Needs filing', bucket: 'file', oldestFirst: true },
+  { key: 'pay', label: 'Awaiting payment', bucket: 'pay', oldestFirst: true },
+  { key: 'attention', label: 'Needs attention', bucket: 'attention', oldestFirst: true },
+  { key: 'paid', label: 'Paid / settled', bucket: 'paid', oldestFirst: false }
 ];
 
 function filingDeadline(c) {
@@ -112,7 +130,7 @@ export function PhilHealthClaims() {
     const list = claims || [];
     const expected = list.reduce((s, c) => s + Number(c.expected || 0), 0);
     const received = list.reduce((s, c) => s + Number(c.amount_received || 0), 0);
-    const outstanding = list.filter((c) => c.status !== 'paid' && c.status !== 'denied');
+    const outstanding = list.filter((c) => c.label !== 'reimbursed' && c.status !== 'denied');
     return {
       total: list.length,
       outstanding: outstanding.length,
@@ -125,7 +143,7 @@ export function PhilHealthClaims() {
   // (the 60-day filing clock), settled claims sort newest-first.
   const groups = useMemo(() => {
     let list = claims || [];
-    if (status) list = list.filter((c) => c.status === status);
+    if (status) list = list.filter((c) => effectiveStatus(c) === status);
     const s = q.trim().toLowerCase().replace(/\s+/g, ' ');
     if (s) {
       list = list.filter((c) =>
@@ -138,7 +156,7 @@ export function PhilHealthClaims() {
       .map((g) => ({
         ...g,
         items: list
-          .filter((c) => g.statuses.includes(c.status))
+          .filter((c) => claimBucket(c) === g.bucket)
           .sort((a, b) => (g.oldestFirst ? sortKey(a) - sortKey(b) : sortKey(b) - sortKey(a)))
       }))
       .filter((g) => g.items.length > 0);
@@ -313,9 +331,9 @@ export function PhilHealthClaims() {
                     {g.key === 'file' && <span className="text-[11px] text-ink-400">oldest first — 60-day filing deadline</span>}
                   </div>
                   {g.items.map((c) => {
-                    const sm = STATUS_META[c.status] || STATUS_META.not_submitted;
+                    const sm = STATUS_META[effectiveStatus(c)] || STATUS_META.not_submitted;
                     const lm = LABEL_META[c.label] || LABEL_META.awaiting_filing;
-                    const deadline = c.status === 'not_submitted' ? filingDeadline(c) : null;
+                    const deadline = effectiveStatus(c) === 'not_submitted' ? filingDeadline(c) : null;
                     return (
                       <Card key={c.id} className="p-4">
                         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -338,7 +356,7 @@ export function PhilHealthClaims() {
                                   ? `${-deadline} day${-deadline === 1 ? '' : 's'} past the filing deadline`
                                   : `${deadline} day${deadline === 1 ? '' : 's'} left to file`}
                               </p>
-                            ) : c.status === 'not_submitted' && (
+                            ) : effectiveStatus(c) === 'not_submitted' && (
                               <p className="text-[11px] text-ink-400 mt-1">The 60-day filing clock starts at discharge.</p>
                             )}
                             {(c.deficiency_note || c.denial_reason) && (
@@ -398,7 +416,8 @@ export function PhilHealthClaims() {
                   </thead>
                   <tbody>
                     {visiblePackages.map((p) => {
-                      const sm = STATUS_META[p.claim_status] || STATUS_META.not_submitted;
+                      const eff = { status: p.claim_status, label: p.claim_label };
+                      const sm = STATUS_META[effectiveStatus(eff)] || STATUS_META.not_submitted;
                       const lm = LABEL_META[p.claim_label] || LABEL_META.awaiting_filing;
                       const expected = Number(p.package_rate || 0);
                       return (

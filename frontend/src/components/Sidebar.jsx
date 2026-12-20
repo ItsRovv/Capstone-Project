@@ -25,14 +25,17 @@ const CLINICAL_STAFF_NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/patients', label: 'Patients' },
   { to: '/consultations', label: 'Consultation' },
-  { to: '/admissions', label: 'Admission and Discharge' }
+  { to: '/transactions', label: 'Transactions' },
+  { to: '/admissions', label: 'Admission and Discharge' },
+  { to: '/philhealth-claims', label: 'PhilHealth Claims' }
 ];
 
 const ADMISSION_STAFF_NAV = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/patients', label: 'Patients' },
   { to: '/admissions', label: 'Admission and Discharge' },
-  { to: '/transactions', label: 'Transactions' }
+  { to: '/transactions', label: 'Transactions' },
+  { to: '/philhealth-claims', label: 'PhilHealth Claims' }
 ];
 
 const IT_STAFF_NAV = [

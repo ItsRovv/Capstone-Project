@@ -523,7 +523,7 @@ async function updateUser(req, res, next) {
         : null;
       if (role === 'it_staff' && sanitizedModules) {
         // IT accounts only ever get system modules — never patient data.
-        sanitizedModules = { 'clinic-settings': 'edit' };
+        sanitizedModules = { 'clinic-settings': 'edit', 'manage-users': 'edit' };
       } else if (role === 'philhealth_it' && sanitizedModules) {
         // The reimbursement tracker only ever gets the claims worklist.
         sanitizedModules = { 'philhealth-claims': 'edit' };

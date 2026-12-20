@@ -5,6 +5,7 @@ import { Button } from './UI/Button';
 import { useToast } from './UI/Toast';
 import { consultationService } from '../services/consultationService';
 import { ConsultItemsPicker } from './ConsultItemsPicker';
+import { IntakeVitalsNote } from './IntakeVitalsNote';
 import { NextVisitField } from './NextVisitField';
 
 function formatDate(d) {
@@ -93,7 +94,9 @@ export function ConsultationForm({
   submitting,
   onCancel,
   onSubmit,
-  pregnancyContext
+  intakeVitals,
+  intakeFlagged,
+  intakeAt
 }) {
   const toast = useToast();
   const [lastVisit, setLastVisit] = useState(null);
@@ -234,28 +237,11 @@ export function ConsultationForm({
     }
   }
 
-  // Build pregnancy context hint for the doctor
-  const contextHint = pregnancyContext
-    ? [
-        pregnancyContext.pregnancyNumber && `Pregnancy #${pregnancyContext.pregnancyNumber}`,
-        pregnancyContext.obIndex && `OB: ${pregnancyContext.obIndex}`,
-        pregnancyContext.aog && `AOG: ${pregnancyContext.aog}`,
-        pregnancyContext.lmp && `LMP: ${pregnancyContext.lmp}`,
-        pregnancyContext.bloodType && `Blood: ${pregnancyContext.bloodType}`
-      ].filter(Boolean).join(' · ')
-    : null;
-
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Pregnancy context banner */}
-      {contextHint && (
-        <div className="rounded-lg bg-primary-50 border border-primary-200 px-4 py-3">
-          <p className="text-[11px] font-bold text-primary-500 uppercase tracking-wider mb-0.5">Patient Context</p>
-          <p className="text-sm font-semibold text-primary-800">
-            {contextHint}
-          </p>
-        </div>
-      )}
+      {/* Desk intake vitals taken at queue time — read-only reference since
+          the normal consult has no structured vitals fields */}
+      <IntakeVitalsNote raw={intakeVitals} flagged={intakeFlagged} at={intakeAt} />
 
       {/* Last visit reference — opt-in reuse of plan & prescription */}
       {lastVisit && (
@@ -301,7 +287,7 @@ export function ConsultationForm({
           label="Chief complaint"
           value={structured.chiefComplaint}
           onChange={update('chiefComplaint')}
-          placeholder="e.g. First prenatal visit, headache, fever"
+          placeholder="e.g. Fever, headache, routine check-up"
         />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <Input
@@ -374,7 +360,7 @@ export function ConsultationForm({
             onChange={(e) => handleBulletChange('assessment', e)}
             placeholder={
               bulletModes.assessment === 'bullet'
-                ? "Type one assessment per line — numbered automatically:\nIntrauterine pregnancy, 3 weeks AOG\nMild nausea gravidarum\nMaternal undernutrition"
+                ? "Type one assessment per line — numbered automatically:\nAcute upper respiratory infection\Mild dehydration\Uncomplicated headache"
                 : 'Clinical impression, differential diagnosis...'
             }
             className="focus:border-amber-400 focus:ring-amber-200"
@@ -401,7 +387,7 @@ export function ConsultationForm({
             onChange={(e) => handleBulletChange('plan', e)}
             placeholder={
               bulletModes.plan === 'bullet'
-                ? "Type one plan item per line — numbered automatically:\nStart prenatal vitamins\nNutritional counseling\nFollow-up at 8 weeks AOG"
+                ? "Type one plan item per line — numbered automatically:\nPrescribe medication\Advise rest and hydration\Follow-up in 1 week"
                 : 'Treatment plan, interventions, patient education...'
             }
             className="focus:border-primary-400 focus:ring-primary-200"

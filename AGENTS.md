@@ -10,16 +10,17 @@ React + Vite frontend (`frontend/`) + Express backend (`backend/`). Local dev: b
 - Build: `npm run build` in `frontend/`
 - Browser QA: use the `agent-browser` skill
 
-## Skills — use them every session
+## Skills — MANDATORY every session, no exceptions
 
-The user installed design/QA skills explicitly and expects them to be used on relevant work:
+The user has explicitly ordered: **always** use the installed skills to make the design wiser — invoke them BEFORE building or changing UI, not as an afterthought. This applies to every session and every task that touches interface, layout, styling, motion, copy, or UX flow.
 
-- **impeccable** — invoke for ANY UI/design change (layout, styling, motion, polish, audit). Run `impeccable detect --json --changed` after UI edits; read `reference/craft-floor.md` before editing UI.
-- **agent-browser** — use for live verification of every frontend change.
-- **ui-ux-pro-max / frontend-design / taste-skill** — consult for UX and visual-design judgment.
-- **taste-copywriting** — for interface copy changes.
+- **impeccable** — invoke FIRST for any UI/design work. Read `reference/craft-floor.md` before editing UI; run `impeccable detect --json --changed` after UI edits.
+- **agent-browser** — use for live verification of every frontend change (never claim UI works without checking it rendered).
+- **ui-ux-pro-max** — query its guideline DB for UX decisions (forms, feedback, accessibility, responsive).
+- **taste-design / frontend-design / taste-skill** — visual-design direction and critique.
+- **taste-copywriting** — for any interface copy (labels, buttons, errors, empty states).
 
-Do not skip these on UI tasks; the user checks that they were used.
+Do not skip these on UI tasks; the user checks that they were used. If a task is purely backend/non-visual, say so explicitly instead of silently skipping.
 
 ## Conventions
 

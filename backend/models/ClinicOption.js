@@ -88,8 +88,9 @@ class ClinicOption {
 
   static async setSetting(key, value) {
     const [result] = await db.execute(
-      'UPDATE clinic_settings SET setting_value = ?, updated_at = NOW() WHERE setting_key = ?',
-      [String(value), key]
+      `INSERT INTO clinic_settings (setting_key, setting_value) VALUES (?, ?)
+       ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, updated_at = NOW()`,
+      [key, String(value)]
     );
     return result.affectedRows > 0;
   }

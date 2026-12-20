@@ -445,7 +445,7 @@ export function MaternalChart({ admissionId, refreshKey }) {
             <p className="text-[11px] font-bold text-sky-800 uppercase tracking-widest">Latest recorded</p>
             <p className="text-[11px] text-sky-600/80">— check before giving anything again</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className={`grid gap-3 ${checkRow && itemRows.length > 0 ? 'sm:grid-cols-2' : ''}`}>
             {checkRow && (
               <div className="rounded-xl border border-sky-100 bg-white/90 shadow-sm px-4 py-3">
                 <div className="flex items-center justify-between mb-2">
@@ -453,7 +453,7 @@ export function MaternalChart({ admissionId, refreshKey }) {
                   <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${checkRow.type === 'Labor' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}`}>{checkRow.type}</span>
                 </div>
                 {checkStats.length > 0 ? (
-                  <dl className="space-y-1.5">
+                  <dl className="flex flex-wrap gap-x-6 gap-y-1.5">
                     {checkStats.map((s) => (
                       <div key={s.label} className="flex items-baseline gap-2">
                         <dt className="text-[11px] font-semibold text-ink-400 uppercase tracking-wide w-20 flex-shrink-0">{s.label}</dt>

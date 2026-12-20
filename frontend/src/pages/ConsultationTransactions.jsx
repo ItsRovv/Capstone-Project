@@ -13,10 +13,10 @@ import { useAuth } from '../contexts/AuthContext';
 import { patientService } from '../services/patientService';
 import { consultationService } from '../services/consultationService';
 import { consultationTransactionService } from '../services/consultationTransactionService';
-import { admissionService } from '../services/admissionService';
+import { admissionService, clinicService } from '../services/admissionService';
+import { ReceiptPrint } from '../components/ReceiptPrint';
 import { Input, Select } from '../components/UI/Input';
 import { TransactionForm } from '../components/TransactionForm';
-import { HoldButton } from '../components/UI/HoldButton';
 import { apiError } from '../services/api';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useDraftState } from '../hooks/useFormDraft';
@@ -34,6 +34,36 @@ function formatDateTime(d) {
 
 function formatCurrency(n) {
   return `₱${Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function formatDay(d) {
+  return d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
+}
+
+// PhilHealth reimbursement state on a transaction — same story the claims
+// worklist tells, condensed to one line so the cashier never has to ask.
+const PH_TONES = {
+  reimbursed: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+  partially_paid: 'text-sky-700 bg-sky-50 border-sky-200',
+  awaiting_payment: 'text-amber-700 bg-amber-50 border-amber-200',
+  awaiting_filing: 'text-violet-700 bg-violet-50 border-violet-200'
+};
+const PH_TEXT = {
+  reimbursed: 'Reimbursed',
+  partially_paid: 'Partially paid',
+  awaiting_payment: 'Awaiting payment',
+  awaiting_filing: 'Awaiting filing'
+};
+
+function phDisplay(claim) {
+  if (claim.status === 'returned' || claim.status === 'denied') {
+    return {
+      text: claim.status === 'returned' ? 'Returned by PhilHealth' : 'Denied by PhilHealth',
+      cls: claim.status === 'returned' ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-red-700 bg-red-50 border-red-200'
+    };
+  }
+  const key = PH_TEXT[claim.label] ? claim.label : 'awaiting_filing';
+  return { text: PH_TEXT[key], cls: PH_TONES[key] };
 }
 
 const SUMMARY_ACCENTS = {
@@ -61,7 +91,7 @@ export function ConsultationTransactions() {
   const toast = useToast();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const canManage = ['clinical_consultant', 'midwife_staff'].includes(user?.role);
+  const canManage = ['clinical_consultant', 'midwife_staff', 'clinical_staff', 'admission_staff'].includes(user?.role);
   const [grouped, setGrouped] = useState([]);
   const [loading, setLoading] = useState(true);
   const [allPatients, setAllPatients] = useState([]);
@@ -73,10 +103,14 @@ export function ConsultationTransactions() {
   const emptyModal = { open: false, patientId: null, patientName: '', consultations: [], admissions: [], mode: null };
   const [addModal, setAddModal] = useState(emptyModal);
   const [submitting, setSubmitting] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
   const [expandedPatients, setExpandedPatients] = useState(new Set());
   const [breakdown, setBreakdown] = useState(null); // 'oop' | 'philhealth' | 'overall'
+  const [printingGroup, setPrintingGroup] = useState(null);
+  const [printReceipts, setPrintReceipts] = useState([]); // [{ transaction, patient, admission, consultation, settings }]
+  // Per-patient "add items" — pick the stay's transaction, then edit it with
+  // the same form the top "Add transaction" button uses.
+  const emptyEditTx = { open: false, patient: null, transactions: [], consultations: [], admissions: [], selectedId: null };
+  const [editTx, setEditTx] = useState(emptyEditTx);
 
   async function load(silent = false) {
     if (!silent) setLoading(true);
@@ -200,16 +234,91 @@ export function ConsultationTransactions() {
     }
   }
 
-  async function handleDelete(id) {
-    setDeletingId(id);
+  // Per-patient "Add" — open the same transaction form used by "Add
+  // transaction", but pointed at the patient's existing record so staff can
+  // add items the doctor forgot to bill.
+  async function openEditTx(g) {
+    setEditTx({ ...emptyEditTx, open: true, patient: g.patient, transactions: g.transactions, selectedId: g.transactions[0]?.id ?? null });
     try {
-      await consultationTransactionService.remove(id);
-      toast.success('Transaction deleted');
+      const [consultations, admissions] = await Promise.all([
+        consultationService.listForPatient(g.patient.id).catch(() => []),
+        admissionService.forPatient(g.patient.id).catch(() => [])
+      ]);
+      setEditTx((m) => (m.open && m.patient?.id === g.patient.id ? { ...m, consultations, admissions } : m));
+    } catch {
+      // Non-fatal — the form still works without the optional links.
+    }
+  }
+
+  async function handleUpdateTransaction(payload) {
+    setSubmitting(true);
+    try {
+      // The form only edits the links relevant to its mode — keep the other
+      // link the transaction already had (e.g. a stay link on a consult tx).
+      const original = editTx.transactions.find((t) => t.id === editTx.selectedId);
+      await consultationTransactionService.update(editTx.selectedId, {
+        ...payload,
+        transaction_date: original?.transaction_date,
+        consultation_id: payload.consultation_id || original?.consultation_id || null,
+        admission_id: payload.admission_id || original?.admission_id || null
+      });
+      toast.success('Transaction updated');
+      setEditTx(emptyEditTx);
       load();
     } catch (err) {
-      toast.error(apiError(err, 'Could not delete transaction'));
+      toast.error(apiError(err, 'Could not update transaction'));
+      throw err;
     } finally {
-      setDeletingId(null);
+      setSubmitting(false);
+    }
+  }
+
+  // Fetch whatever the receipts need (letterhead, linked stay/visit), mount the
+  // print-only receipts, then open the print dialog.
+  async function receiptsFor(transactions, patient) {
+    const [settingsRows, details] = await Promise.all([
+      clinicService.settings().catch(() => []),
+      Promise.all(
+        transactions.map((t) =>
+          Promise.all([
+            t.admission_id
+              ? admissionService.get(t.admission_id).then((d) => (d?.admission ? { ...d.admission, discharged_at: d?.discharge?.discharged_at } : null)).catch(() => null)
+              : Promise.resolve(null),
+            t.consultation_id ? consultationService.get(t.consultation_id).catch(() => null) : Promise.resolve(null)
+          ])
+        )
+      )
+    ]);
+    const settings = Object.fromEntries((settingsRows || []).map((s) => [s.setting_key, s.setting_value]));
+    return transactions.map((t, i) => ({
+      transaction: t,
+      patient,
+      admission: details[i][0],
+      consultation: details[i][1],
+      settings
+    }));
+  }
+
+  function printNow() {
+    setTimeout(() => {
+      const clear = () => {
+        setPrintReceipts([]);
+        window.removeEventListener('afterprint', clear);
+      };
+      window.addEventListener('afterprint', clear);
+      window.print();
+    }, 80);
+  }
+
+  async function handlePrintGroup(g) {
+    setPrintingGroup(g.patient.id);
+    try {
+      setPrintReceipts(await receiptsFor(g.transactions, g.patient));
+      printNow();
+    } catch {
+      toast.error('Could not prepare the receipts');
+    } finally {
+      setPrintingGroup(null);
     }
   }
 
@@ -307,11 +416,24 @@ export function ConsultationTransactions() {
                             </p>
                           </div>
                         </div>
-                        {canManage && (
-                          <Button size="sm" variant="secondary" onClick={() => openAddModal(g.patient)}>
-                            <Icon.Plus width={14} height={14} /> Add
-                          </Button>
-                        )}
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handlePrintGroup(g)}
+                            disabled={printingGroup === g.patient.id}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-primary-700 bg-primary-50 hover:bg-primary-100 border border-primary-200 transition-colors disabled:opacity-60"
+                            aria-label={`Print receipt for ${g.patient.first_name} ${g.patient.last_name}`}
+                            title="Print receipt"
+                          >
+                            {printingGroup === g.patient.id ? <Spinner size="sm" /> : <Icon.Printer width={14} height={14} />}
+                            Print receipt
+                          </button>
+                          {canManage && (
+                            <Button size="sm" variant="secondary" onClick={() => openEditTx(g)} title="Add items to a transaction">
+                              <Icon.Plus width={14} height={14} /> Add
+                            </Button>
+                          )}
+                        </div>
                       </div>
 
                       {/* Transactions */}
@@ -338,16 +460,6 @@ export function ConsultationTransactions() {
                                       )}
                                     </div>
                                   </div>
-                                  {canManage && (
-                                    <button
-                                      onClick={() => setDeleteTarget({ id: t.id, name: `${g.patient.first_name} ${g.patient.last_name}` })}
-                                      disabled={deletingId === t.id}
-                                      className="text-ink-400 hover:text-red-600 p-2 -mt-1 rounded-lg hover:bg-red-50 transition-colors flex-shrink-0"
-                                      aria-label="Delete transaction"
-                                    >
-                                      {deletingId === t.id ? <Spinner size="sm" /> : <Icon.Trash width={16} height={16} />}
-                                    </button>
-                                  )}
                                 </div>
 
                                 {/* Items to pay & PhilHealth reference */}
@@ -470,6 +582,48 @@ export function ConsultationTransactions() {
                                   );
                                 })()}
 
+                                {/* PhilHealth reimbursement status */}
+                                {(() => {
+                                  const claim = t.philhealth_claim;
+                                  if (!claim && !(Number(t.philhealth_total) > 0)) return null;
+                                  const ph = claim ? phDisplay(claim) : null;
+                                  const patientName = `${g.patient.first_name || ''} ${g.patient.last_name || ''}`.trim();
+                                  return (
+                                    <div className="mt-3 rounded-lg border border-violet-100 bg-violet-50/40 px-3 py-2.5">
+                                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                                        {ph ? (
+                                          <span className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${ph.cls}`}>{ph.text}</span>
+                                        ) : (
+                                          <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-violet-200 text-violet-700 bg-violet-50">PhilHealth</span>
+                                        )}
+                                        <p className="text-xs text-ink-600">
+                                          {claim
+                                            ? claim.received !== null && claim.received !== undefined
+                                              ? <>Received <span className="font-semibold text-ink-800">{formatCurrency(claim.received)}</span> of <span className="font-semibold text-ink-800">{formatCurrency(claim.expected)}</span> expected</>
+                                              : <>{formatCurrency(claim.expected)} expected from PhilHealth</>
+                                            : <>PhilHealth share {formatCurrency(t.philhealth_total)} — no PhilHealth update yet</>}
+                                        </p>
+                                        {claim?.filed_at && <span className="text-[11px] text-ink-400">filed {formatDay(claim.filed_at)}</span>}
+                                        {claim?.paid_at && <span className="text-[11px] text-ink-400">paid {formatDay(claim.paid_at)}</span>}
+                                        <Link
+                                          to={`/philhealth-claims${patientName ? `?q=${encodeURIComponent(patientName)}` : ''}`}
+                                          className="ml-auto text-xs font-medium text-primary-700 hover:text-primary-800 hover:underline"
+                                        >
+                                          View claims →
+                                        </Link>
+                                      </div>
+                                      {(claim?.denial_reason || claim?.deficiency_note) && (
+                                        <p className={`text-[11px] mt-1.5 ${claim.denial_reason ? 'text-red-600' : 'text-amber-700'}`}>
+                                          {claim.denial_reason ? `Denied: ${claim.denial_reason}` : `Deficiency: ${claim.deficiency_note}`}
+                                        </p>
+                                      )}
+                                      {!claim && (
+                                        <p className="text-[11px] text-ink-400 mt-1.5 italic">The PhilHealth team opens tracking on the claims page once the claim is prepared.</p>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+
                                 {/* Recommendations */}
                                 {t.recommendations && (
                                   <div className="flex items-start gap-2 text-sm text-ink-600 bg-amber-50/50 border border-amber-100 rounded-lg px-3 py-2">
@@ -521,6 +675,8 @@ export function ConsultationTransactions() {
           </Swap>
         </div>
       </div>
+
+      {printReceipts.map((r, i) => <ReceiptPrint key={i} {...r} />)}
 
       <Modal
         open={addModal.open}
@@ -641,32 +797,51 @@ export function ConsultationTransactions() {
         )}
       </Modal>
 
-      {/* Delete transaction — hold to confirm */}
+      {/* Add items to an existing transaction — same form as "Add transaction" */}
       <Modal
-        open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        title="Delete transaction"
-        size="sm"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setDeleteTarget(null)}>
-              No
-            </Button>
-            <HoldButton
-              onConfirm={async () => {
-                const id = deleteTarget.id;
-                setDeleteTarget(null);
-                await handleDelete(id);
-              }}
-            >
-              Yes, delete
-            </HoldButton>
-          </>
-        }
+        open={editTx.open}
+        onClose={() => setEditTx(emptyEditTx)}
+        title={editTx.patient ? `Add items — ${editTx.patient.first_name} ${editTx.patient.last_name}` : 'Add items'}
+        size="lg"
       >
-        <p className="text-ink-700">
-          Delete the transaction record for <strong>{deleteTarget?.name}</strong>? This cannot be undone.
-        </p>
+        {editTx.transactions.length === 0 ? (
+          <p className="text-sm text-ink-500 text-center py-4">This patient has no transaction to add items to yet — use "Add transaction" instead.</p>
+        ) : (
+          <>
+            {editTx.transactions.length > 1 && (
+              <div className="mb-4">
+                <Select
+                  label="Transaction"
+                  value={editTx.selectedId ?? ''}
+                  onChange={(e) => setEditTx((m) => ({ ...m, selectedId: Number(e.target.value) }))}
+                >
+                  {editTx.transactions.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {formatDateTime(t.transaction_date)} — {formatCurrency(t.total_amount)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+            {(() => {
+              const tx = editTx.transactions.find((t) => t.id === editTx.selectedId) || editTx.transactions[0];
+              if (!tx) return null;
+              return (
+                <TransactionForm
+                  key={tx.id}
+                  patientId={editTx.patient.id}
+                  mode={tx.consultation_id ? 'consultation' : 'admission'}
+                  consultations={editTx.consultations}
+                  admissions={editTx.admissions}
+                  initial={tx}
+                  onSubmit={handleUpdateTransaction}
+                  submitting={submitting}
+                  onCancel={() => setEditTx(emptyEditTx)}
+                />
+              );
+            })()}
+          </>
+        )}
       </Modal>
     </div>
   );

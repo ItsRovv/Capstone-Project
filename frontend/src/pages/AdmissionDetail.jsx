@@ -21,6 +21,7 @@ import { PartographCard } from '../components/admission/PartographCard';
 import { PatientRecordCard } from '../components/admission/PatientRecordCard';
 import { PatientForm } from '../components/PatientForm';
 import { PrintSummary } from '../components/admission/PrintSummary';
+import { ReceiptPrint } from '../components/ReceiptPrint';
 import { HistoryCard } from '../components/admission/HistoryCard';
 import { ChartingHistoryCard, MaternalChart } from '../components/admission/ChartingHistory';
 import { RiskHeader } from '../components/admission/RiskHeader';
@@ -90,7 +91,7 @@ export function AdmissionDetail() {
   const { onOpenMenu } = useOutletContext();
   const { user } = useAuth();
   const toast = useToast();
-  const { byGroup, labelFor, loading: optionsLoading } = useClinicOptions();
+  const { byGroup, labelFor, settings, loading: optionsLoading } = useClinicOptions();
   const { ward, reload: reloadWard } = useWard();
 
   const [detail, setDetail] = useState(null);
@@ -110,6 +111,9 @@ export function AdmissionDetail() {
   const [patientEdit, setPatientEdit] = useState({ open: false, patient: null, submitting: false }); // full patient object while the edit modal is open
   const [patientEditSubmitting, setPatientEditSubmitting] = useState(false);
   const [patientEditLoading, setPatientEditLoading] = useState(false);
+  // While set, the billing receipt replaces the clinical summary as the print
+  // target; afterprint restores the summary so "Print summary" still works.
+  const [receiptPrint, setReceiptPrint] = useState(null);
   const dirtyRef = useRef(false);
   useEffect(() => {
     const warn = (e) => { if (dirtyRef.current) { e.preventDefault(); e.returnValue = ''; } };
@@ -467,6 +471,33 @@ export function AdmissionDetail() {
     return res;
   };
 
+  // Print the billing receipt for the stay's transaction instead of the
+  // clinical summary; the summary comes back on afterprint.
+  function handlePrintReceipt() {
+    const tx = detail?.transaction;
+    if (!tx) return;
+    const a = detail.admission;
+    const r = detail.record || {};
+    setReceiptPrint({
+      transaction: tx,
+      patient: {
+        first_name: a.first_name,
+        last_name: a.last_name,
+        date_of_birth: r.birth_date,
+        age: r.age,
+        sex: r.sex
+      },
+      admission: { ...a, discharged_at: detail.discharge?.discharged_at },
+      settings
+    });
+    const restore = () => {
+      setReceiptPrint(null);
+      window.removeEventListener('afterprint', restore);
+    };
+    window.addEventListener('afterprint', restore);
+    setTimeout(() => window.print(), 80);
+  }
+
   return (
     <div className="h-full flex flex-col">
       <div className="print:hidden flex-shrink-0">
@@ -607,6 +638,7 @@ export function AdmissionDetail() {
               <StepDischarge
                 detail={detail} byGroup={byGroup} labelFor={labelFor} canEdit={canEdit} isClinical={isClinical}
                 onChanged={() => load({ resetForms: true })} onPrint={() => window.print()}
+                onPrintReceipt={handlePrintReceipt}
               />
               <PhilHealthClaimCard admissionId={admission.id} canEdit={isClinical} />
             </div>
@@ -624,7 +656,7 @@ export function AdmissionDetail() {
         context={refer.context} riskLabels={(admission.risk_flags || []).map((c) => labelFor('risk_flag', c))}
         onReferred={() => load({ resetForms: true }).then(() => setStep('discharge'))}
       />
-      <PrintSummary detail={detail} labelFor={labelFor} />
+      {receiptPrint ? <ReceiptPrint {...receiptPrint} /> : <PrintSummary detail={detail} labelFor={labelFor} />}
 
       <Modal
         open={patientEdit.open}

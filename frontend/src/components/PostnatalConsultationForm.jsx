@@ -10,7 +10,8 @@ import { consultationService } from '../services/consultationService';
 import { admissionService } from '../services/admissionService';
 import { patientService } from '../services/patientService';
 import { DeliveryLocationField } from './ConsultationForm';
-import { vitalAlerts } from '../lib/vitals';
+import { vitalAlerts, parseIntakeVitals, intakeToVisitFields } from '../lib/vitals';
+import { IntakeVitalsNote } from './IntakeVitalsNote';
 import { ConsultItemsPicker } from './ConsultItemsPicker';
 import { NextVisitField } from './NextVisitField';
 
@@ -56,7 +57,7 @@ function formatDate(d) {
   return new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-export function PostnatalConsultationForm({ patientId, initial, submitting, onCancel, onSubmit }) {
+export function PostnatalConsultationForm({ patientId, initial, submitting, onCancel, onSubmit, intakeVitals, intakeFlagged, intakeAt }) {
   const toast = useToast();
   const { user } = useAuth();
   const providerName = user?.name || '';
@@ -91,6 +92,26 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
   useEffect(() => {
     setVisit((v) => (v.provider_name ? v : { ...v, provider_name: providerName }));
   }, [providerName]);
+
+  // Desk intake vitals (taken at queue time) are today's readings — prefill
+  // them into the empty vitals fields. Runs on mount so it wins over nothing
+  // (postnatal never carries vitals forward); drafts and edits are untouched.
+  useEffect(() => {
+    if (initial?.id) return;
+    const fields = intakeToVisitFields(parseIntakeVitals(intakeVitals));
+    const relevant = Object.fromEntries(
+      Object.entries(fields).filter(([k]) => ['bp', 'temperature', 'weight_kg'].includes(k))
+    );
+    if (!Object.keys(relevant).length) return;
+    setVisit((v) => {
+      const next = { ...v };
+      for (const [k, val] of Object.entries(relevant)) {
+        if (next[k] === undefined || next[k] === null || next[k] === '') next[k] = val;
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patientId]);
 
   // Load patient context, latest pregnancy, latest delivery, and prior postnatal visits.
   useEffect(() => {
@@ -301,6 +322,8 @@ export function PostnatalConsultationForm({ patientId, initial, submitting, onCa
                 {' '}— record this visit's readings below.
               </p>
             )}
+
+            <IntakeVitalsNote raw={intakeVitals} flagged={intakeFlagged} at={intakeAt} />
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Input type="date" label="Date of Visit" value={visit.visit_date} onChange={updateVisit('visit_date')} />

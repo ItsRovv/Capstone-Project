@@ -327,6 +327,9 @@ ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS intake_by BIGINT REFERENCES u
 ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS intake_at TIMESTAMPTZ;
 ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS priority VARCHAR(10) NOT NULL DEFAULT 'routine';
 ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS vitals_flagged BOOLEAN NOT NULL DEFAULT FALSE;
+-- Staff "ring again" — bumps this stamp so the TV display re-chimes for the
+-- patient who didn't notice the first call.
+ALTER TABLE queue_entries ADD COLUMN IF NOT EXISTS last_call_at TIMESTAMPTZ;
 
 -- ── Admission, delivery & discharge ───────────────────────────────────────────
 -- Clinic-editable lists (discharge reasons, risk checklist, items used, packages).

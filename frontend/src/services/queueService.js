@@ -13,5 +13,6 @@ export const queueService = {
     }).then((r) => r.data),
   updateStatus: (id, status) => api.patch(`/queue/${id}/status`, { status }).then((r) => r.data),
   setPriority: (id, priority) => api.patch(`/queue/${id}/priority`, { priority }).then((r) => r.data),
+  callAgain: (id) => api.post(`/queue/${id}/call`).then((r) => r.data),
   remove: (id) => api.delete(`/queue/${id}`).then((r) => r.data),
 };

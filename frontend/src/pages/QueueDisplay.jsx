@@ -95,7 +95,7 @@ export function QueueDisplay() {
   const [needsKey, setNeedsKey] = useState(false);
   const [keyInput, setKeyInput] = useState('');
   const [soundOn, setSoundOn] = useState(false);
-  const servingRef = useRef(null);
+  const servingRef = useRef({ id: null, callAt: null });
   const armedRef = useRef(false);
 
   useEffect(() => {
@@ -112,10 +112,17 @@ export function QueueDisplay() {
         setNeedsKey(false);
         const serving = data.find((r) => r.status === 'serving') || null;
         const prev = servingRef.current;
-        servingRef.current = serving ? serving.id : null;
-        if (serving && serving.id !== prev && armedRef.current) {
+        const callAt = serving ? String(serving.last_call_at || '') : null;
+        // Chime on a new serving patient, and again when staff hit "ring
+        // again" (last_call_at bumps on the same queue entry).
+        const isNewCall = serving && serving.id !== prev.id;
+        const isRecall = serving && !isNewCall && callAt && callAt !== prev.callAt;
+        servingRef.current = { id: serving ? serving.id : null, callAt };
+        if (serving && (isNewCall || isRecall) && armedRef.current) {
           chime();
-          speak(`Now serving number ${serving.queue_number}`);
+          speak(isRecall
+            ? `Attention please — number ${serving.queue_number}, proceed to the consultation room`
+            : `Now serving number ${serving.queue_number}`);
         }
       } catch {
         if (alive) setError(true);

@@ -449,6 +449,7 @@ export function DoctorConsultations() {
   const [pickerPatients, setPickerPatients] = useState([]);
   const [pickerLoading, setPickerLoading] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [ringing, setRinging] = useState(false);
   const [typeTarget, setTypeTarget] = useState(null);
   const [newQueueTarget, setNewQueueTarget] = useState(null);
   const [followUpTarget, setFollowUpTarget] = useState(null);
@@ -837,6 +838,21 @@ export function DoctorConsultations() {
     }
   }
 
+  // "Ring again" — re-triggers the chime + announcement on the waiting-area
+  // TV for the patient currently being served (e.g. they didn't hear it).
+  async function handleRingAgain() {
+    if (!currentServing || ringing) return;
+    setRinging(true);
+    try {
+      await queueService.callAgain(currentServing.id);
+      toast.success('Chime sent to the display');
+    } catch (err) {
+      toast.error(apiError(err, 'Could not ring the display'));
+    } finally {
+      setRinging(false);
+    }
+  }
+
   async function handleReServe(queueId) {
     try {
       await queueService.updateStatus(queueId, 'serving');
@@ -963,9 +979,16 @@ export function DoctorConsultations() {
                         {currentServing.first_name} {currentServing.last_name}
                       </h2>
                     </div>
-                    <Link to={`/patients/${currentServing.patient_id}`}>
-                      <Button>View patient profile</Button>
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      {(canConsult || canQueue) && (
+                        <Button variant="secondary" size="sm" onClick={handleRingAgain} disabled={ringing} title="Re-chime the waiting-area TV for this patient">
+                          <Icon.Bell width={16} height={16} /> {ringing ? 'Ringing…' : 'Ring again'}
+                        </Button>
+                      )}
+                      <Link to={`/patients/${currentServing.patient_id}`}>
+                        <Button>View patient profile</Button>
+                      </Link>
+                    </div>
                   </div>
                 </Card>
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

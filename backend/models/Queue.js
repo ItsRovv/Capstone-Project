@@ -44,6 +44,16 @@ class Queue {
     return result.affectedRows > 0;
   }
 
+  // "Ring again" — staff re-trigger the TV chime for a patient who missed
+  // the first call. The display polls last_call_at and re-announces.
+  static async markCalled(id) {
+    const [result] = await db.execute(
+      'UPDATE queue_entries SET last_call_at = NOW() WHERE id = ?',
+      [id]
+    );
+    return result.affectedRows > 0;
+  }
+
   // Find queue entry by ID
   static async findById(id) {
     const query = 'SELECT * FROM queue_entries WHERE id = ?';

@@ -129,6 +129,23 @@ router.patch('/:id/priority', requireRole(...QUEUE_PRIORITY_ROLES), async (req, 
   }
 });
 
+// POST /api/queue/:id/call — "ring again": bumps last_call_at so the public
+// TV display re-chimes and re-announces this patient. Same roles that can
+// flag priority — front desk and clinicians.
+const QUEUE_RING_ROLES = [...QUEUE_WRITERS, ...require('../middleware/role').CLINICAL_ROLES];
+router.post('/:id/call', requireRole(...QUEUE_RING_ROLES), async (req, res) => {
+  try {
+    const entry = await Queue.findById(req.params.id);
+    if (!entry) {
+      return res.status(404).json({ message: 'Queue entry not found' });
+    }
+    const success = await Queue.markCalled(req.params.id);
+    res.json({ success });
+  } catch (err) {
+    routeError(res, err);
+  }
+});
+
 // DELETE /api/queue/:id — remove from queue (front desk only)
 router.delete('/:id', requireRole(...QUEUE_WRITERS), async (req, res) => {
   try {

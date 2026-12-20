@@ -23,7 +23,8 @@ router.get('/queue', async (req, res) => {
       consultation_type: r.consultation_type || 'normal',
       status: r.status,
       priority: r.priority || 'routine',
-      served_at: r.served_at || null
+      served_at: r.served_at || null,
+      last_call_at: r.last_call_at || null
     })));
   } catch (err) {
     routeError(res, err);

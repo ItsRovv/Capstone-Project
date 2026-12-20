@@ -46,6 +46,14 @@ function chime() {
     const ctx = getCtx();
     if (!ctx) return;
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    // Master compressor — lets the bells hit hard without clipping/distorting.
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 18;
+    comp.ratio.value = 10;
+    comp.attack.value = 0.002;
+    comp.release.value = 0.2;
+    comp.connect(ctx.destination);
     const bell = (freq, t, dur = 1.1, vol = 0.2) => {
       [[1, 1], [2.76, 0.32], [5.4, 0.1]].forEach(([ratio, g]) => {
         const osc = ctx.createOscillator();
@@ -53,9 +61,9 @@ function chime() {
         osc.type = 'sine';
         osc.frequency.value = freq * ratio;
         gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(vol * g, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(vol * g, t + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        osc.connect(gain).connect(ctx.destination);
+        osc.connect(gain).connect(comp);
         osc.start(t);
         osc.stop(t + dur + 0.05);
       });
@@ -63,6 +71,9 @@ function chime() {
     // Ascending call motif resolving on high C — played through twice.
     const motif = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
     motif.forEach((f, i) => bell(f, ctx.currentTime + i * 0.17, i >= 4 ? 1.5 : 0.85));
+    // Free the compressor once the motif has rung out — nodes left connected
+    // accumulate across calls and can degrade or break playback.
+    setTimeout(() => { try { comp.disconnect(); } catch { /* already gone */ } }, 2600);
   } catch { /* audio unavailable — visual update still works */ }
 }
 
@@ -351,14 +362,6 @@ export function QueueDisplay() {
           ♪ Calling #{callFlash.num}{callFlash.recall ? ' again' : ''}
         </div>
       )}
-
-      <button
-        onClick={() => { armedRef.current = true; setSoundOn(true); const c = getCtx(); if (c && c.state === 'suspended') c.resume().catch(() => {}); chime(); }}
-        title="Play the call chime now — verifies TV audio"
-        className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-white/25 bg-white/15 px-4 py-2 text-sm text-white backdrop-blur hover:bg-white/25 transition-colors"
-      >
-        Test chime
-      </button>
 
       <button
         onClick={toggleFullscreen}

@@ -21,35 +21,68 @@ const TYPE_META = {
 
 const typeMeta = (t) => TYPE_META[t] || TYPE_META.normal;
 
+// How long the chime rings before the voice announcement starts — the
+// motif's last note rings ~2.35s, so the voice waits for the bell to end.
+const CHIME_MS = 2400;
+
+// Service-bell voice: each note is a fundamental plus inharmonic bell
+// partials with a long decay — reads as a real counter bell, not a beep.
+// The motif ascends to a high resolution note so it grabs attention.
 function chime() {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     const ctx = new Ctx();
-    const notes = [523.25, 659.25, 783.99]; // C5 E5 G5 — a bright "call" triad
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = freq;
-      const t = ctx.currentTime + i * 0.18;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.25, t + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.55);
-    });
-    setTimeout(() => ctx.close().catch(() => {}), 1600);
+    const bell = (freq, t, dur = 1.1, vol = 0.2) => {
+      [[1, 1], [2.76, 0.32], [5.4, 0.1]].forEach(([ratio, g]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq * ratio;
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol * g, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.05);
+      });
+    };
+    // Ascending call motif resolving on high C — played through twice.
+    const motif = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+    motif.forEach((f, i) => bell(f, ctx.currentTime + i * 0.17, i >= 4 ? 1.5 : 0.85));
+    setTimeout(() => ctx.close().catch(() => {}), 2400);
   } catch { /* audio unavailable — visual update still works */ }
+}
+
+// Voice ranking: neural/"Natural" online voices (Edge's Aria/Jenny/etc.)
+// sound far more human than the classic robotic ones, so they win first;
+// then female-sounding names; then any English voice.
+function pickVoice() {
+  try {
+    const voices = window.speechSynthesis?.getVoices() || [];
+    if (!voices.length) return null;
+    const en = voices.filter((v) => /en/i.test(v.lang));
+    const pool = en.length ? en : voices;
+    const neural = /natural|online|neural/i;
+    const prefer = /female|zira|samantha|victoria|karen|moira|tessa|fiona|aria|jenny|ava|emma|sara|google (us|uk) english( female)?/i;
+    const avoid = /male|david|mark|guy|fred|daniel|alex(?!a)|google uk english male/i;
+    return pool.find((v) => neural.test(v.name) && !avoid.test(v.name))
+      || pool.find((v) => prefer.test(v.name) && !avoid.test(v.name))
+      || pool.find((v) => /en[-_]US/i.test(v.lang))
+      || pool[0]
+      || null;
+  } catch { return null; }
 }
 
 function speak(text) {
   try {
     if (!window.speechSynthesis) return;
     const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.95;
-    u.pitch = 1;
+    u.rate = 0.9;
+    u.pitch = 1.12;
+    u.volume = 1;
+    const v = pickVoice();
+    if (v) u.voice = v;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
   } catch { /* no speech engine on this browser */ }
@@ -96,6 +129,7 @@ export function QueueDisplay() {
   const [keyInput, setKeyInput] = useState('');
   const [soundOn, setSoundOn] = useState(false);
   const servingRef = useRef({ id: null, callAt: null });
+  const speakTimer = useRef(null);
   const armedRef = useRef(false);
 
   useEffect(() => {
@@ -120,9 +154,11 @@ export function QueueDisplay() {
         servingRef.current = { id: serving ? serving.id : null, callAt };
         if (serving && (isNewCall || isRecall) && armedRef.current) {
           chime();
-          speak(isRecall
+          const msg = isRecall
             ? `Attention please — number ${serving.queue_number}, proceed to the consultation room`
-            : `Now serving number ${serving.queue_number}`);
+            : `Now serving number ${serving.queue_number}`;
+          clearTimeout(speakTimer.current);
+          speakTimer.current = setTimeout(() => speak(msg), CHIME_MS);
         }
       } catch {
         if (alive) setError(true);
@@ -130,8 +166,16 @@ export function QueueDisplay() {
     };
     load();
     const t = setInterval(load, POLL_MS);
-    return () => { alive = false; clearInterval(t); };
+    return () => { alive = false; clearInterval(t); clearTimeout(speakTimer.current); };
   }, [key]);
+
+  // Warm the speech-voice list — getVoices() populates asynchronously.
+  useEffect(() => {
+    const warm = () => window.speechSynthesis?.getVoices();
+    warm();
+    window.speechSynthesis?.addEventListener?.('voiceschanged', warm);
+    return () => window.speechSynthesis?.removeEventListener?.('voiceschanged', warm);
+  }, []);
 
   // Browsers only allow audio after a user gesture — one tap anywhere arms it.
   useEffect(() => {

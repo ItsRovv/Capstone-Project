@@ -258,14 +258,20 @@ export function ConsultationTypeModal({ open, patient, loading, onClose, onSelec
           </div>
           <div className="flex justify-between gap-2 mt-4">
             <Button variant="secondary" onClick={() => setStep(1)} disabled={loading}>Back</Button>
-            <div className="flex gap-2">
+            {vitalsFilled ? (
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => onSelect(buildPayload(false))} disabled={loading}>
+                  Queue without vitals
+                </Button>
+                <Button onClick={() => onSelect(buildPayload(true))} loading={loading}>
+                  Add to queue
+                </Button>
+              </div>
+            ) : (
               <Button variant="secondary" onClick={() => onSelect(buildPayload(false))} disabled={loading}>
-                {vitalsFilled ? 'Queue without vitals' : 'Skip vitals'}
+                Skip vitals
               </Button>
-              <Button onClick={() => onSelect(buildPayload(true))} loading={loading}>
-                Add to queue
-              </Button>
-            </div>
+            )}
           </div>
         </>
       )}
